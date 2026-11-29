@@ -99,7 +99,7 @@ export class Renderer {
     // One upscale of the finished frame.
     this.ctx.drawImage(this.buffer,
       0, 0, this.buffer.width, this.buffer.height,
-      0, 0, this.buffer.width * camera.scale, this.buffer.height * camera.scale);
+      -camera.shiftX, -camera.shiftY, this.buffer.width * camera.scale, this.buffer.height * camera.scale);
 
     // Drawn at full resolution after the upscale: icons and text that would
     // turn to mush if they went through the 1x buffer.

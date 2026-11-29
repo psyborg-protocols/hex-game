@@ -31,10 +31,23 @@ export class Camera {
     this.viewH = 1;
   }
 
+  /**
+   * One world pixel of slack on each axis, so the view still covers the screen
+   * when it is slid by part of a world pixel (see `subpixel`).
+   */
   setViewport(pixelW, pixelH) {
-    this.viewW = Math.ceil(pixelW / this.scale);
-    this.viewH = Math.ceil(pixelH / this.scale);
+    this.viewW = Math.ceil(pixelW / this.scale) + 1;
+    this.viewH = Math.ceil(pixelH / this.scale) + 1;
   }
+
+  /**
+   * While `subpixel` is on (easing into a village, where a world pixel is a
+   * dozen screen pixels wide), the view slides by whole *screen* pixels instead
+   * of whole world pixels, so the motion is smooth. Every edge still lands on a
+   * whole screen pixel. Off, this is always 0 and nothing changes.
+   */
+  get shiftX() { return this.subpixel ? Math.round((this.x - this.originX) * this.scale) : 0; }
+  get shiftY() { return this.subpixel ? Math.round((this.y - this.originY) * this.scale) : 0; }
 
   /** Centre the view on a world point, immediately. */
   centerOn(wx, wy) {
@@ -93,7 +106,7 @@ export class Camera {
   }
 
   worldToScreen(wx, wy) {
-    return { x: (wx - this.originX) * this.scale, y: (wy - this.originY) * this.scale };
+    return { x: (wx - this.originX) * this.scale - this.shiftX, y: (wy - this.originY) * this.scale - this.shiftY };
   }
 
   /** Visible world rectangle, padded so tall columns and trees are not clipped. */

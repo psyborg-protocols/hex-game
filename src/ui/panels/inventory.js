@@ -18,6 +18,7 @@ import {
 } from '../../game/inventory.js';
 import { escapeHtml } from '../ui.js';
 import { itemWords } from '../../game/item_words.js';
+import { sellPrice } from '../../game/economy.js';
 
 const SLOT_LABELS = Object.fromEntries(WORN_SLOTS.map(s => [s.id, s.label]));
 
@@ -132,12 +133,14 @@ export function packSignature(state) {
 }
 
 export const packDock = {
-  signature: packSignature,
+  // At a market the pack shows prices, so it redraws when you start or stop selling.
+  signature: (state, game) => packSignature(state) + (game?.ui.sellingAt ? `@${game.ui.sellingAt.q},${game.ui.sellingAt.r}` : ''),
 
   render(game) {
     const { state } = game;
     const worn = ensureWorn(state);
     const cap = capacity(state);
+    const market = game.ui.sellingAt;
 
     const wornRow = WORN_SLOTS.map(s => {
       const id = worn[s.id];
@@ -151,8 +154,10 @@ export const packDock = {
       const food = i < FOOD_SLOTS ? ' food' : '';
       if (!slot) return `<div class="well empty${food}"${food ? ' title="Food"' : ''}>${food ? img('icons/berries.svg', 'px hint') : ''}</div>`;
       const lent = lentBy(state, slot.id);
-      return `<button type="button" class="well${food}${lent ? ' lent' : ''}${i >= cap ? ' over' : ''}" data-pack-index="${i}" data-item="${slot.id}" aria-label="${escapeHtml(ITEMS[slot.id]?.name || slot.id)}${slot.qty > 1 ? `, ${slot.qty}` : ''}">
-        ${itemImg(slot.id)}${slot.qty > 1 ? `<span class="qty">${slot.qty}</span>` : ''}</button>`;
+      // At a market, what each thing fetches, on a tag in its corner.
+      const price = market && !lent ? sellPrice(market.feature, slot.id) : 0;
+      return `<button type="button" class="well${food}${lent ? ' lent' : ''}${i >= cap ? ' over' : ''}${market ? ' selling' : ''}" data-pack-index="${i}" data-item="${slot.id}" aria-label="${escapeHtml(ITEMS[slot.id]?.name || slot.id)}${slot.qty > 1 ? `, ${slot.qty}` : ''}">
+        ${itemImg(slot.id)}${slot.qty > 1 ? `<span class="qty">${slot.qty}</span>` : ''}${price ? `<span class="sell-tag">${price}</span>` : ''}</button>`;
     };
 
     // The main pack in rows of four, then the food row at the bottom.
@@ -200,6 +205,9 @@ export const packDock = {
       b.addEventListener('click', e => {
         const slot = game.state.inventory[idx];
         if (!slot) return;
+        // At a market, a click sells one.
+        const market = game.ui.sellingAt;
+        if (market) { hide(); game.doSell(market, slot.id); return; }
         const item = ITEMS[slot.id];
         if (item?.don) { hide(); donCloak(game, idx); return; }
         if (item?.slot) {

@@ -11,7 +11,7 @@ import {
 import { JOB_RANKS, JOB_XP_PER_SHIFT } from '../../../data/game_data.js';
 import { icon, escapeHtml } from '../ui.js';
 
-const VILLAGE_HINTS = [
+export const VILLAGE_HINTS = [
   'An axe will bring a tree down. Bare hands will only shake a twig loose.',
   'Two good stones, a stout branch and a length of cord. That is all an axe asks of you.',
   'Reeds grow where the shore is low and wet. Twist them into cord, and half the work of the valley is open to you.',
@@ -39,7 +39,7 @@ function hintBox(hintIndex) {
 }
 
 /** The village's job: what it pays, your rank, and whether you can start now. */
-function workBlock(game, col) {
+export function workBlock(game, col) {
   const { state } = game;
   const job = jobOf(col.feature);
   if (!job) return '';
@@ -82,7 +82,7 @@ function workBlock(game, col) {
 }
 
 /** The errand you are on, if it is for this village. */
-function errandBlock(game, col) {
+export function errandBlock(game, col) {
   const { state } = game;
   const e = ensureJobs(state).errand;
   if (!e || e.village !== villageKey(col.q, col.r)) return '';

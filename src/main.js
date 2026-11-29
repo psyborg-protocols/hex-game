@@ -3,6 +3,8 @@
 import { loadTileset, BRIDGE_SHEET, bridgeFrame, isWater, variantFor } from './world/tileset.js';
 import { loadDecor, BAKED_SHEETS } from './render/decor.js';
 import { drawStructure, drawVillage, drawCamp, drawBridgeDeck, drawLadder, drawLadderTop, drawCrossing, hpBar } from './render/structures.js';
+import { drawVillageView, villageParts, DENSITY } from './render/village_view.js';
+import { VILLAGE_CARDS } from './ui/village_cards.js';
 import { drawUnit, unitPos, drawDog, dogPos } from './render/units.js';
 import { drawLootPile } from './render/loot.js';
 import { dropAt, lootText } from './game/drops.js';
@@ -204,6 +206,8 @@ async function boot() {
   let dogSelected = false;
   let features = [];
   let eye = false;
+  // Walked into a village that trusts you: see "the village view" below.
+  let village = null;   // { col, parts, from, to, at, back, follow, leaving, hover, signs }
   let swing = 0;               // seconds until you can strike again
   let turnSimBudget = 0;       // simulated raid-unit seconds queued by turns
   let hudClock = 0;
@@ -336,7 +340,7 @@ async function boot() {
         syncPlayerGear();
       }
       // A village that does not know you shows only its elder and what it needs.
-      if (isTrusted(state, villageCol.q, villageCol.r)) return game.ui.openPanel('trade', { village: villageCol });
+      if (isTrusted(state, villageCol.q, villageCol.r)) return enterVillage(villageCol);
       // The first visit, the elder says what they are short of; after that, just asks.
       const t = state.trust[`${villageCol.q},${villageCol.r}`];
       t.visits = (t.visits || 0) + 1;
@@ -470,6 +474,12 @@ async function boot() {
       wakeUp(res);
     },
 
+    /** Take a bed from a village card: leave the village view, then sleep. */
+    doVillageBed(col) {
+      leaveVillage(true);
+      game.doSleep();
+    },
+
     doWaitTurn() {
       if (dead || player.moving) return;
       const res = advanceTurn(world, state, player, {
@@ -566,6 +576,7 @@ async function boot() {
   };
 
   game.packDock = packDock;
+  game.villageCards = VILLAGE_CARDS;
   game.ui = new UI(game);
   game.ui.updateHud();
 
@@ -1117,7 +1128,18 @@ async function boot() {
       const f = col.feature;
       if (!f) continue;
       if (f.type === 'village') {
-        features.push({ q: col.q, r: col.r, draw: (ctx, cx, cy) => drawVillage(ctx, Math.round(cx), Math.round(cy), performance.now() / 1000, f.kind, { raided: isRaided(state, col.q, col.r) }) });
+        features.push({
+          q: col.q, r: col.r,
+          draw: (ctx, cx, cy) => {
+            // Walked into: the small sprite gives way as the close-up comes in.
+            const a = village?.col === col ? 1 - village.fade : 1;
+            if (a <= 0) return;
+            ctx.save();
+            ctx.globalAlpha = a;
+            drawVillage(ctx, Math.round(cx), Math.round(cy), performance.now() / 1000, f.kind, { raided: isRaided(state, col.q, col.r) });
+            ctx.restore();
+          },
+        });
       } else if (f.type === 'camp') {
         features.push({ q: col.q, r: col.r, draw: (ctx, cx, cy) => drawCamp(ctx, Math.round(cx), Math.round(cy), performance.now() / 1000, f) });
       } else if (f.type === 'structure' && f.item === 'ladder') {
@@ -1386,6 +1408,186 @@ async function boot() {
     }
   };
 
+  // ---------------------------------------------------------- the village view
+  //
+  // Walking into a village that trusts you eases the camera down onto it, in
+  // whole steps so the land stays crisp, and draws the village again at a finer
+  // grain (village_view.js). Its parts carry wooden signs that open small cards
+  // (village_cards.js). Esc, the Leave sign, or a click away from it steps back.
+
+
+  /** A zoom that frames the village: a multiple of DENSITY, so its art lands on whole pixels. */
+  function villageZoom() {
+    // The village is about 75 art pixels across and as many tall, roofs and banner included.
+    const k = Math.floor(Math.min(canvas.width * 0.9 / 75, canvas.height * 0.74 / 75));
+    return DENSITY * Math.max(3, Math.min(11, k));
+  }
+
+  function villageCentre() {
+    const c = village.col;
+    const t = tileCenter(c.q, c.r, Math.max(0, map.surfaceAt(c.q, c.r)));
+    return { x: t.cx, y: t.cy - 6 };
+  }
+
+  /** Where the camera looks now: the middle of the view, in world pixels. */
+  const cameraCentre = () => ({ x: camera.x + camera.viewW / 2, y: camera.y + camera.viewH / 2 });
+
+  /**
+   * Begin a glide: the zoom eases from where it is to `to`, and the view's
+   * centre from where it is to `target()` (asked each frame, so it can follow
+   * something that moves). The scale is eased geometrically, which reads as an
+   * even speed of zoom, and in-between scales are allowed for the length of it;
+   * it lands on a whole number, so the art is crisp again at rest.
+   */
+  function glide(to, target, ms) {
+    village.glide = { from: camera.scale, to, c0: cameraCentre(), target, at: performance.now(), ms };
+    camera.subpixel = true;
+  }
+
+  const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+  function enterVillage(col) {
+    if (village) return;
+    const job = jobOf(col.feature);
+    village = {
+      col,
+      parts: villageParts(col.feature.kind, job?.name || null),
+      back: camera.scale, follow, fade: 0, hover: null,
+    };
+    follow = false;
+    game.ui.closePanel();
+    game.ui.packTip.hidden = true;
+    glide(villageZoom(), villageCentre, 650);
+    buildSigns();
+    refreshContext();
+  }
+
+  /** Step back out to the map. `now` skips the glide (going to sleep, say). */
+  function leaveVillage(now = false) {
+    if (!village || village.leaving) return;
+    game.ui.closeVillageCard();
+    village.signs?.remove();
+    village.signs = null;
+    village.leaving = true;
+    glide(village.back, () => player.pos, now ? 0 : 520);
+  }
+
+  /** Each frame: carry the glide on, or hold the view on the village. */
+  function stepVillage(now) {
+    const g = village.glide;
+    if (g) {
+      const p = g.ms ? Math.min(1, (now - g.at) / g.ms) : 1;
+      const e = ease(p);
+      const scale = p >= 1 ? g.to : g.from * (g.to / g.from) ** e;
+      const c1 = g.target();
+      camera.scale = scale;
+      renderer.resize(camera);
+      camera.centerOn(g.c0.x + (c1.x - g.c0.x) * e, g.c0.y + (c1.y - g.c0.y) * e);
+      village.fade = village.leaving ? 1 - e : e;
+      if (p >= 1) {
+        village.glide = null;
+        camera.subpixel = false;
+        if (village.leaving) {
+          follow = village.follow;
+          village = null;
+          refreshContext();
+          return;
+        }
+      }
+    } else {
+      const c = villageCentre();
+      camera.centerOn(c.x, c.y);
+    }
+    if (village.signs) placeSigns();
+  }
+
+  /** The village up close, faded in over the small sprite, drawn after the world's upscale. */
+  function villageLayer(now) {
+    return (ctx, cam) => {
+      if (!village || village.fade <= 0) return;
+      const c = villageCentre();
+      const o = cam.worldToScreen(c.x, c.y + 6);
+      ctx.save();
+      ctx.globalAlpha = village.fade;
+      drawVillageView(ctx, o, cam.scale / DENSITY, village.col.feature.kind, now / 1000, {
+        parts: village.parts, hover: village.hover, raided: isRaided(state, village.col.q, village.col.r),
+      });
+      ctx.restore();
+    };
+  }
+
+  /** The signs: one for each part you can use, and Leave. HTML, so they stay crisp and clickable. */
+  function buildSigns() {
+    const box = document.createElement('div');
+    box.id = 'village-signs';
+    const add = (id, label, part) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `vsign${id === 'leave' ? ' leave' : ''}`;
+      b.textContent = label;
+      b.dataset.id = id;
+      b.addEventListener('pointerenter', () => { village.hover = id; });
+      b.addEventListener('pointerleave', () => { if (village?.hover === id) village.hover = null; });
+      b.addEventListener('click', e => {
+        e.stopPropagation();
+        if (id === 'leave') return leaveVillage();
+        const r = b.getBoundingClientRect();
+        const stage = document.getElementById('stage').getBoundingClientRect();
+        game.ui.openVillageCard(id, village.col, { x: r.left - stage.left + r.width / 2, y: r.top - stage.top });
+      });
+      b._part = part;
+      box.appendChild(b);
+    };
+    for (const p of village.parts) if (p.id && p.label) add(p.id, p.label, p);
+    add('leave', 'Leave', { sign: [-30, 30] });
+    document.getElementById('stage').appendChild(box);
+    village.signs = box;
+  }
+
+  function placeSigns() {
+    const c = villageCentre();
+    const d = pixelScale();
+    const zoomed = !village.glide && !village.leaving;
+    village.signs.classList.toggle('shown', zoomed);
+    // Signs grow and shrink with the village, so a small one is not buried in them.
+    const size = Math.max(0.6, Math.min(1, camera.scale / DENSITY / 6));
+    for (const b of village.signs.children) {
+      const [ax, ay] = b._part.sign;
+      const p = camera.worldToScreen(c.x + ax / DENSITY, c.y + 6 + ay / DENSITY);
+      b.style.transform = `translate(${Math.round(p.x / d)}px, ${Math.round(p.y / d)}px) translate(-50%, -100%) scale(${size.toFixed(2)})`;
+    }
+  }
+
+  /** A click in the village: away from it steps back out; on it, the signs do the work. */
+  function villageClick(e) {
+    if (village.leaving || village.glide) return;
+    const c = villageCentre();
+    const o = camera.worldToScreen(c.x, c.y + 6);
+    const rect = canvas.getBoundingClientRect();
+    const d = pixelScale();
+    const x = (e.clientX - rect.left) * d, y = (e.clientY - rect.top) * d;
+    const unit = camera.scale / DENSITY;
+    const away = Math.hypot((x - o.x) / (70 * unit), (y - o.y + 20 * unit) / (60 * unit)) > 1;
+    if (game.ui.villageCard) game.ui.closeVillageCard();
+    else if (away) leaveVillage();
+  }
+
+  /** The wheel, in the village: each part, and the way out. */
+  function villageOffers() {
+    const col = village.col;
+    const job = jobOf(col.feature);
+    const open = id => () => {
+      const b = village.signs?.querySelector(`[data-id="${id}"]`);
+      b ? b.click() : game.ui.openVillageCard(id, col, { x: innerWidth / 2, y: innerHeight / 2 });
+    };
+    const offers = [{ id: 'v-market', label: 'Market', icon: 'icons/market_stall.svg', run: open('market'), important: true }];
+    if (job) offers.push({ id: 'v-work', label: job.name, icon: 'icons/hud/hand.svg', run: open('work') });
+    if (village.parts.some(p => p.id === 'inn')) offers.push({ id: 'v-inn', label: 'Inn', icon: 'icons/hud/tired.svg', run: open('inn') });
+    offers.push({ id: 'v-board', label: 'Notice Board', icon: 'icons/journal.svg', run: open('board') });
+    offers.push({ id: 'v-leave', label: 'Leave', icon: 'icons/hud/eye.svg', run: () => leaveVillage() });
+    return offers;
+  }
+
   // --------------------------------------------------------------- context
 
   function refreshContext() {
@@ -1394,6 +1596,7 @@ async function boot() {
       return;
     }
     if (working) { game.ui.clearContext(); return; }
+    if (village) { game.ui.setContext(villageOffers(), player, offer => offer.run()); return; }
     const offers = [];
     const here = determineContext(world, state, player, { guardsLeft: c => guardsAt(state, c) });
 
@@ -2180,7 +2383,7 @@ async function boot() {
       const dx = e.clientX - drag.x;
       const dy = e.clientY - drag.y;
       drag.moved += Math.abs(dx) + Math.abs(dy);
-      if (drag.moved > 4) {
+      if (drag.moved > 4 && !village) {
         camera.panBy(-dx * pixelScale() / camera.scale, -dy * pixelScale() / camera.scale);
         follow = false;
       }
@@ -2218,6 +2421,7 @@ async function boot() {
     drag.active = false;
     // On a small screen, a tap that only put the menus away does nothing else.
     if (game.ui.takeSwallowedTap()) return;
+    if (village && !wasDrag) { villageClick(e); return; }
     if (wasDrag || dead) return;
     if (e.button === 2) return; // a right-click opens the player menu, nothing more
     if (game.mp?.waiting) { game.ui.notify('Your day is done. The new one starts when everyone has finished theirs.'); return; }
@@ -2430,7 +2634,7 @@ async function boot() {
   let zoomWheel = 0;
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
-    if (!e.ctrlKey && game.ui.offers.length > 1 && !game.ui.openPanelName) {
+    if (village || (!e.ctrlKey && game.ui.offers.length > 1 && !game.ui.openPanelName)) {
       game.ui.spinWheel(e);
       return;
     }
@@ -2447,11 +2651,20 @@ async function boot() {
     if (camera.zoom(dir, x, y, canvas.width, canvas.height)) renderer.resize(camera);
   }
 
-  window.addEventListener('resize', () => renderer.resize(camera));
+  window.addEventListener('resize', () => {
+    renderer.resize(camera);
+    // In a village, frame it again for the new size.
+    if (village && !village.glide && !village.leaving) {
+      camera.scale = villageZoom();
+      renderer.resize(camera);
+    }
+  });
   window.addEventListener('keyup', e => { if (e.code === 'Space' && !typing(e)) e.preventDefault(); });
   window.addEventListener('keydown', e => {
     if (typing(e)) return;
     if (e.key === 'Escape') {
+      if (game.ui.villageCard) { game.ui.closeVillageCard(); return; }
+      if (village && !game.ui.openPanelName) { leaveVillage(); return; }
       if (placing) { placing = null; refreshContext(); return; }
       if (dogSelected) { dogSelected = false; return; }
       if (e.handledByPanel || game.ui.openPanelName) return;     // ui.js closed a panel
@@ -2546,19 +2759,20 @@ async function boot() {
       }
     }
 
-    if (follow) {
+    if (village) stepVillage(now);
+    else if (follow) {
       const p = player.pos;
       camera.moveTo(p.x, p.y);
     }
     camera.update(dt);
 
     renderer.render(map, camera, {
-      hover: placing ? null : highlightFor(),
+      hover: placing || village ? null : highlightFor(),
       // The exploring glow belongs to the hex you stand on, so it is drawn with
       // that hex and hidden by whatever hides the hex. As an overlay it was
       // painted over everything: stand behind a peak and the ring ran round the
       // mountain's face, as if that were what you were exploring.
-      entities: [...features, ...chargeEntity(now), ...meditationEntity(now), ...pings.entities(map, now, inView), ...lootEntities(), ...unitEntities(), ...wildDogEntities(), ...dogEntity(), ...game.mp.entities(), player],
+      entities: [...features, ...chargeEntity(now), ...meditationEntity(now), ...pings.entities(map, now, inView), ...lootEntities(), ...unitEntities(), ...wildDogEntities(), ...dogEntity(), ...game.mp.entities(), ...(village && village.fade > 0.5 ? [] : [player])],
       overlays: [
         drawOverlays,
         ctx => pings.draw(ctx, map, now, inView),
@@ -2580,11 +2794,12 @@ async function boot() {
             drawDog(ctx, p.x, p.y, dogDrawOpts(state.dog, false));
           }
           game.mp.drawGhosts(ctx);
-          player.draw(ctx, true);
+          if (!village || village.fade <= 0.5) player.draw(ctx, true);
           ctx.restore();
         },
       ],
       screenOverlays: [
+        ...(village ? [villageLayer(now)] : []),
         nightShade,
         ...(eye ? [(ctx, cam) => drawResourceIcons(ctx, cam, map, state, resourceIcons, now, inView)] : []),
         edgeArrows,

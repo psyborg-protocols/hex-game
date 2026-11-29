@@ -662,6 +662,72 @@ export class UI {
     else this.openPanel(name);
   }
 
+  // ------------------------------------------------------- village cards
+
+  /**
+   * Open what a village sign opens, as a small card beside the sign (or rising
+   * from the bottom on a phone). `at` is the sign's place on screen, in CSS px.
+   * The market's card opens the pack beside it, which then sells what you click.
+   */
+  openVillageCard(id, col, at) {
+    const def = this.game.villageCards?.[id];
+    if (!def) return;
+    if (!this.villageCardEl) {
+      this.villageCardEl = document.createElement('section');
+      this.villageCardEl.id = 'village-card';
+      this.villageCardEl.setAttribute('role', 'dialog');
+      document.getElementById('stage').appendChild(this.villageCardEl);
+    }
+    const prev = this.villageCard;
+    if (prev?.id === id) return this.closeVillageCard();
+    const packWasOpen = prev ? prev.packWasOpen : this.packOpen;
+    this.villageCard = { id, col, def, at, packWasOpen };
+    // The pack opens beside the market, and goes back as it was when you move on.
+    if (def.sells) this.togglePack(true);
+    else if (prev?.def.sells && !packWasOpen) this.togglePack(false);
+    this.refreshVillageCard(true);
+  }
+
+  refreshVillageCard(place = false) {
+    const card = this.villageCard;
+    if (!card) return;
+    const el = this.villageCardEl;
+    el.innerHTML = `<header><h3>${escapeHtml(card.def.title(this.game, card.col))}</h3>
+        <button type="button" class="close" aria-label="Close">&times;</button></header>
+      <div class="card-body">${card.def.render(this.game, card.col)}</div>`;
+    el.querySelector('.close').addEventListener('click', () => this.closeVillageCard());
+    card.def.bind?.(this.game, el, card.col);
+    el.hidden = false;
+    if (place) this.placeVillageCard();
+    this.refreshPack(true);
+  }
+
+  /** Beside its sign, kept on screen; the CSS takes over on a phone. */
+  placeVillageCard() {
+    const card = this.villageCard;
+    const el = this.villageCardEl;
+    if (!card || this.compact()) { el.style.left = el.style.top = ''; return; }
+    const r = el.getBoundingClientRect();
+    const stage = document.getElementById('stage').getBoundingClientRect();
+    let x = card.at.x + 34;
+    if (x + r.width > stage.width - 12) x = card.at.x - r.width - 34;
+    const y = Math.max(12, Math.min(stage.height - r.height - 90, card.at.y - 20));
+    el.style.left = `${Math.round(Math.max(12, x))}px`;
+    el.style.top = `${Math.round(y)}px`;
+  }
+
+  closeVillageCard() {
+    const card = this.villageCard;
+    if (!card) return;
+    this.villageCard = null;
+    this.villageCardEl.hidden = true;
+    if (card.def.sells && !card.packWasOpen) this.togglePack(false);
+    else this.refreshPack(true);
+  }
+
+  /** The market's village while its card is open: the pack sells there. */
+  get sellingAt() { return this.villageCard?.def.sells ? this.villageCard.col : null; }
+
   // ---------------------------------------------------------------- pack
 
   /**
@@ -687,7 +753,7 @@ export class UI {
     if (!this.packOpen) return;
     const dock = this.game.packDock;
     if (!dock) return;
-    const sig = dock.signature(this.game.state);
+    const sig = dock.signature(this.game.state, this.game);
     if (!force && sig === this.packDrawn) return;
     this.packDrawn = sig;
     this.packTip.hidden = true;
@@ -727,6 +793,7 @@ export class UI {
   }
 
   refreshPanel() {
+    this.refreshVillageCard();
     if (!this.currentPanel) return;
     const { panel, props, body } = this.currentPanel;
     const scroll = body.scrollTop;

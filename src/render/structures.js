@@ -1036,3 +1036,7 @@ export function drawCamp(ctx, x, y, t = 0, feature = {}) {
     px(ctx, '#ffcd75', x - 1, y - bh - 4, 2, 1);
   }
 }
+
+// The drawing kit, shared with the village view (village_view.js), which draws
+// the same materials at a finer grain when you walk into a village.
+export { INK, PAL, KIND_COLORS, px, linePx, stamp, box, shadow, pixelRoof, flame, smoke };
