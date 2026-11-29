@@ -1,7 +1,7 @@
 // panels/trade.js — a village: its favour first, then its market.
 
 import { ITEMS, itemName, isNight } from '../../game/state.js';
-import { stockOf, trustOf, isRaided, kindOf, sellPrice, ensureVillage, villageKey } from '../../game/economy.js';
+import { stockOf, trustOf, isRaided, kindOf, sellPrice, ensureVillage, villageKey, favourWord } from '../../game/economy.js';
 import { VILLAGE_SLEEP_COST } from '../../game/sleep.js';
 import { countItem, lentCount } from '../../game/inventory.js';
 import {
@@ -27,7 +27,7 @@ const VILLAGE_HINTS = [
   'You will want a flint knife before you can split logs into planks. Flint is scarce in the low valley, but every village keeps knives to sell.',
   'When a place takes your breath away, sit a while and take it in. Nothing clears the mind like it.',
   'Climb a high ridge and look about you. The higher you stand, the further you will see.',
-  'Most villages will take on a willing pair of hands for half a day, stranger or not.',
+  'Most villages will take on a willing pair of hands for half a day, once they know you.',
 ];
 
 function hintBox(hintIndex) {
@@ -101,6 +101,58 @@ function errandBlock(game, col) {
     </div>`;
 }
 
+/** What the elder says to a stranger, by the village: a little different from place to place. */
+const STRANGER_LINES = [
+  word => `We don't trust strangers. We are running a little short on ${word}, though...`,
+  word => `We don't know you, and we won't trade with anyone we don't know. Still, we could use some ${word}...`,
+  word => `Strangers get nothing here. Though we are short of ${word} this season...`,
+];
+
+/**
+ * A village that does not know you yet: no market, no work, no bed. Only the
+ * elder, what they are short of, and whether you have it. Shown, not told: the
+ * goods as a slot with the count asked, and a bead for each one you carry.
+ */
+/** Back again, still a stranger: the elder has said their piece already. */
+const RETURN_LINES = ['What have you got for us?', 'Have you got anything for us?'];
+
+function strangerCard(game, col, again = false) {
+  const { state } = game;
+  const { favour } = trustOf(state, col.q, col.r);
+  const { item, qty } = favour;
+  const have = Math.min(qty, countItem(state, item) - lentCount(state, item));
+  const ready = have >= qty || state.free;
+  const key = villageKey(col.q, col.r);
+  const pick = [...key].reduce((n, c) => n + c.charCodeAt(0), 0);
+  const line = again
+    ? RETURN_LINES[(pick + (trustOf(state, col.q, col.r).visits || 0)) % RETURN_LINES.length]
+    : STRANGER_LINES[pick % STRANGER_LINES.length](favourWord(favour));
+  const beads = Array.from({ length: qty }, (_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join('');
+  return `<div class="stranger">
+      <p class="elder">&ldquo;${escapeHtml(line)}&rdquo;</p>
+      <div class="ask">
+        <div class="well" title="${escapeHtml(itemName(item))}">
+          <img class="px" src="${ITEMS[item]?.icon}" alt=""><span class="qty">${qty}</span></div>
+        <div class="ask-beads" title="You have ${Math.max(0, have)}">${beads}</div>
+        <button type="button" class="retro-btn" data-favour ${ready ? '' : 'disabled'}>Hand them over</button>
+      </div>
+    </div>`;
+}
+
+/** The stranger's card on its own: what an untrusted village shows. */
+export const strangerPanel = {
+  title: props => props.village?.feature?.name || 'Village',
+  frame: 'village',
+  render: (game, props) => {
+    const col = props.village;
+    ensureVillage(game.state, col.feature, col.q, col.r, game.world.seed);
+    return strangerCard(game, col, !!props.again);
+  },
+  bind(game, body, props) {
+    body.querySelector('[data-favour]')?.addEventListener('click', () => game.doFavour(props.village));
+  },
+};
+
 export const tradePanel = {
   title: (props) => props.village?.feature?.name || 'Village',
   wide: true,
@@ -124,21 +176,7 @@ export const tradePanel = {
       : '';
     const work = workBlock(game, col) + errandBlock(game, col);
 
-    if (!trust?.done) {
-      const { item, qty } = trust.favour;
-      const have = countItem(state, item);
-      return `${head}${sleepInn}${work}
-        <div class="favour">
-          <p class="elder">&ldquo;We do not trade with strangers. Bring us
-            <b>${escapeHtml(spokenGoods({ [item]: qty }))}</b>, and we will know you mean well.&rdquo;</p>
-          <div class="trade-row">${icon(ITEMS[item], 28)}<span>${qty} &times; ${escapeHtml(itemName(item))}</span>
-            <span class="dim">you have ${have}</span>
-            <button data-favour ${have >= qty || state.free ? '' : 'disabled'}>Hand them over</button></div>
-          <p class="dim">Their trust opens a market, the use of their ${escapeHtml(station)},
-            and what they know of the land around them.${jobOf(col.feature) ? ' Half a day of honest work for them earns it too.' : ''}</p>
-        </div>
-        ${hintBox(props.hintIndex)}`;
-    }
+    if (!trust?.done) return strangerCard(game, col, (trust.visits || 0) > 1);
 
     if (isRaided(state, col.q, col.r)) {
       return `${head}${errandBlock(game, col)}<p class="raided">Raiders have been through. The stalls are smashed &mdash; come back tomorrow.</p>${hintBox(props.hintIndex)}`;

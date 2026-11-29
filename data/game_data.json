@@ -1602,17 +1602,7 @@
         "pot",
         "cloak"
       ],
-      "station": "hearth",
-      "favours": [
-        {
-          "item": "berries",
-          "qty": 5
-        },
-        {
-          "item": "meal",
-          "qty": 2
-        }
-      ]
+      "station": "hearth"
     },
     "woodcutters": {
       "name": "Woodcutters",
@@ -1624,17 +1614,7 @@
         "walking_stick",
         "bow"
       ],
-      "station": "workbench",
-      "favours": [
-        {
-          "item": "branch",
-          "qty": 6
-        },
-        {
-          "item": "log",
-          "qty": 3
-        }
-      ]
+      "station": "workbench"
     },
     "masons": {
       "name": "Masons",
@@ -1644,17 +1624,7 @@
         "stone_hammer",
         "clay"
       ],
-      "station": "workbench",
-      "favours": [
-        {
-          "item": "stone",
-          "qty": 6
-        },
-        {
-          "item": "block",
-          "qty": 2
-        }
-      ]
+      "station": "workbench"
     },
     "fishers": {
       "name": "Fishers",
@@ -1664,17 +1634,7 @@
         "fishing_rod",
         "boat"
       ],
-      "station": "hearth",
-      "favours": [
-        {
-          "item": "reed",
-          "qty": 6
-        },
-        {
-          "item": "fish",
-          "qty": 3
-        }
-      ]
+      "station": "hearth"
     },
     "herbalists": {
       "name": "Herbalists",
@@ -1687,17 +1647,7 @@
         "clay",
         "cloak"
       ],
-      "station": "hearth",
-      "favours": [
-        {
-          "item": "herb",
-          "qty": 2
-        },
-        {
-          "item": "hide",
-          "qty": 2
-        }
-      ]
+      "station": "hearth"
     },
     "smiths": {
       "name": "Smiths",
@@ -1707,17 +1657,7 @@
         "wood_tongs",
         "pickaxe"
       ],
-      "station": "forge",
-      "favours": [
-        {
-          "item": "log",
-          "qty": 4
-        },
-        {
-          "item": "stone",
-          "qty": 8
-        }
-      ]
+      "station": "forge"
     }
   },
   "VILLAGE_JOBS": {

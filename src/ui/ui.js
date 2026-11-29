@@ -713,7 +713,7 @@ export class UI {
     }
 
     const modal = document.createElement('div');
-    modal.className = `modal ${panel.wide ? 'wide' : ''}`;
+    modal.className = `modal ${panel.wide ? 'wide' : ''} ${panel.frame ? `frame-${panel.frame}` : ''}`;
     modal.innerHTML = `<header><h2>${panel.title(props, this.game)}</h2>
       ${props.sticky ? '' : '<button class="close" aria-label="Close">&times;</button>'}</header>
       <div class="modal-body"></div>

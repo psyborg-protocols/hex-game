@@ -55,7 +55,7 @@ import { UI } from './ui/ui.js';
 import { packDock } from './ui/panels/inventory.js';
 import { craftingPanel } from './ui/panels/crafting.js';
 import { skillsPanel } from './ui/panels/skills.js';
-import { tradePanel } from './ui/panels/trade.js';
+import { tradePanel, strangerPanel } from './ui/panels/trade.js';
 import { buildPanel } from './ui/panels/build.js';
 import { menuPanel } from './ui/panels/menu.js';
 import { stashPanel } from './ui/panels/stash.js';
@@ -231,7 +231,7 @@ async function boot() {
     state, world, map, player, camera, rng, tileCenter,
     syncPlayerGear,
     panels: {
-      crafting: craftingPanel, skills: skillsPanel, trade: tradePanel,
+      crafting: craftingPanel, skills: skillsPanel, trade: tradePanel, stranger: strangerPanel,
       build: buildPanel, menu: menuPanel, stash: stashPanel, message: messagePanel, friends: friendsPanel,
       pvptrade: playerTradePanel,
     },
@@ -335,7 +335,12 @@ async function boot() {
         game.ui.murmur(`${villageCol.feature.name} takes back what it lent. ${job ? milestoneLine(job, 'taken', { items: taken }) : ''}`, { tone: 'bad', ms: 7000 });
         syncPlayerGear();
       }
-      game.ui.openPanel('trade', { village: villageCol });
+      // A village that does not know you shows only its elder and what it needs.
+      if (isTrusted(state, villageCol.q, villageCol.r)) return game.ui.openPanel('trade', { village: villageCol });
+      // The first visit, the elder says what they are short of; after that, just asks.
+      const t = state.trust[`${villageCol.q},${villageCol.r}`];
+      t.visits = (t.visits || 0) + 1;
+      game.ui.openPanel('stranger', { village: villageCol, again: t.visits > 1 });
     },
 
     /** Work a shift at this village (jobs.js): the turns pass with the master beside you. */
@@ -384,17 +389,18 @@ async function boot() {
 
     doFavour(col) {
       const result = giveFavour(state, col);
-      game.ui.notify(result.message);
-      if (result.ok) {
-        chime('gold');
-        const r = onTrade(world, state, col);
-        const now = performance.now();
-        for (const c of r.revealed || []) fx.found.set(`${c.q},${c.r}`, now);
-        fx.version++;
-        announceMind(r);
-        game.ui.murmur(`${col.feature.name} trusts you.`, { tone: 'good', ms: 5200 });
-      }
+      if (!result.ok) { game.ui.notify(result.message); return; }
+      chime('gold');
+      const r = onTrade(world, state, col);
+      const now = performance.now();
+      for (const c of r.revealed || []) fx.found.set(`${c.q},${c.r}`, now);
+      fx.version++;
+      announceMind(r);
+      // The elder takes the goods and says so, once; then the village opens.
+      game.ui.closePanel();
+      game.ui.murmur('The elder takes what you brought. "You\'ll do. Our stalls are open to you now, and so is our door."', { tone: 'good', ms: 7000 });
       afterChange();
+      game.doTrade(col);
     },
 
     doBuy(col, itemId) {
@@ -993,14 +999,6 @@ async function boot() {
     if (job.skill && !teaches(state, job) && !state.thoughts[`jobcap:${job.id}`]) {
       state.thoughts[`jobcap:${job.id}`] = 1;
       game.ui.murmur(milestoneLine(job, 'capped'), { ms: 6000 });
-    }
-    if (res.trusted) {
-      game.ui.ping({ kind: 'victory', title: `${w.col.feature.name} trusts you`, sub: milestoneLine(job, 'trusted') });
-      const r = onTrade(world, state, w.col);
-      const now = performance.now();
-      for (const c of r.revealed || []) fx.found.set(`${c.q},${c.r}`, now);
-      fx.version++;
-      announceMind(r);
     }
     jobRank(job, res);
     if (res.errand) {

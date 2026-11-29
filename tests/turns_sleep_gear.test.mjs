@@ -26,7 +26,7 @@ import { checkRecipe } from '../src/game/crafting.js';
 import {
   advanceTurn, spendMoveStep, spendAction, maxMoveDistance, hexesPerTurn,
 } from '../src/game/turns.js';
-import { sleepNight, canSleep, passOut, VILLAGE_SLEEP_COST } from '../src/game/sleep.js';
+import { sleepNight, canSleep, passOut, sleepContext, VILLAGE_SLEEP_COST } from '../src/game/sleep.js';
 import {
   seedWildDogs, stepWildDogs, tryTameWildDog, isFarBank,
 } from '../src/game/wild_dogs.js';
@@ -282,13 +282,19 @@ test('sleeping outdoors risks cold and wild dog ambush; campfire warms; hut/vill
   eq(inHut.turn, TURNS_PER_DAY, 'slept cleanly until dawn');
   eq(inHut.hp, 10, 'hut heals fully on sleep');
 
-  // 4) Village sleep costs coins, prevents cold and wild dogs, refuses when broke
+  // 4) Village sleep costs coins, prevents cold and wild dogs, refuses when broke.
+  //    Only a village that trusts you gives you a bed.
   world.map.get(8, 7).feature = { type: 'village', name: 'Oakhaven', kind: 'farmers' };
+  const stranger = createState({ gold: 10 });
+  stranger.turn = DAY_TURNS;
+  ok(!sleepContext(world.map, stranger, { q: 8, r: 7 }).inVillage, 'a stranger gets no bed in the village');
   const poor = createState({ gold: VILLAGE_SLEEP_COST - 1 });
+  poor.trust = { '8,7': { done: true } };
   poor.turn = DAY_TURNS;
   ok(!canSleep(world.map, poor, { q: 8, r: 7 }).ok, 'cannot sleep at village without enough coins');
 
   const rich = createState({ gold: 10 });
+  rich.trust = { '8,7': { done: true } };
   rich.turn = DAY_TURNS + 1;
   const vRes = sleepNight(world, rich, { q: 8, r: 7 }, { rng: () => 0.01 });
   ok(vRes.ok);

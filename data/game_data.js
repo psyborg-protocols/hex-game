@@ -221,23 +221,38 @@ export const SKILL_INFO = {
 };
 
 /**
- * Village specialties. Each village is one of these: what it sells cheap, the
- * station it lends once it trusts you, and the favour it asks first.
+ * Village specialties. Each village is one of these: what it sells cheap and the
+ * station it lends once it trusts you. What it asks of a stranger is not its
+ * kind's business: see FAVOUR_POOL.
  */
 export const VILLAGE_KINDS = {
-  farmers:    { name: 'Farmers',    sells: ['grain', 'bread', 'meal', 'pot', 'cloak'], station: 'hearth',
-                favours: [{ item: 'berries', qty: 5 }, { item: 'meal', qty: 2 }] },
-  woodcutters:{ name: 'Woodcutters', sells: ['log', 'plank', 'cord', 'stone_knife', 'walking_stick', 'bow'], station: 'workbench',
-                favours: [{ item: 'branch', qty: 6 }, { item: 'log', qty: 3 }] },
-  masons:     { name: 'Masons',     sells: ['stone', 'block', 'stone_hammer', 'clay'], station: 'workbench',
-                favours: [{ item: 'stone', qty: 6 }, { item: 'block', qty: 2 }] },
-  fishers:    { name: 'Fishers',    sells: ['fish', 'reed', 'fishing_rod', 'boat'], station: 'hearth',
-                favours: [{ item: 'reed', qty: 6 }, { item: 'fish', qty: 3 }] },
-  herbalists: { name: 'Herbalists', sells: ['herb', 'herb_seed', 'salve', 'stone_knife', 'amulet', 'clay', 'cloak'], station: 'hearth',
-                favours: [{ item: 'herb', qty: 2 }, { item: 'hide', qty: 2 }] },
-  smiths:     { name: 'Smiths',     sells: ['ore', 'ingot', 'wood_tongs', 'pickaxe'], station: 'forge',
-                favours: [{ item: 'log', qty: 4 }, { item: 'stone', qty: 8 }] },
+  farmers:    { name: 'Farmers',    sells: ['grain', 'bread', 'meal', 'pot', 'cloak'], station: 'hearth' },
+  woodcutters:{ name: 'Woodcutters', sells: ['log', 'plank', 'cord', 'stone_knife', 'walking_stick', 'bow'], station: 'workbench' },
+  masons:     { name: 'Masons',     sells: ['stone', 'block', 'stone_hammer', 'clay'], station: 'workbench' },
+  fishers:    { name: 'Fishers',    sells: ['fish', 'reed', 'fishing_rod', 'boat'], station: 'hearth' },
+  herbalists: { name: 'Herbalists', sells: ['herb', 'herb_seed', 'salve', 'stone_knife', 'amulet', 'clay', 'cloak'], station: 'hearth' },
+  smiths:     { name: 'Smiths',     sells: ['ore', 'ingot', 'wood_tongs', 'pickaxe'], station: 'forge' },
 };
+
+/**
+ * What a village asks of a stranger before it will trust them. Each village
+ * draws one at random (seeded, so it asks the same thing every visit), whatever
+ * its kind. All of it can be had from the land, without trading or metal.
+ * `easy` ones need no tool, and the first village you deal with asks one of
+ * those. `word` is how the elder says what they are short of.
+ */
+export const FAVOUR_POOL = [
+  { item: 'berries', qty: 6, word: 'berries', easy: true },
+  { item: 'branch', qty: 6, word: 'firewood', easy: true },
+  { item: 'stone', qty: 6, word: 'stones', easy: true },
+  { item: 'reed', qty: 6, word: 'reeds', easy: true },
+  { item: 'flint', qty: 3, word: 'flint', easy: true },
+  { item: 'clay', qty: 4, word: 'clay', easy: true },
+  { item: 'log', qty: 4, word: 'timber' },
+  { item: 'fish', qty: 3, word: 'fish' },
+  { item: 'meat', qty: 2, word: 'meat' },
+  { item: 'hide', qty: 2, word: 'hides' },
+];
 
 /**
  * Work in the villages (src/game/jobs.js). One job per village kind; herbalists

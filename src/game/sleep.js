@@ -12,7 +12,7 @@ import { TURNS_PER_DAY, dayOf, isNight, moonOf, builtNear, isFree } from './stat
 import { maxEnergy, countItem } from './inventory.js';
 import { maxHp, defenseDice } from './gear.js';
 import { villageNear } from './context.js';
-import { isRaided, villageKey } from './economy.js';
+import { isRaided, villageKey, isTrusted } from './economy.js';
 import { freeBedTonight } from './jobs.js';
 import { abroad } from './raiders.js';
 import { clash } from './combat.js';
@@ -31,7 +31,8 @@ export function sleepContext(map, state, at) {
   const inn = bedAt ? map.get(...bedAt.split(',').map(Number)) : null;
   const innHere = inn && distance(inn.q, inn.r, at.q, at.r) <= 1 && !isRaided(state, inn.q, inn.r);
   const village = innHere ? inn : villageNear(map, at);
-  const inVillage = !!village && !isRaided(state, village.q, village.r);
+  // A village beds down only those it trusts; a stranger sleeps outside its walls.
+  const inVillage = !!village && !isRaided(state, village.q, village.r) && isTrusted(state, village.q, village.r);
   const nearFire = builtNear(state, 'hearth', at, 1, distance);
   const inHut = builtNear(state, 'hut', at, 1, distance);
   const cloaked = !!state.cloak;

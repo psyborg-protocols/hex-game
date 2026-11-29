@@ -10,7 +10,7 @@
 // and which station it lends. Not every world has every kind.
 
 import { Rng } from '../core/rng.js';
-import { ITEM_BASE_PRICES, ITEMS, VILLAGE_KINDS } from '../../data/game_data.js';
+import { ITEM_BASE_PRICES, ITEMS, VILLAGE_KINDS, FAVOUR_POOL } from '../../data/game_data.js';
 import { isBuilding, itemName, isFree } from './state.js';
 import { worldClock } from './shared.js';
 import { addItem, removeItem, hasItem, hasRoomFor, countItem, canPart, lentBy } from './inventory.js';
@@ -33,13 +33,7 @@ export const FAVOUR_REWARD = 0;
 export function ensureVillage(state, village, q, r, worldSeed = '') {
   const key = villageKey(q, r);
   state.trust ||= {};
-  if (!state.trust[key]) {
-    const kind = kindOf(village);
-    // Your first village asks something easy; later ones expect more of you.
-    const trusted = Object.values(state.trust).filter(t => t.done).length;
-    const favour = kind.favours[Math.min(kind.favours.length - 1, trusted ? 1 : 0)];
-    state.trust[key] = { done: false, favour: { ...favour } };
-  }
+  if (!state.trust[key]) state.trust[key] = { done: false, favour: favourFor(state, key, worldSeed) };
   if (!state.prices[key]) {
     const rng = new Rng(`${worldSeed}:village:${key}`);
     const kind = kindOf(village);
@@ -62,6 +56,23 @@ export function ensureVillage(state, village, q, r, worldSeed = '') {
   }
   return prices;
 }
+
+/**
+ * What a village asks of a stranger: one thing from the pool, drawn by the
+ * world and the village's place so it asks the same thing every visit. Before
+ * any village trusts you, only the easy ones (no tool needed) are drawn.
+ */
+export function favourFor(state, key, worldSeed = '') {
+  const trusted = Object.values(state.trust || {}).filter(t => t.done).length;
+  const pool = trusted ? FAVOUR_POOL : FAVOUR_POOL.filter(f => f.easy);
+  const pick = pool[Math.floor(new Rng(`${worldSeed}:favour:${key}`).next() * pool.length)];
+  return { item: pick.item, qty: pick.qty, word: pick.word };
+}
+
+/** How the elder names what the village is short of. */
+export const favourWord = favour => favour.word
+  || FAVOUR_POOL.find(f => f.item === favour.item)?.word
+  || itemName(favour.item).toLowerCase();
 
 export const trustOf = (state, q, r) => state.trust?.[villageKey(q, r)] || null;
 export const isTrusted = (state, q, r) => !!trustOf(state, q, r)?.done;

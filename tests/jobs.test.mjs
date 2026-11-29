@@ -10,10 +10,17 @@ import {
   canWork, startShift, endShift, rankAt, handIn, checkErrandDeadline, confiscate, ensureJobs,
   giveErrand, jobOf, errandFor, staffPrice, ERRAND_TURNS,
 } from '../src/game/jobs.js';
-import { VILLAGE_JOBS, JOB_SHIFT_TURNS } from '../data/game_data.js';
+import { VILLAGE_JOBS, JOB_SHIFT_TURNS, FAVOUR_POOL } from '../data/game_data.js';
 import { WorldMap } from '../src/world/mapformat.js';
 
 const village = (kind, q = 3, r = 3, name = 'Ashford') => ({ q, r, feature: { type: 'village', kind, name } });
+
+/** A new player whom the villages at these places already trust. */
+function known(...places) {
+  const s = createState();
+  s.trust = Object.fromEntries((places.length ? places : ['3,3']).map(k => [k, { done: true }]));
+  return s;
+}
 const never = () => 0.99;   // no errand by chance
 const always = () => 0;     // an errand whenever one can come
 
@@ -35,8 +42,17 @@ test('five villages hire, herbalists do not', () => {
   eq(canWork(createState(), village('herbalists')).ok, false);
 });
 
-test('a shift pays, teaches, earns trust, and is one a day', () => {
+test('a village puts no stranger to work, and work does not earn its trust', () => {
   const s = createState();
+  const col = village('woodcutters');
+  at(s, 1, 0);
+  eq(canWork(s, col).ok, false, 'a stranger is not taken on');
+  ensureVillage(s, col.feature, col.q, col.r);
+  eq(canWork(s, col).ok, false, 'not before the favour is done');
+});
+
+test('a shift pays, teaches, and is one a day', () => {
+  const s = known();
   const col = village('woodcutters');
   at(s, 1, 0);
   const gold = s.gold;
@@ -45,14 +61,14 @@ test('a shift pays, teaches, earns trust, and is one a day', () => {
   eq(res.gold, 3, 'a Hand earns 3g');
   eq(s.gold, gold + 3);
   eq(res.xp, 3);
-  ok(res.trusted && isTrusted(s, col.q, col.r), 'a finished shift earns the village\'s trust');
+  ok(!res.trusted, 'trust comes from the favour, not from a shift');
   eq(canWork(s, col).ok, false, 'once a day');
   at(s, 2, 0);
   ok(canWork(s, col).ok, 'tomorrow again');
 });
 
 test('day shifts need daylight; the inn works the evening', () => {
-  const s = createState();
+  const s = known();
   at(s, 1, DAY_TURNS - JOB_SHIFT_TURNS + 1);
   eq(canWork(s, village('masons')).ok, false, 'not enough daylight left');
   const inn = village('fishers');
@@ -78,7 +94,7 @@ test('day shifts need daylight; the inn works the evening', () => {
 });
 
 test('the free bed is at the inn you worked, even with another village next door', () => {
-  const s = createState();
+  const s = known('3,4', '5,4');
   const inn = village('fishers', 3, 4, 'Reedwater');
   const map = new WorldMap({});
   for (let q = 2; q <= 6; q++) map.place(q, 4, 'meadow', 1);
@@ -92,7 +108,7 @@ test('the free bed is at the inn you worked, even with another village next door
 });
 
 test('the bakery pays in bread too', () => {
-  const s = createState();
+  const s = known();
   at(s, 1, 0);
   const res = work(s, village('farmers'));
   eq(res.goods, [{ id: 'bread', qty: 2 }]);
@@ -100,7 +116,7 @@ test('the bakery pays in bread too', () => {
 });
 
 test('rank is time served: Apprentice at 3 shifts, Journeyman needs 6 and an errand', () => {
-  const s = createState();
+  const s = known();
   const col = village('woodcutters');
   const key = '3,3';
   at(s, 1); eq(work(s, col).errand, null, 'a Hand is not sent on errands');
@@ -133,7 +149,7 @@ test('rank is time served: Apprentice at 3 shifts, Journeyman needs 6 and an err
 });
 
 test('pacing: one shift a day, nobody is a Journeyman before day 6', () => {
-  const s = createState();
+  const s = known();
   const col = village('masons');
   let journeymanDay = null;
   for (let d = 1; d <= 20 && !journeymanDay; d++) {
@@ -149,7 +165,7 @@ test('pacing: one shift a day, nobody is a Journeyman before day 6', () => {
 });
 
 test('the job teaches up to level 3 and no further', () => {
-  const s = createState();
+  const s = known();
   const col = village('smiths');
   for (let d = 1; d <= 40; d++) { at(s, d); work(s, col); }
   eq(levelOf(s, 'metalworking'), 3);
@@ -189,7 +205,7 @@ test('a lent tool is not yours to sell, drop, toss or trade', () => {
 });
 
 test('miss the deadline: lose the job, and the tool is taken next visit', () => {
-  const s = createState();
+  const s = known();
   const col = village('smiths');
   at(s, 1);
   giveErrand(s, col, VILLAGE_JOBS.smiths);
@@ -213,7 +229,8 @@ test('a favour earns trust and no gold', () => {
   const s = createState();
   const col = village('farmers');
   ensureVillage(s, col.feature, col.q, col.r);
-  addItem(s, 'berries', 10);
+  const { item, qty } = s.trust['3,3'].favour;
+  addItem(s, item, qty);
   const gold = s.gold;
   ok(giveFavour(s, col).ok);
   eq(s.gold, gold);
@@ -231,6 +248,22 @@ test('the staff price applies when buying', () => {
   const res = buy(s, col, 'plank');
   ok(res.ok);
   eq(res.price, Math.max(1, Math.floor(listed * 0.75)));
+});
+
+test('a village asks one thing from the pool, the same every visit, whatever its kind', () => {
+  const ask = (kind, q, r, seed = 'w') => {
+    const s = createState();
+    ensureVillage(s, { type: 'village', kind, name: 'X' }, q, r, seed);
+    return s.trust[`${q},${r}`].favour;
+  };
+  eq(ask('farmers', 3, 3), ask('farmers', 3, 3), 'the same village asks the same thing');
+  const asks = new Set();
+  for (let q = 0; q < 12; q++) asks.add(ask('woodcutters', q, 0).item);
+  ok(asks.size > 2, 'villages of one kind ask different things');
+  for (const f of [...Array(20).keys()].map(q => ask('smiths', q, 5))) {
+    ok(FAVOUR_POOL.find(p => p.item === f.item)?.easy, `a first village asks something easy, not ${f.item}`);
+    ok(f.word, 'and has a word for it');
+  }
 });
 
 run('jobs');

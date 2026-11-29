@@ -21,7 +21,7 @@ import {
 import { DAY_TURNS, TURNS_PER_DAY, dayOf, moonOf, itemName } from './state.js';
 import { addXp, levelOf } from './skills.js';
 import { addItem, removeItem, countItem, hasRoomFor, lentCount } from './inventory.js';
-import { villageKey, isRaided, sellPrice, kindOf } from './economy.js';
+import { villageKey, isRaided, sellPrice, kindOf, isTrusted } from './economy.js';
 
 export { JOB_SHIFT_TURNS };
 
@@ -89,6 +89,8 @@ export function staffPrice(state, col, itemId, price) {
 export function canWork(state, col) {
   const job = jobOf(col?.feature);
   if (!job) return { ok: false, reason: 'Nobody here is hiring.' };
+  // A village puts a stranger to no work: trust comes first, from the favour.
+  if (!isTrusted(state, col.q, col.r)) return { ok: false, reason: 'They do not take on strangers.' };
   const key = villageKey(col.q, col.r);
   const j = ensureJobs(state);
   const p = j.places[key];
@@ -146,12 +148,6 @@ export function endShift(state, col, shift, rng = Math.random) {
   if (teaches(state, job)) {
     out.xp = JOB_XP_PER_SHIFT;
     out.levels = addXp(state, job.skill, JOB_XP_PER_SHIFT);
-  }
-  // A finished shift is as good as a favour: they trust you now.
-  state.trust ||= {};
-  if (!state.trust[key]?.done) {
-    state.trust[key] = { ...(state.trust[key] || {}), done: true };
-    out.trusted = true;
   }
   if (job.bed) {
     ensureJobs(state).bedDay = dayOf(state).day;

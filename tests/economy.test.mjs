@@ -9,7 +9,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { test, run, eq, ok } from './_harness.mjs';
-import { ITEMS, RECIPES, SKILL_INFO, ITEM_BASE_PRICES, VILLAGE_KINDS } from '../data/game_data.js';
+import { ITEMS, RECIPES, SKILL_INFO, ITEM_BASE_PRICES, VILLAGE_KINDS, FAVOUR_POOL } from '../data/game_data.js';
 import { HARVESTS } from '../src/game/harvests.js';
 import { createState, isBuilding, MAX_LEVEL } from '../src/game/state.js';
 import { addItem, countItem, removeItem, hasRoomFor, capacity, spend, maxEnergy, topUp, equipFromPack, unequipSlot, MAX_BITES_PER_TURN } from '../src/game/inventory.js';
@@ -142,11 +142,11 @@ test('the whole graph is reachable from an empty pack', () => {
 
 test('every village favour can be met without trading or metal', () => {
   const metal = new Set(['ore', 'ingot']);
-  for (const kind of Object.values(VILLAGE_KINDS)) {
-    for (const f of kind.favours) {
-      ok(ITEMS[f.item] && !metal.has(f.item), `${kind.name} asks for ${f.item}`);
-      ok(f.qty > 0 && f.qty <= 8, `${kind.name} asks for too many ${f.item}`);
-    }
+  const crafted = new Set(Object.values(RECIPES).flatMap(r => Object.keys(r.output)));
+  for (const f of FAVOUR_POOL) {
+    ok(ITEMS[f.item] && !metal.has(f.item), `a village asks for ${f.item}`);
+    ok(!crafted.has(f.item), `${f.item} has to be made, not gathered`);
+    ok(f.qty > 0 && f.qty <= 8, `too many ${f.item}`);
   }
 });
 
