@@ -76,9 +76,10 @@ export const craftingPanel = {
         ? `${escapeHtml(ctx.village.name)}'s ${escapeHtml((ITEMS[ctx.village.station]?.name || ctx.village.station).toLowerCase())} is yours to use.`
         : `${escapeHtml(ctx.village.name)} keeps its workshop for those it trusts.`}</p>` : '';
 
+    // An empty skill says nothing: what you gather fills it in.
     const empty = tab === 'ready'
-      ? '<p class="dim">Nothing you can make right now. Look under a skill to see what each recipe is waiting on.</p>'
-      : '<p class="dim">Gather from the land to discover what can be made.</p>';
+      ? '<p class="dim">Nothing you can make just now. Each skill&rsquo;s list shows what a recipe is waiting on.</p>'
+      : '';
     // Your own hearth beside you: how long it will burn, and wood to put on.
     const hearth = game.hearthNear?.();
     let fire = '';

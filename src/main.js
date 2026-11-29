@@ -1076,7 +1076,7 @@ async function boot() {
     if (!result.found.tier) chime('tick', 0.035);
     const finds = result.found.resources.map(id => FIND_WORDS[id]).filter(Boolean);
     if (finds.length && inView(done.q, done.r)) game.ui.murmur(finds.join(' '), { ms: 4200 });
-    if (result.found.oreSign) game.ui.notify('Ore glints in the rock near here.');
+    if (result.found.oreSign) game.ui.notify('Ore glints in the rock nearby.');
     const revealedCount = result.found.revealed?.length || 0;
     if (revealedCount >= 6) {
       state.thoughts ||= {};
@@ -2104,7 +2104,7 @@ async function boot() {
         game.ui.notify("A branch shakes loose. To bring the tree down, you'd need an axe.");
         takeAction(1);
       } else {
-        game.ui.notify('Nothing else shakes loose. You need an axe to fell the tree.');
+        game.ui.notify('Nothing more shakes loose. Only an axe would bring this tree down.');
         afterChange();
       }
       return;

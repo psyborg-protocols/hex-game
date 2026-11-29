@@ -319,7 +319,7 @@ export function build(world, state, at, recipeId, target, ctx = {}) {
   }
 
   recordBuilt(state, item, col.q, col.r);
-  return { ok: true, message: `You built a ${itemName(item)}.`, column: map.get(col.q, col.r), levels: result.levelsGained };
+  return { ok: true, message: `You build a ${itemName(item).toLowerCase()}.`, column: map.get(col.q, col.r), levels: result.levelsGained };
 }
 
 /**

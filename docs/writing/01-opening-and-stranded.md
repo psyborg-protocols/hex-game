@@ -59,7 +59,11 @@ The rules we're working to:
 - 2.8–2.20, the first-pickup thoughts, now follow the same pattern: one nearest use each. Items
   with a Wanderer line think that line ("Wood. I could do anything with this!"). The rest have
   their own, e.g. stone "Good heavy rocks. I could probably make an axe with one of these..."
-- Not answered, left as they were: 2.5, 2.7, 3.2, 4.17, 5.4–5.6, 6.1, 6.2.
+- Not answered, so the proposal stands: 2.5 keeps "(Click yourself to sit.)", 2.7, 5.4 and 5.5
+  unchanged; 3.2 "Ore glints in the rock nearby."; 4.17 "Nothing more shakes loose. Only an axe
+  would bring this tree down."; 5.6 "You build a hearth." (present tense, for every build); 6.1
+  "Nothing you can make just now. Each skill's list shows what a recipe is waiting on."; 6.2 dropped:
+  an empty skill says nothing.
 
 **For later**
 - The hearth's look: a small sloped stone oven, not a fire pit.
