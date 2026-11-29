@@ -16,7 +16,7 @@ import { Rng } from './core/rng.js';
 import { Player } from './game/player.js';
 import { pickHex, pointInHex, tileCenter, traceTopFace, distance, neighbors, columnBaseY, GEOM } from './world/hexgrid.js';
 
-import { createState, itemName, RECIPES, ITEMS, dayOf, moonOf, isNight, hasBuilt } from './game/state.js';
+import { createState, itemName, RECIPES, ITEMS, dayOf, moonOf, isNight, hasBuilt, TURNS_PER_DAY } from './game/state.js';
 import { walkOneStep, recomputeEnergy, countItem, addItem, removeItem, foodValue, usedSlots, capacity, isWorn, ensurePackLayout, takeFromPack, takeFromWorn, maxEnergy } from './game/inventory.js';
 import { nextSaying, sayingLine } from './game/sayings.js';
 import { itemWords } from './game/item_words.js';
@@ -1134,7 +1134,12 @@ async function boot() {
           },
         });
       } else if (f.type === 'structure') {
-        features.push({ q: col.q, r: col.r, draw: (ctx, cx, cy) => drawStructure(ctx, Math.round(cx), Math.round(cy), f.item, performance.now() / 1000, f) });
+        features.push({
+          q: col.q, r: col.r,
+          draw: (ctx, cx, cy) => drawStructure(ctx, Math.round(cx), Math.round(cy), f.item, performance.now() / 1000, f,
+            // A hearth's woodpile is the wood it has left: a log for every two days.
+            f.item === 'hearth' ? { logs: Math.ceil(fuelLeft(state, col) / (2 * TURNS_PER_DAY)) } : {}),
+        });
       } else if (f.type === 'field' && f.hp < f.maxHp) {
         features.push({ q: col.q, r: col.r, draw: (ctx, cx, cy) => hpBar(ctx, Math.round(cx), Math.round(cy) - 8, f.hp / f.maxHp, '#d9b45b') });
       } else if (f.type === 'crossing') {

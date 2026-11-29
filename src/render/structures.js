@@ -236,23 +236,32 @@ function drawCottage(ctx, x, y, t = 0, opts = {}) {
   px(ctx, PAL.timber.lit, x - 1, y - h - roofH - 1, 2, 1);
 }
 
+/**
+ * Logs stacked cut-end out against the left of a hearth: up to three on the
+ * ground and two on top, so a glance tells you how much wood it has left.
+ */
+const LOG_SPOTS = [[-10, -3], [-13, -3], [-11, -5], [-16, -3], [-14, -5]];
+function woodpile(ctx, x, y, n) {
+  const spots = LOG_SPOTS.slice(0, Math.max(0, Math.min(LOG_SPOTS.length, n)))
+    .sort((a, b) => b[1] - a[1]);        // the ground row first, the top row over it
+  for (const [dx, dy] of spots) {
+    stamp(ctx, x + dx, y + dy, ['.oo.', 'otTo', '.oo.'], { o: PAL.timber.dark, t: PAL.timber.mid, T: '#d9b07a' });
+  }
+}
+
 const DRAW = {
   /**
-   * A small stone oven: a sloped dome of fieldstone with an arched mouth, a
-   * flue at the back, and a stack of logs beside it. The fire glows in the
-   * mouth and smoke leaves the flue; cold, the mouth is dark and the flue still.
+   * A small stone oven: cut blocks laid in courses, the top stepped in to a
+   * gentle slope, a chimney at the back, an arched mouth, and the woodpile
+   * beside it. The fire glows in the mouth and smoke leaves the chimney; cold,
+   * the mouth is dark ash. Its edges are dark stone, not ink: only the mouth,
+   * an opening, is drawn in black.
+   *
+   * `opts.logs` is how many logs to stack: the wood the hearth has left.
    */
-  hearth(ctx, x, y, t = 0, cold = false) {
-    shadow(ctx, x, y + 1, 10, 3);
-    // Logs stacked against the left side, cut ends out: two below, one on top.
-    stamp(ctx, x - 13, y - 5, [
-      '..KKK...',
-      '.KtTtK..',
-      'KKtTtKK.',
-      'KtTtKtTK',
-      'KtTtKtTK',
-      '.KKK.KK.',
-    ], { K: INK, t: PAL.timber.mid, T: '#d9b07a' });
+  hearth(ctx, x, y, t = 0, cold = false, opts = {}) {
+    shadow(ctx, x, y + 1, 7, 3);
+    woodpile(ctx, x, y, cold ? 0 : (opts.logs ?? 3));
 
     const f = Math.floor(t * 8) % 3;
     const fire = cold
@@ -260,29 +269,29 @@ const DRAW = {
       : [{ f: '#9e2b1c', g: '#e05328', w: '#f7a53b' },
         { f: '#e05328', g: '#f7a53b', w: '#fff3b0' },
         { f: '#b8421b', g: '#eb7b24', w: '#f2b644' }][f];
-    stamp(ctx, x - 8, y - 12, [
-      '...........KKK...',
-      '...........KSK...',
-      '......KKKKKKSKK..',
-      '....KKLLLMMMMSSK.',
-      '...KLLLMMMMMMSSSK',
-      '..KLLMDMMMMDMMSSK',
-      '.KLLMMMMDMMMMMSSK',
-      '.KLMMDMMKKKMMDSSK',
-      '.KLMMMMKAAAKMMSSK',
-      'KLLMMDMKAgAKMDSSK',
-      'KLMMMMKfgwgfKMSSK',
-      'KLMMDMKfwwwfKMSSK',
-      'KDDDDDKKKKKKKDDDK',
-      '.KKKKKKKKKKKKKKK.',
+    // Courses of block with mortar between (D), lit on the left, shaded on the right.
+    stamp(ctx, x - 5, y - 12, [
+      '......OOOO.',
+      '......OLSO.',
+      '......OMSO.',
+      '..OOOOOMSO.',
+      '.OLLMMMMSSO',
+      'OLLMDMMMDSO',
+      'ODDDDDDDDDO',
+      'OLMMKKKMDSO',
+      'OLMKAAAKDSO',
+      'ODDKfgfKDDO',
+      'OLMKgwgKMSO',
+      'ODDKKKKKDDO',
+      '.OOOOOOOOO.',
     ], {
-      K: INK, L: PAL.stone.lit, M: PAL.stone.mid, S: PAL.stone.shade, D: PAL.stone.dark,
+      O: PAL.stone.dark, K: INK, L: PAL.stone.lit, M: PAL.stone.mid, S: PAL.stone.shade, D: '#6e6a7c',
       A: cold ? '#1f1a1d' : '#3a1712', f: fire.f, g: fire.g, w: fire.w,
     });
     if (!cold) {
       // Warm light spilling from the mouth onto the ground in front.
-      px(ctx, 'rgba(247, 165, 59, 0.28)', x - 2, y + 2, 5, 1);
-      smoke(ctx, x + 4, y - 13, t);
+      px(ctx, 'rgba(247, 165, 59, 0.28)', x - 2, y + 1, 5, 1);
+      smoke(ctx, x + 2, y - 13, t);
     }
   },
 
@@ -713,9 +722,12 @@ export function drawBridgeDeck(ctx, img, frame, deck, drop = 0, t = 0) {
   ctx.drawImage(img, frame * 32, 0, 32, 48, x - 16, y - 28, 32, 48);
 }
 
-/** Draw a structure standing on the top face centred at (x, y). */
-export function drawStructure(ctx, x, y, item, t = 0, feature = null) {
-  (DRAW[item] || DRAW.hearth)(ctx, x, y, t, !!feature?.cold);
+/**
+ * Draw a structure standing on the top face centred at (x, y). `opts` carries
+ * what the feature alone cannot say, e.g. `{ logs }` for a hearth's woodpile.
+ */
+export function drawStructure(ctx, x, y, item, t = 0, feature = null, opts = {}) {
+  (DRAW[item] || DRAW.hearth)(ctx, x, y, t, !!feature?.cold, opts);
   if (feature && feature.maxHp && feature.hp < feature.maxHp) {
     hpBar(ctx, x, y - 24, feature.hp / feature.maxHp, '#d9b45b');
   }
