@@ -40,7 +40,7 @@ export const HOW_TO_PLAY = `
     <div><b>Rest</b><span>Click yourself to sit down. The first sit of each day gives back a little energy.</span></div>
     <div><b>Food is energy</b><span>Work and walking burn energy; food in your pack refills it automatically (1 bite per turn).
       Cooked food packs more into a slot.</span></div>
-    <div><b>Worn Gear</b><span>Open Pack (<kbd>I</kbd>) to equip weapons, armour, boots, walking stick, and packs in the gear bar above your slots. Four slots on the left are for food. Right-click (or hold) an item to drop or toss it.</span></div>
+    <div><b>Worn Gear</b><span>The pack (<kbd>I</kbd>) stays open in the corner while you play. Click gear to wear it; what you wear sits in the row across the top. The bottom row is for food. Point at a thing to see what it is; right-click (or hold) to drop or toss it.</span></div>
     <div><b>Wild Dogs</b><span>Rare wild dogs lurk in the far-bank woods and sometimes emerge on this side by day. With Mind 2, feed them meat or a meal for a chance to tame one.</span></div>
     <div><b>Make &amp; build</b><span><kbd>C</kbd> Craft, <kbd>B</kbd> Build, <kbd>I</kbd> Pack (click an item to see what it is for).</span></div>
     <div><b>Villages</b><span>Each asks one small favour; do it and they trade, lend their workshop, and show you the land.</span></div>

@@ -52,7 +52,7 @@ import { drawExploreCharge, drawMeditationGlow, Pings, loadResourceIcons, drawRe
 import { chime, updateMeditationHum } from './ui/chime.js';
 
 import { UI } from './ui/ui.js';
-import { inventoryPanel } from './ui/panels/inventory.js';
+import { packDock } from './ui/panels/inventory.js';
 import { craftingPanel } from './ui/panels/crafting.js';
 import { skillsPanel } from './ui/panels/skills.js';
 import { tradePanel } from './ui/panels/trade.js';
@@ -231,7 +231,7 @@ async function boot() {
     state, world, map, player, camera, rng, tileCenter,
     syncPlayerGear,
     panels: {
-      inventory: inventoryPanel, crafting: craftingPanel, skills: skillsPanel, trade: tradePanel,
+      crafting: craftingPanel, skills: skillsPanel, trade: tradePanel,
       build: buildPanel, menu: menuPanel, stash: stashPanel, message: messagePanel, friends: friendsPanel,
       pvptrade: playerTradePanel,
     },
@@ -559,6 +559,7 @@ async function boot() {
     onPanelClosed() { refreshContext(); },
   };
 
+  game.packDock = packDock;
   game.ui = new UI(game);
   game.ui.updateHud();
 
@@ -776,7 +777,7 @@ async function boot() {
     state.thoughts ||= {};
     if (state.thoughts[id]) return false;
     state.thoughts[id] = 1;
-    game.ui.murmur(text, { ms });
+    game.ui.murmur(text, { ms, tone: 'thought' });
     return true;
   }
 

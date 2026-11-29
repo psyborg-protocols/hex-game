@@ -38,13 +38,17 @@
       <!-- Top-right: the one thing to reach for next. Point at it for the rest. -->
       <aside id="journey" aria-live="polite"></aside>
 
-      <!-- Bottom-left: what just happened, a line at a time. -->
-      <div id="murmurs" aria-live="polite"></div>
-
-      <!-- Bottom-centre: what you can do here, a wheel of them; the middle one is Space. -->
+      <!--
+        Bottom-centre: what just happened, a line at a time, right over what you
+        can do here: a wheel of actions, the middle one on Space.
+      -->
       <div id="dock">
+        <div id="murmurs" aria-live="polite"></div>
         <div id="actions"></div>
       </div>
+
+      <!-- Bottom-right: the pack, docked, open while you play. -->
+      <section id="pack-dock" aria-label="Pack" hidden></section>
     </div>
 
     <div id="modal-root"></div>

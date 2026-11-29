@@ -43,6 +43,14 @@ export class UI {
     this.hudStats = document.getElementById('hud-stats');
     this.hudMore = document.getElementById('hud-more');
     this.hudAlerts = document.getElementById('hud-alerts');
+    // The pack, docked bottom right; its tooltip floats free of it.
+    this.packDock = document.getElementById('pack-dock');
+    this.packTip = document.createElement('div');
+    this.packTip.id = 'pack-tip';
+    this.packTip.hidden = true;
+    document.body.appendChild(this.packTip);
+    this.packOpen = false;
+    this.packDrawn = '';
     this.journey = document.getElementById('journey');
     this.worldspace = document.getElementById('worldspace');
     this.murmurs = document.getElementById('murmurs');
@@ -131,6 +139,12 @@ export class UI {
         this.setRailOpen(false);
         this.swallowTap = true;
       }
+      // On a phone the pack covers the wheel, so a tap on the world puts it away.
+      if (this.compact() && this.packOpen) {
+        this.togglePack(false);
+        this.swallowTap = true;
+      }
+      this.packTip.hidden = true;
     });
   }
 
@@ -340,6 +354,7 @@ export class UI {
       ${s.free ? '<div class="free">free resources: nothing costs anything</div>' : ''}`;
 
     this.updateJourney();
+    this.refreshPack();
   }
 
   /** Keep the top-right corner clear so the world itself leads the player. */
@@ -420,58 +435,107 @@ export class UI {
     // thing that matters, otherwise the first thing.
     const kept = this.offers.findIndex(o => o.id === this.selectedId);
     const important = this.offers.findIndex(o => o.important);
-    this.selected = kept >= 0 ? kept : Math.max(0, important);
+    this.select(kept >= 0 ? kept : Math.max(0, important));
+  }
+
+  /**
+   * How far the wheel shows to each side of the middle. It wraps, so an offer
+   * can show more than once: with two you see B · A · B, never a gap.
+   */
+  wheelReach() {
+    const n = this.offers.length;
+    return n < 2 ? 0 : Math.min(3, n - 1);
+  }
+
+  /**
+   * Lay the wheel out around offer `i`: a slot for every place from -reach to
+   * +reach, plus one more each side kept clear, so a spin always has something
+   * sliding in from the edge. Then centre the middle slot without animating.
+   */
+  select(i) {
+    const n = this.offers.length;
+    this.spinning = null;
+    if (!n) return;
+    this.selected = ((i % n) + n) % n;
+    this.selectedId = this.offers[this.selected].id;
+    const reach = this.wheelReach();
+    const edge = n > 1 ? reach + 1 : 0;
 
     const track = document.createElement('div');
     track.className = 'track';
-    this.offers.forEach((offer, i) => {
+    for (let k = -edge; k <= edge; k++) {
+      const offer = this.offers[(((this.selected + k) % n) + n) % n];
       const b = document.createElement('button');
       b.className = `context-button${offer.important ? ' important' : ''}`;
+      b.dataset.k = String(k);
       b.innerHTML = `${offer.icon ? `<img class="px" src="${offer.icon}" alt="">` : ''}<span>${escapeHtml(offer.label)}</span>`;
       b.addEventListener('click', e => {
         e.stopPropagation();
         b.blur();
         if (this.spun) return;          // the end of a swipe, not a tap
-        this.select(i);
-        onPick(offer);
+        const at = Number(b.dataset.k);
+        if (at) this.spin(at);
+        this.contextPick?.(offer);
       });
       track.appendChild(b);
-    });
-    this.actions.appendChild(track);
-    this.actions.classList.toggle('single', this.offers.length === 1);
-    this.select(this.selected, false);
+    }
+    this.actions.replaceChildren(track);
+    this.actions.classList.toggle('single', n === 1);
+    this.lightWheel(0);
+    this.centreOn(0, false);
   }
 
-  /** Bring offer `i` to the middle of the bar. */
-  select(i, animate = true) {
-    const n = this.offers.length;
-    if (!n) return;
-    this.selected = ((i % n) + n) % n;
-    this.selectedId = this.offers[this.selected].id;
-    const track = this.actions.querySelector('.track');
-    if (!track) return;
-    const buttons = [...track.children];
-    buttons.forEach((b, k) => {
-      const d = Math.abs(k - this.selected);
+  /** Light the slot at place `k` as the middle; fade the rest by how far they are from it. */
+  lightWheel(k) {
+    const reach = this.wheelReach();
+    for (const b of this.actions.querySelectorAll('.context-button')) {
+      const d = Math.abs(Number(b.dataset.k) - k);
       b.classList.toggle('sel', d === 0);
-      b.style.opacity = d === 0 ? '' : String(Math.max(0.35, 0.9 - d * 0.22));
+      b.style.opacity = d === 0 ? '' : d > reach ? '0' : String([1, 0.78, 0.52, 0.3][d] ?? 0.3);
       b.tabIndex = d === 0 ? 0 : -1;
-    });
-    const el = buttons[this.selected];
+    }
+  }
+
+  /** Slide (or set) the track so the slot at place `k` sits in the middle of the bar. */
+  centreOn(k, animate = true) {
+    const track = this.actions.querySelector('.track');
+    const el = track?.querySelector(`[data-k="${k}"]`);
+    if (!el) return;
     track.style.transition = animate ? '' : 'none';
     track.style.transform = `translateX(${this.actions.clientWidth / 2 - (el.offsetLeft + el.offsetWidth / 2)}px)`;
+    if (!animate) { void track.offsetWidth; track.style.transition = ''; }
   }
 
-  /** Spin the bar by `step` places. False when there is nothing to spin. */
+  /**
+   * Spin the wheel by `step` places. The track slides to the new middle, then
+   * is quietly laid out again around it; what you see does not move when it
+   * is, so it feels like one endless wheel. False when there is nothing to spin.
+   */
   spin(step) {
-    if (this.offers.length < 2) return false;
-    this.select(this.selected + step);
+    const n = this.offers.length;
+    if (n < 2 || !step) return false;
+    if (this.spinning) this.finishSpin();           // a fast wheel: land the last one first
+    const reach = this.wheelReach();
+    const k = Math.max(-reach, Math.min(reach, step));
+    this.lightWheel(k);
+    this.centreOn(k, true);
+    const target = this.selected + k;
+    this.spinning = { target, timer: setTimeout(() => this.finishSpin(), 200) };
     chime('tick', 0.02);
     return true;
   }
 
+  finishSpin() {
+    if (!this.spinning) return;
+    clearTimeout(this.spinning.timer);
+    const { target } = this.spinning;
+    this.spinning = null;
+    this.select(target);
+  }
+
   /** Space: do whatever is in the middle. */
   actSelected() {
+    this.finishSpin();
     const offer = this.offers[this.selected];
     if (!offer || !this.contextPick) return false;
     this.contextPick(offer);
@@ -479,6 +543,8 @@ export class UI {
   }
 
   clearContext() {
+    if (this.spinning) clearTimeout(this.spinning.timer);
+    this.spinning = null;
     this.actions.innerHTML = '';
     this.offers = [];
   }
@@ -528,7 +594,7 @@ export class UI {
     this.actions.addEventListener('pointerup', end);
     this.actions.addEventListener('pointercancel', end);
     this.actions.addEventListener('pointerleave', () => { drag = null; });
-    window.addEventListener('resize', () => this.select(this.selected, false));
+    window.addEventListener('resize', () => { if (this.offers.length) this.select(this.selected); });
   }
 
   /**
@@ -591,11 +657,46 @@ export class UI {
   // -------------------------------------------------------------- panels
 
   togglePanel(name) {
+    if (name === 'inventory') return this.togglePack();
     if (this.openPanelName === name) this.closePanel();
     else this.openPanel(name);
   }
 
+  // ---------------------------------------------------------------- pack
+
+  /**
+   * Open or close the docked pack. It is not a panel: the game runs on while
+   * it is open, and the map still takes your clicks.
+   */
+  togglePack(open = !this.packOpen) {
+    this.packOpen = open;
+    this.packDock.hidden = !open;
+    this.packTip.hidden = true;
+    const button = this.taskbar.querySelector('[data-panel="inventory"]');
+    button?.classList.toggle('on', open);
+    if (open) {
+      this.nudge('inventory', false);
+      const opened = this.seen();
+      if (!opened.inventory) { opened.inventory = 1; button?.classList.remove('new'); }
+    }
+    this.refreshPack(true);
+  }
+
+  /** Draw the pack again, but only when what is in it has changed (or `force`). */
+  refreshPack(force = false) {
+    if (!this.packOpen) return;
+    const dock = this.game.packDock;
+    if (!dock) return;
+    const sig = dock.signature(this.game.state);
+    if (!force && sig === this.packDrawn) return;
+    this.packDrawn = sig;
+    this.packTip.hidden = true;
+    this.packDock.innerHTML = dock.render(this.game);
+    dock.bind(this.game, this.packDock);
+  }
+
   openPanel(name, props = {}) {
+    if (name === 'inventory') return this.togglePack(true);
     if (this.sticky) return;
     const panel = this.game.panels[name];
     if (!panel) return;
