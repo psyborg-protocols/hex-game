@@ -140,6 +140,7 @@ export class RemotePlayer extends Player {
     this.leg = m.leg ? { ...m.leg } : null;
     this.path = (m.path || []).map(s => ({ q: s.q, r: s.r }));
     this.dir = m.dir || 'side';
+    if (m.dir6) this.dir6 = m.dir6;
     this.facing = m.facing || 1;
     this.seated = !!m.seated;
     this.equipped = m.equipped || null;
@@ -730,7 +731,7 @@ export class Multiplayer {
       q: player.q, r: player.r,
       leg: player.leg ? { from: player.leg.from, to: player.leg.to, t: player.leg.t, duration: player.leg.duration } : null,
       path: player.path.slice(0, 8).map(s => ({ q: s.q, r: s.r })),
-      dir: player.dir, facing: player.facing, seated: !!player.seated,
+      dir: player.dir, dir6: player.dir6, facing: player.facing, seated: !!player.seated,
       action: player.actionAnim
         ? { kind: player.actionAnim.kind, seq: player.actionAnim.start, dur: player.actionAnim.until - player.actionAnim.start }
         : null,

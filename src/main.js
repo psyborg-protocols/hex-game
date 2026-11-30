@@ -339,6 +339,8 @@ async function boot() {
         game.ui.murmur(`${villageCol.feature.name} takes back what it lent. ${job ? milestoneLine(job, 'taken', { items: taken }) : ''}`, { tone: 'bad', ms: 7000 });
         syncPlayerGear();
       }
+      // A wave to the village as you come in.
+      player.playEmote('wave');
       // A village that does not know you shows only its elder and what it needs.
       if (isTrusted(state, villageCol.q, villageCol.r)) return enterVillage(villageCol);
       // The first visit, the elder says what they are short of; after that, just asks.
@@ -466,6 +468,7 @@ async function boot() {
       }
       player.stop();
       player.seated = true;
+      player.showSleep();
       const res = sleepNight(world, state, player, { rng: () => rng.next() });
       if (!res.ok) {
         game.ui.notify(res.message, 3600, 'bad');
@@ -875,6 +878,7 @@ async function boot() {
   function collapse() {
     player.stop();
     player.seated = true;
+    player.showSleep();
     wakeUp(passOut(world, state, player, { rng: () => rng.next() }));
   }
 
@@ -2008,6 +2012,7 @@ async function boot() {
   function die() {
     dead = true;
     player.stop();
+    player.playEmote('die');
     rivalTarget = null;
     state.stats.deaths = (state.stats.deaths || 0) + 1;
     const loss = penaltyOnDeath(state);
@@ -2024,6 +2029,7 @@ async function boot() {
         It lies where you fell, for whoever gets there first. What is in your hut's stash is safe.</p>`,
       buttons: [{ label: 'Get up', run: () => {
         player.q = home.q; player.r = home.r; player.path = []; player.leg = null;
+        player.emote = null;
         state.hp = maxHp(state);
         dead = false;
         follow = true;
@@ -2696,6 +2702,22 @@ async function boot() {
   let last = performance.now();
 
   let lastFrameAt = performance.now();
+  /**
+   * The traveller's moods follow what happens to them, whatever caused it: a hit
+   * (health drops), a meal (energy comes back while awake), a skill going up.
+   */
+  let moodWas = null;
+  function noticeMoods() {
+    const levels = Object.values(state.skills || {}).reduce((n, k) => n + (k.level || 0), 0);
+    const now = { hp: state.hp, energy: state.energy, levels };
+    if (moodWas && !dead) {
+      if (now.hp < moodWas.hp) player.playEmote('hurt');
+      else if (now.levels > moodWas.levels) player.playEmote('cheer');
+      else if (now.energy > moodWas.energy && !(player.sleepUntil > player.animTime)) player.playEmote('eat');
+    }
+    moodWas = now;
+  }
+
   function frame(now) {
     lastFrameAt = performance.now();
     tick(now);
@@ -2708,6 +2730,7 @@ async function boot() {
     const running = !game.ui.paused && !dead;
 
     player.update(dt);
+    noticeMoods();
     game.mp.tick(dt, now);
 
     if (running) {

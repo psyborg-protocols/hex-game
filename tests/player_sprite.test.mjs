@@ -107,10 +107,10 @@ test('4-direction facing (side, down, up) and 4-frame walk cycle render cleanly 
   for (const dir of ['side', 'down', 'up']) {
     const idleSig = renderSig(1, false, { dir, moving: false });
     const frameSigs = [0, 0.25, 0.5, 0.75].map(wp => renderSig(1, false, { dir, moving: true, walkPhase: wp }));
-    for (let i = 0; i < frameSigs.length; i++) {
-      for (let j = i + 1; j < frameSigs.length; j++) {
-        ok(frameSigs[i] !== frameSigs[j], `${dir} walk frame ${i} and ${j} must animate distinctly`);
-      }
+    // From the front or back, the two feet-down frames may match; each lifted foot differs.
+    const pairs = dir === 'side' ? [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]] : [[0, 1], [0, 3], [1, 3], [1, 2], [2, 3]];
+    for (const [i, j] of pairs) {
+      ok(frameSigs[i] !== frameSigs[j], `${dir} walk frame ${i} and ${j} must animate distinctly`);
     }
     ok(frameSigs[1] !== idleSig, `${dir} passing frame differs from idle`);
   }
@@ -273,6 +273,47 @@ test('Player directional facing, continuous multi-hex glide, and Player.draw wor
   const ctx = makeMockCtx();
   p.draw(ctx);
   ok(ctx.grid.size > 0, 'Player.draw renders non-empty pixels mid-stride');
+});
+
+test('six-way facing: every neighbour its own way, and a zig-zag walk holds one heading', () => {
+  const map = new WorldMap({ seed: 'player-6dir' });
+  for (let q = 0; q < 12; q++) for (let r = 0; r < 6; r++) map.place(q, r, 'grass', 1);
+  const p = new Player(map, { q: 4, r: 2 });
+  const seen = new Set();
+  for (const [q, r] of [[4, 1], [4, 3], [5, 1], [5, 2], [3, 1], [3, 2]]) {
+    p.dir6 = 's';
+    p.faceToward(q, r);
+    seen.add(p.dir6);
+  }
+  eq([...seen].sort().join(','), 'n,ne,nw,s,se,sw', 'the six neighbours face the six ways');
+
+  // Walking east along a row zig-zags between NE and SE hexes; the figure should not.
+  const walker = new Player(map, { q: 0, r: 2 });
+  const route = [];
+  for (let q = 0; q <= 8; q++) route.push({ q, r: 2 });
+  walker.follow(route);
+  const ways = new Set();
+  for (let i = 0; i < 200 && walker.moving; i++) { walker.update(0.05); ways.add(walker.dir6); }
+  eq(ways.size, 1, `an eastward walk keeps one heading (saw ${[...ways].join(', ')})`);
+});
+
+test('every way draws, and so do sleep, the moods and climbing in every direction', () => {
+  const sigs = new Set();
+  for (const dir6 of ['s', 'se', 'ne', 'n', 'nw', 'sw']) sigs.add(renderSig(1, false, { dir6 }));
+  eq(sigs.size, 6, 'six distinct directions');
+  for (const dir6 of ['s', 'se', 'ne', 'n', 'nw', 'sw']) {
+    for (const anim of [
+      { sleeping: true }, { climbing: true, legT: 0.3 }, { boat: true }, { seated: true },
+      ...['eat', 'wave', 'cheer', 'hurt', 'die'].map(kind => ({ emote: { kind, p: 0.5 } })),
+    ]) {
+      const ctx = makeMockCtx();
+      drawPawn(ctx, 40, 40, 1, false, { dir6, t: 1, ...anim });
+      ok(ctx.grid.size >= 30, `${dir6} ${JSON.stringify(anim)} drew ${ctx.grid.size} pixels`);
+    }
+  }
+  const awake = renderSig(1, false, { dir6: 'se' });
+  const asleep = renderSig(1, false, { dir6: 'se', sleeping: true, t: 0.5 });
+  ok(awake !== asleep, 'sleeping lies down');
 });
 
 run('player_sprite');

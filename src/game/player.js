@@ -1,15 +1,20 @@
 // player.js
-// Where the player is, where they are walking, and the animated explorer who
-// stands in for them: idle breathing, walking stride, ladder climbing, rowing
-// a boat across the river, harvesting/mining swings, and combat lunges.
+// Where the player is, where they are walking, and the hooded traveller who
+// stands in for them (render/player_sprite.js): which of the six ways they face,
+// what they are doing, and the moods that play over it (eating, a hit, a cheer,
+// falling, a night's sleep).
 
 import { tileCenter } from '../world/hexgrid.js';
 import { isWater } from '../world/tileset.js';
 import { isBridged } from '../world/pathfinding.js';
-import { drawPawn } from '../render/player_sprite.js';
+import { drawPawn, dirToward } from '../render/player_sprite.js';
 
 export { drawPawn };
 export const WALK_TILES_PER_SEC = 3.2;
+
+/** How long each mood plays. A fall holds until they get up. */
+const EMOTE_SECONDS = { hurt: 0.45, eat: 1.1, cheer: 1.3, wave: 1.2, die: Infinity };
+const FALL_SECONDS = 1.4;
 
 const ease = t => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
@@ -21,7 +26,10 @@ export class Player {
     this.path = [];        // remaining columns, current tile first
     this.leg = null;       // { from, to, t, duration }
     this.facing = 1;       // +1 right, -1 left (when dir === 'side')
-    this.dir = 'side';     // 'side' | 'up' | 'down'
+    this.dir = 'side';     // 'side' | 'up' | 'down' (the old four ways; still sent to friends)
+    this.dir6 = 's';       // which of the hex grid's six ways the traveller faces
+    this.emote = null;     // a mood playing over everything: { kind, start, until }
+    this.sleepUntil = -1;  // animTime until which they lie asleep
     this.walkPhase = 0;    // continuous locomotion phase [0, 1) across multi-hex walks
     this.seated = false;   // resting beside the cold campfire at start
     this.animTime = 0;     // accumulated animation clock (seconds)
@@ -32,7 +40,12 @@ export class Player {
     this.speedAt = null;   // (from, to) => speed multiplier for that step
   }
 
-  /** Face toward an adjacent or distant hex across 4 directions (up, down, left, right). */
+  /**
+   * Face toward a hex. `dir`/`facing` keep the old four ways; `dir6` is which of
+   * the six it lies on screen. On a walk, face a step further down the road than
+   * the very next hex, and hold the heading until a turn is clear: a route across
+   * hexes zig-zags, and the next hex alone would turn the figure every step.
+   */
   faceToward(q, r) {
     if (q === this.q && r === this.r) return;
     if (q === this.q) {
@@ -41,6 +54,33 @@ export class Player {
       this.dir = 'side';
       this.facing = q > this.q ? 1 : -1;
     }
+    const ahead = this.path?.length ? this.path[Math.min(1, this.path.length - 1)] : { q, r };
+    const a = tileCenter(this.q, this.r, 0);
+    const b = tileCenter(ahead.q, ahead.r, 0);
+    // Mid-walk, hold the heading (the last step harder); setting off or turning
+    // to work at something, face it squarely.
+    const stick = this.leg ? (this.path?.length ? 20 : 30) : 0;
+    this.dir6 = dirToward(b.cx - a.cx, b.cy - a.cy, this.dir6, stick);
+  }
+
+  /** Play a mood over whatever they are doing: 'eat' | 'wave' | 'cheer' | 'hurt' | 'die'. */
+  playEmote(kind, durationSec = EMOTE_SECONDS[kind] || 1) {
+    this.emote = { kind, start: this.animTime, until: this.animTime + durationSec };
+  }
+
+  /** Lie down asleep for a few seconds (a night passes in a moment; this shows it). */
+  showSleep(seconds = 3.5) {
+    this.emote = null;
+    this.sleepUntil = this.animTime + seconds;
+  }
+
+  /** On a ladder they face the cliff: the way they go up it, or back toward it going down. */
+  get climbDir() {
+    const { from, to } = this.leg;
+    const a = tileCenter(from.q, from.r, 0);
+    const b = tileCenter(to.q, to.r, 0);
+    const k = this.map.surfaceAt(to.q, to.r) < this.map.surfaceAt(from.q, from.r) ? -1 : 1;
+    return dirToward(k * (b.cx - a.cx), k * (b.cy - a.cy));
   }
 
   get h() { return Math.max(0, this.map.surfaceAt(this.q, this.r)); }
@@ -172,24 +212,34 @@ export class Player {
    */
   draw(ctx, ghost = false) {
     const { x, y } = this.pos;
+    const t = this.animTime;
     let action = null;
     if (this.actionAnim) {
       const dur = Math.max(0.01, this.actionAnim.until - this.actionAnim.start);
       action = {
         kind: this.actionAnim.kind,
-        p: Math.min(1, Math.max(0, (this.animTime - this.actionAnim.start) / dur)),
+        p: Math.min(1, Math.max(0, (t - this.actionAnim.start) / dur)),
       };
     }
+    let emote = null;
+    if (this.emote && t < this.emote.until) {
+      const dur = this.emote.kind === 'die' ? FALL_SECONDS : this.emote.until - this.emote.start;
+      emote = { kind: this.emote.kind, p: Math.min(1, (t - this.emote.start) / dur) };
+    }
+    const climbing = this.climbing;
     drawPawn(ctx, Math.round(x), Math.round(y), this.facing, ghost, {
-      t: this.animTime,
+      t,
       dir: this.dir,
+      dir6: climbing ? this.climbDir : this.dir6,
       moving: this.moving,
       legT: this.leg ? this.leg.t : 0,
       walkPhase: this.walkPhase,
-      climbing: this.climbing,
+      climbing,
       boat: this.onWater,
       seated: this.seated && !this.moving && !action,
+      sleeping: this.sleepUntil > t && !this.moving,
       action,
+      emote,
       equipped: this.equipped,
     });
   }
