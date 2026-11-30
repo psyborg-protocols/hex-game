@@ -434,22 +434,25 @@ function lookOf(eq = {}) {
 
 /** Two short legs from under the hem to the feet. Ink first, so they share it. */
 function drawLegs(pen, V, pal, hemY, feet) {
-  // feet: [{ x, y }] far then near; y is the row of the foot's ink sole (0 on the ground).
+  // feet: [{ x, y, fx }] far then near; y is the row of the foot's ink sole (0 on
+  // the ground), and fx where the foot itself is, if it reaches past the shin.
   // Ink round the outside and the sole of each leg; between them, the ground shows.
-  feet.forEach(({ x, y }, i) => {
+  feet.forEach(({ x, y, fx = x }) => {
     const outer = x < 0 ? x - 1 : x + 2;
-    pen.put(INK, outer, hemY, 1, y - hemY + 1);
-    pen.put(INK, x, y, 2, 1);
+    const outerFoot = fx < 0 ? fx - 1 : fx + 2;
+    pen.put(INK, outer, hemY, 1, y - hemY);
+    pen.put(INK, outerFoot, y - 1, 1, 2);
+    pen.put(INK, fx, y, 2, 1);
     pen.put(INK, x, hemY, 2, 1);
   });
-  feet.forEach(({ x, y }, i) => {
+  feet.forEach(({ x, y, fx = x }, i) => {
     const h = y - hemY - 1;
     if (h <= 0) return;
     const near = i === 1 || V.legs.travel === 'lift';
     // The shin, then the foot on the bottom row.
     if (h > 1) pen.put(pal.q, x, hemY + 1, 2, h - 1);
-    pen.put(near ? pal.B : pal.b, x, y - 1, 1, 1);
-    pen.put(pal.b, x + 1, y - 1, 1, 1);
+    pen.put(near ? pal.B : pal.b, fx, y - 1, 1, 1);
+    pen.put(pal.b, fx + 1, y - 1, 1, 1);
   });
 }
 
@@ -464,10 +467,11 @@ function feetFor(V, frame, moving) {
       { x: near, y: frame === 3 ? -1 : 0 },
     ];
   }
-  // Three-quarters: feet reach a pixel apart on contact, the passing one lifts.
+  // Three-quarters: the feet reach a pixel apart on contact, the passing one lifts.
+  // On the backswing the back leg stays under the cloak; only its foot pokes out.
   const reach = frame === 0 ? 1 : frame === 2 ? -1 : 0;
   return [
-    { x: far - reach, y: frame === 3 ? -1 : 0 },
+    reach > 0 ? { x: far, fx: far - 1, y: 0 } : { x: far - reach, y: frame === 3 ? -1 : 0 },
     { x: near + reach, y: frame === 1 ? -1 : 0 },
   ];
 }
@@ -686,14 +690,14 @@ function drawActionHand(pen, view, look, action) {
 
 /** Sitting: the same head, a cloak pooled on the ground, the boots peeping out. */
 const SEATED = {
-  s: G(-5, -6, [
-    '.khlgGmsk.',
-    '.klmmmmsk.',
-    '.klmtTmsk.',
-    'khlmtTmssk',
-    'kgggtTgggk',
-    '.kBbkkBbk.',
-    '.kkkkkkkk.',
+  s: G(-6, -6, [
+    '..khlgGmsk..',
+    '..klmmmmsk..',
+    '..klmtTmsk..',
+    '.khlmtTmssk.',
+    'khlmmtTmmssk',
+    'kgggkBbkgggk',
+    '.kkkkkkkkkk.',
   ]),
   se: G(-5, -6, [
     '.khlmmgGk..',
