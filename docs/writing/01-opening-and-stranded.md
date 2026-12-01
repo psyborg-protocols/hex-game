@@ -36,8 +36,9 @@ The rules we're working to:
   I could start a fire..." (and the flint version), until a fire has been lit.
 - 2.4 fires after five explored hexes if you have seen nothing from high ground yet, then again at
   ten and twenty, each a little different. 2.6 kept the original.
-- 3.1 said as what you see ("There's a berry bush here. There's flint on the ground here."), and
-  no hex holds more than two hidden things.
+- 3.1 said as what you see ("There's a berry bush here. There's flint on the ground here.").
+  A cap of two hidden things per hex was tried and removed; how many there are belongs to the
+  resource rarity rework (docs/open_items.md).
 - 3.3, 3.4 kept the originals. Sitting gives back a little energy, the first time each day.
 - 3.5 meditation now ends on one of about seventy sayings from Avot, Kohelet and Mishlei, each
   with its source (src/game/sayings.js). They cycle before any repeats.

@@ -39,12 +39,6 @@ export const HIDDEN = {
 
 export const isHidden = id => id in HIDDEN;
 
-/**
- * The most hidden things one hex can hold. A hex is a berry bush, or a flinty
- * patch with clay in the bank: never everything at once.
- */
-export const MAX_HIDDEN_PER_HEX = 2;
-
 /** How far a village's knowledge of the land reaches, once you trade there. */
 export const TRADE_REVEAL_RADIUS = 4;
 
@@ -109,19 +103,15 @@ export function resourcesAt(map, col) {
     else if (id === 'gather_flint') chance = col.h >= 8 ? 0.78 : col.h >= 6 ? 0.28 : (nearHome ? 0.25 : 0.12);
     else if (id === 'find_herb') {
       if (col.terrain === 'meadow' || col.terrain === 'grass' || col.terrain === 'steppes') {
-        chance = out.some(o => o.id === 'gather_grain') ? 0.22 : (col.h >= 7 ? 0.18 : 0);
+        chance = out.includes('gather_grain') ? 0.22 : (col.h >= 7 ? 0.18 : 0);
       } else {
         chance = col.h >= 7 ? 0.22 : 0.06;
       }
     }
-    const r = roll(map, col.q, col.r, `res:${id}`);
-    if (r < chance) out.push({ id, sure: r / chance });
+    if (roll(map, col.q, col.r, `res:${id}`) < chance) out.push(id);
   }
-  // Keep the surest finds, food first so an early game is never starved.
-  out.sort((a, b) => (b.id === 'forage') - (a.id === 'forage') || a.sure - b.sure);
-  const ids = out.slice(0, MAX_HIDDEN_PER_HEX).map(o => o.id);
-  cache.set(k, ids);
-  return ids;
+  cache.set(k, out);
+  return out;
 }
 const resourceCache = new WeakMap();
 

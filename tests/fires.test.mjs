@@ -1,5 +1,5 @@
 // fires.test.mjs — fires that burn down, a hearth that takes logs, and the
-// other chapter-one rules: what a hex can hold, and the sayings.
+// other chapter-one rules: spent hexes, item lines, and the sayings.
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -14,11 +14,9 @@ import {
   relightCampfire, build, burnFires, feedHearth, fuelLeft, campfireWants,
   CAMPFIRE_BURNS, HEARTH_LOGS, TURNS_PER_LOG, HEARTH_MAX_FUEL,
 } from '../src/game/actions.js';
-import { resourcesAt, MAX_HIDDEN_PER_HEX } from '../src/game/discovery.js';
 import { availableHarvests, regrowText } from '../src/game/harvests.js';
 import { itemWords } from '../src/game/item_words.js';
 import { SAYINGS, nextSaying } from '../src/game/sayings.js';
-import { generateWorld } from '../src/world/worldgen.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const index = JSON.parse(readFileSync(join(root, 'new_tiles', 'index.json'), 'utf8'));
@@ -105,14 +103,6 @@ test('logs feed a hearth a day each, up to ten days; a cold one needs five', () 
   ok(feedHearth(world, s, col).ok, 'five logs did not light it');
   ok(!col.feature.cold && hasBuilt(s, 'hearth'), 'should burn again, and be a station');
   eq(countItem(s, 'log'), 0);
-});
-
-test('no hex holds more than two hidden things', () => {
-  const map = generateWorld({ seed: 'cap', resolvers });
-  let most = 0;
-  for (const col of map) most = Math.max(most, resourcesAt(map, col).length);
-  ok(most <= MAX_HIDDEN_PER_HEX, `a hex held ${most}`);
-  ok(most > 0, 'nothing hidden anywhere');
 });
 
 test('a spent hex says so plainly, and the second time that it comes back', () => {
