@@ -206,6 +206,32 @@ export class Player {
   }
 
   /**
+   * Is the world point (wx, wy) on the figure as drawn right now? The pawn is
+   * drawn into a small canvas of its own and the pixel is read back, so the
+   * test fits every pose: a click a pixel past the hood goes to whatever is
+   * behind it, and a click on the hood counts even where it overhangs the hex
+   * behind. `slop` forgives a pixel or two; the ground shadow does not count.
+   */
+  hitTest(wx, wy, slop = 1) {
+    if (typeof document === 'undefined') return false;
+    const W = 48, H = 56, ox = 24, oy = 40;
+    const { x, y } = this.pos;
+    const bx = Math.round(x), by = Math.round(y);
+    const px = Math.round(wx) - bx + ox, py = Math.round(wy) - by + oy;
+    if (px < slop || py < slop || px >= W - slop || py >= H - slop) return false;
+    this.hitCanvas ||= Object.assign(document.createElement('canvas'), { width: W, height: H });
+    const ctx = this.hitCanvas.getContext('2d', { willReadFrequently: true });
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(ox - bx, oy - by);
+    this.draw(ctx);
+    ctx.restore();
+    const d = ctx.getImageData(px - slop, py - slop, slop * 2 + 1, slop * 2 + 1).data;
+    for (let i = 3; i < d.length; i += 4) if (d[i] > 140) return true;
+    return false;
+  }
+
+  /**
    * The renderer hands us the centre of our own tile; we ignore it and use the
    * interpolated position, so the pawn moves smoothly while still sorting by
    * whole tiles.

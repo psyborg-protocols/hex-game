@@ -29,9 +29,10 @@ import {
 import { craft, checkRecipe, recipeKnown } from './game/crafting.js';
 import { ensureVillage, buy, sell, giveFavour, villageContext, isTrusted, isRaided } from './game/economy.js';
 import { villageNear, determineContext } from './game/context.js';
-import { harvest, shakeTree, prospect, build, relightCampfire, placementSpots, growCrops, refreshArt, penaltyOnDeath, destroyStructure, feedHearth, fuelLeft } from './game/actions.js';
+import { harvest, shakeTree, prospect, build, relightCampfire, placementSpots, growCrops, refreshArt, penaltyOnDeath, destroyStructure, feedHearth, fuelLeft, campfireWants } from './game/actions.js';
 import { clash } from './game/combat.js';
 import { harvestSpec, regrowText, HARVESTS } from './game/harvests.js';
+import { nodesAt } from './game/nodes.js';
 import { saveLocal, loadLocal, writeLocal, downloadSave, readSaveFile, saveRoom, loadRoom } from './game/save.js';
 import { myName } from './net/multiplayer.js';
 import { ensureMind, isKnown, isExplored, isMeditated, scenicOf, harvestsHere, HIDDEN } from './game/discovery.js';
@@ -133,6 +134,21 @@ function fireWords(turns, short = false) {
 
 /** Energy that a sit-down gives back, once a day. */
 const SIT_REST = 3;
+
+/**
+ * Things lying on a hex that you would have to clear before you could sit
+ * there. Trees, the field, fish in the water beside it, game and bees are part
+ * of the place, not clutter.
+ */
+const CLUTTER = new Set(['stone', 'branch', 'reeds', 'berries', 'grain', 'herb', 'flint', 'clay']);
+
+/** The sleep action, named for where you would sleep: the one wording, in a village or out. */
+function sleepLabel(sc) {
+  if (sc.inVillage) return `Sleep at ${sc.village.feature.name}${sc.cost ? ` (${sc.cost}g)` : ''}`;
+  if (sc.inHut) return sc.nearFire || sc.cloaked ? 'Sleep in Hut' : 'Sleep in Hut (cold)';
+  if (sc.nearFire) return 'Sleep by Fire (exposed)';
+  return 'Sleep Outdoors';
+}
 
 /** Seconds between your swings. */
 const PLAYER_COOLDOWN = 1.1;
@@ -331,7 +347,8 @@ async function boot() {
       });
     },
 
-    doTrade(villageCol) {
+    /** At a village: a stranger meets the elder; a friend walks in (`open`: the card to open on arrival). */
+    doTrade(villageCol, { open = null } = {}) {
       ensureVillage(state, villageCol.feature, villageCol.q, villageCol.r, seed);
       // You kept a master's tool past the deadline: it is taken back at the door.
       const taken = confiscate(state, villageCol);
@@ -343,7 +360,7 @@ async function boot() {
       // A wave to the village as you come in.
       player.playEmote('wave');
       // A village that does not know you shows only its elder and what it needs.
-      if (isTrusted(state, villageCol.q, villageCol.r)) return enterVillage(villageCol);
+      if (isTrusted(state, villageCol.q, villageCol.r)) return enterVillage(villageCol, open);
       // The first visit, the elder says what they are short of; after that, just asks.
       const t = state.trust[`${villageCol.q},${villageCol.r}`];
       t.visits = (t.visits || 0) + 1;
@@ -475,11 +492,14 @@ async function boot() {
       sleepThrough(begun);
     },
 
-    /** Take a bed from a village card: leave the village view, then sleep. */
-    doVillageBed(col) {
+    /** Take a bed at the inn: leave the village view, then sleep, as from outside. */
+    doVillageBed() {
+      if (!isNight(state)) { game.ui.notify('Beds are for after nightfall.'); return; }
       leaveVillage(true);
       game.doSleep();
     },
+    /** What the sleep action is called here, price and all: the one wording, inside or out. */
+    sleepLabel: () => sleepLabel(sleepContext(map, state, player)),
 
     doWaitTurn() {
       if (dead || player.moving || night) return;
@@ -775,6 +795,43 @@ async function boot() {
     const again = triedSpent.has(k);
     triedSpent.add(k);
     return regrowText(id, again);
+  }
+
+  /** Is this hex clear enough to sit on: nothing left lying about? */
+  function groundClear(col) {
+    return !nodesAt(map, state, col).some(n => n.ready && !n.on && CLUTTER.has(n.kind));
+  }
+
+  /**
+   * Sit down where you stand (meditating, on scenic ground you have explored),
+   * or with `toggle`, stand up again if you are sitting. Only on cleared ground.
+   */
+  function sitHere({ toggle = false } = {}) {
+    if (player.moving || dead) return;
+    if (toggle && player.seated) {
+      player.seated = false;
+      refreshContext();
+      return;
+    }
+    const here = map.get(player.q, player.r);
+    if (!groundClear(here)) {
+      game.ui.murmur('There is too much lying about here to sit down.', { ms: 3400 });
+      return;
+    }
+    player.stop();
+    player.seated = true;
+    follow = true;
+    preview = null;
+    if (scenicOf(map, here).tier > 0 && isExplored(state, player.q, player.r)) {
+      if (!isMeditated(state, player.q, player.r)) {
+        explorer.startMeditation(player.q, player.r);
+        game.ui.murmur('You sit down and quiet your thoughts...', { ms: 3400 });
+      } else {
+        game.ui.murmur('You sit awhile and take in the view.', { ms: 3000 });
+      }
+    }
+    restAWhile();
+    refreshContext();
   }
 
   /** Sitting down gives back a little energy, the first time each day. */
@@ -1474,13 +1531,13 @@ async function boot() {
 
   const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
-  function enterVillage(col) {
+  function enterVillage(col, open = null) {
     if (village) return;
     const job = jobOf(col.feature);
     village = {
       col,
       parts: villageParts(col.feature.kind, job?.name || null),
-      back: camera.scale, follow, fade: 0, hover: null,
+      back: camera.scale, follow, fade: 0, hover: null, openOnArrive: open,
     };
     follow = false;
     game.ui.closePanel();
@@ -1527,6 +1584,12 @@ async function boot() {
       camera.centerOn(c.x, c.y);
     }
     if (village.signs) placeSigns();
+    // Came in to trade: once the view has settled, the stall opens by itself.
+    if (village.openOnArrive && !village.glide && village.signs) {
+      const id = village.openOnArrive;
+      village.openOnArrive = null;
+      village.signs.querySelector(`[data-id="${id}"]`)?.click();
+    }
   }
 
   /** The village up close, faded in over the small sprite, drawn after the world's upscale. */
@@ -1559,6 +1622,7 @@ async function boot() {
       b.addEventListener('click', e => {
         e.stopPropagation();
         if (id === 'leave') return leaveVillage();
+        if (id === 'inn') return game.doVillageBed();
         const r = b.getBoundingClientRect();
         const stage = document.getElementById('stage').getBoundingClientRect();
         game.ui.openVillageCard(id, village.col, { x: r.left - stage.left + r.width / 2, y: r.top - stage.top });
@@ -1586,18 +1650,22 @@ async function boot() {
     }
   }
 
-  /** A click in the village: away from it steps back out; on it, the signs do the work. */
+  /**
+   * A click in the village: anywhere off its own hex steps back out; on it,
+   * the signs do the work. The buildings rise above the hex's top face, so a
+   * click on a roof counts as the village too.
+   */
   function villageClick(e) {
     if (village.leaving || village.glide) return;
-    const c = villageCentre();
-    const o = camera.worldToScreen(c.x, c.y + 6);
-    const rect = canvas.getBoundingClientRect();
-    const d = pixelScale();
-    const x = (e.clientX - rect.left) * d, y = (e.clientY - rect.top) * d;
-    const unit = camera.scale / DENSITY;
-    const away = Math.hypot((x - o.x) / (70 * unit), (y - o.y + 20 * unit) / (60 * unit)) > 1;
+    const col = village.col;
+    const hex = hexAt(e);
+    const w = worldAt(e);
+    const { cx, cy } = tileCenter(col.q, col.r, Math.max(0, map.surfaceAt(col.q, col.r)));
+    const onHex = (hex && hex.q === col.q && hex.r === col.r) || pointInHex(w.x, w.y, cx, cy);
+    // The buildings: as wide as the hex, standing up to a hex's height above it.
+    const onRoofs = Math.abs(w.x - cx) <= GEOM.frameWidth / 2 - 2 && w.y < cy && w.y >= cy - GEOM.frameWidth * 0.8;
     if (game.ui.villageCard) game.ui.closeVillageCard();
-    else if (away) leaveVillage();
+    else if (!onHex && !onRoofs) leaveVillage();
   }
 
   /** The wheel, in the village: each part, and the way out. */
@@ -1610,7 +1678,12 @@ async function boot() {
     };
     const offers = [{ id: 'v-market', label: 'Market', icon: 'icons/market_stall.svg', run: open('market'), important: true }];
     if (job) offers.push({ id: 'v-work', label: job.name, icon: 'icons/hud/hand.svg', run: open('work') });
-    if (village.parts.some(p => p.id === 'inn')) offers.push({ id: 'v-inn', label: 'Inn', icon: 'icons/hud/tired.svg', run: open('inn') });
+    // The inn is a bed, not a screen: at night it is the same sleep as from outside.
+    if (village.parts.some(p => p.id === 'inn')) {
+      const sc = sleepContext(map, state, player);
+      const bed = isNight(state) && !sc.raidActive;
+      offers.push({ id: 'v-inn', label: bed ? sleepLabel(sc) : 'Inn', icon: 'icons/hud/tired.svg', important: bed, run: () => game.doVillageBed() });
+    }
     offers.push({ id: 'v-board', label: 'Notice Board', icon: 'icons/journal.svg', run: open('board') });
     offers.push({ id: 'v-leave', label: 'Leave', icon: 'icons/hud/eye.svg', run: () => leaveVillage() });
     return offers;
@@ -1630,7 +1703,7 @@ async function boot() {
 
     // The places first: a village, a camp to burn, your stash, the campfire.
     for (const o of here.offers) {
-      if (o.kind === 'trade') offers.push({ id: 'trade', label: o.label, icon: 'icons/market_stall.svg', important: o.important, run: () => game.doTrade(o.village) });
+      if (o.kind === 'trade') offers.push({ id: 'trade', label: o.label, icon: 'icons/market_stall.svg', important: o.important, run: () => game.doTrade(o.village, { open: o.important ? null : 'market' }) });
       else if (o.kind === 'burn') offers.push({ id: 'burn', label: o.label, icon: 'icons/hud/flame.svg', important: true, run: () => game.doBurn(o.camp) });
       else if (o.kind === 'stash') offers.push({ id: 'stash', label: 'Stash', icon: 'icons/chest.svg', run: () => game.ui.openPanel('stash') });
       else if (o.kind === 'relight') offers.push({ id: 'relight', label: o.label, icon: 'icons/hearth.svg', important: true, run: () => game.doRelight() });
@@ -1657,13 +1730,7 @@ async function boot() {
     if (isNight(state)) {
       const sc = sleepContext(map, state, player);
       if (!sc.raidActive) {
-        const label = sc.inVillage
-          ? `Sleep at ${sc.village.feature.name} (${state.free ? 'free' : `${sc.cost}g`})`
-          : sc.inHut && sc.nearFire ? 'Sleep in Hut'
-            : sc.inHut ? (sc.cloaked ? 'Sleep in Hut' : 'Sleep in Hut (cold)')
-              : sc.nearFire ? 'Sleep by Fire (exposed)'
-                : sc.cloaked ? 'Sleep Outdoors (exposed)' : 'Sleep Outdoors (cold & exposed)';
-        offers.push({ id: 'sleep', label, icon: 'icons/hud/tired.svg', important: true, run: () => game.doSleep() });
+        offers.push({ id: 'sleep', label: sleepLabel(sc), icon: 'icons/hud/tired.svg', important: true, run: () => game.doSleep() });
       }
     }
     if (isNight(state) || abroad(state).length > 0 || state.raid?.stage === 'night') {
@@ -2354,14 +2421,111 @@ async function boot() {
   }
 
   /**
-   * Right-click (or press and hold) another player for what you can do with
-   * them: trade, and in Competitive fight. A rival's building can be attacked too.
-   * Clicking a player never does anything by itself.
+   * Right-click (or press and hold): on yourself, what you can do as yourself;
+   * on a hex, everything it offers; on another player, trade, and in
+   * Competitive a fight. Clicking another player never does anything by itself.
    */
   function playerMenu(e) {
-    if (!game.mp?.active || dead) return;
-    const hex = hexAt(e);
+    if (dead || village || placing || night || working) return;
+    // Your own figure: what you can do as yourself.
+    const w = worldAt(e);
+    if (!player.moving && player.hitTest(w.x, w.y)) {
+      const items = selfActions();
+      if (items.length) game.ui.showMenu(e.clientX, e.clientY, items);
+      return;
+    }
+    const hex = hexAt(e) || (() => { const t = hitNodeAt(e, null); return t && { q: t.q, r: t.r }; })();
     if (!hex) return;
+    const items = [...(game.mp?.active ? rivalActions(hex) : []), ...hexActions(hex)];
+    if (items.length) game.ui.showMenu(e.clientX, e.clientY, items);
+  }
+
+  /** Right-click on yourself: sit or stand, sleep, wait, and what you carry. */
+  function selfActions() {
+    const items = [];
+    const here = map.get(player.q, player.r);
+    const scenic = scenicOf(map, here).tier > 0 && isExplored(state, player.q, player.r);
+    const clear = groundClear(here);
+    if (player.seated) items.push({ label: 'Stand up', run: () => sitHere({ toggle: true }) });
+    else {
+      items.push({
+        label: scenic && !isMeditated(state, player.q, player.r) ? 'Sit and take it in' : 'Sit down',
+        disabled: !clear, title: clear ? '' : 'There is too much lying about here to sit down.',
+        run: () => sitHere(),
+      });
+    }
+    if (isNight(state)) {
+      const sc = sleepContext(map, state, player);
+      if (!sc.raidActive) items.push({ label: sleepLabel(sc), run: () => game.doSleep() });
+    }
+    if (isNight(state) || abroad(state).length > 0 || state.raid?.stage === 'night') {
+      items.push({ label: 'Wait a Turn', run: () => game.doWaitTurn() });
+    }
+    if (['stony', 'steppes'].includes(here?.terrain) && (levelOf(state, 'mind') >= 3 || state.free)) {
+      items.push({ label: 'Prospect', run: () => game.doProspect() });
+    }
+    items.push({ label: 'Open your pack', run: () => game.ui.togglePanel('inventory') });
+    return items;
+  }
+
+  /**
+   * Right-click on a hex: everything that hex offers, as if you stood on it,
+   * with what stands in the way of each one you cannot do yet. Choosing one
+   * walks you there first.
+   */
+  function hexActions(hex) {
+    const col = map.get(hex.q, hex.r);
+    if (!col) return [];
+    const items = [];
+    const isHere = col.q === player.q && col.r === player.r;
+    const there = (maxDist, fn) => () => walkToAndDo(col, maxDist, fn);
+    const f = col.feature;
+
+    // The place itself.
+    if (f?.type === 'village') {
+      if (isTrusted(state, col.q, col.r)) items.push({ label: `Trade at ${f.name}`, run: there(1, () => game.doTrade(col, { open: 'market' })) });
+      items.push({ label: `Visit ${f.name}`, run: there(1, () => game.doTrade(col)) });
+    }
+    if (f?.type === 'camp' && !f.burned) {
+      const guards = guardsAt(state, col);
+      items.push({ label: `Burn ${f.name}`, bad: true, disabled: !!guards, title: guards ? 'Its guards still stand.' : '', run: there(1, () => game.doBurn(col)) });
+    }
+    if (f?.type === 'structure') {
+      if (f.item === 'hut') items.push({ label: 'Open the Stash', run: there(1, () => game.ui.openPanel('stash')) });
+      if (f.item === 'hearth' && !f.camp) {
+        const logs = state.free ? 99 : countItem(state, 'log');
+        items.push({
+          label: f.cold ? 'Light the Hearth' : 'Add Wood', disabled: logs < (f.cold ? 5 : 1),
+          title: f.cold ? 'Five logs to light it' : 'A log is a day of fire', run: there(1, () => game.doFeedHearth(col)),
+        });
+      }
+      if (['hearth', 'workbench', 'forge'].includes(f.item) && !f.cold) {
+        items.push({ label: f.item === 'forge' ? 'Smelt and Forge' : f.item === 'hearth' ? 'Cook and Craft' : 'Craft', run: there(1, () => game.ui.openPanel('crafting')) });
+      }
+    }
+    if (map.spawn && col.q === map.spawn.q && col.r === map.spawn.r && !f) {
+      const wants = campfireWants(state);
+      items.push({ label: 'Light Campfire', disabled: !!wants, title: wants, run: there(1, () => game.doRelight()) });
+    }
+    const pile = dropAt(state, col.q, col.r);
+    if (pile) items.push({ label: 'Pick it up', run: there(0, () => game.mp.pickUp(pile.id)) });
+
+    // What the ground gives: the action, not what comes of it.
+    for (const h of harvestsHere(map, state, col)) {
+      const why = h.regrowing ? regrowText(h.spec.id) : h.reasons[0];
+      items.push({ label: h.spec.name, disabled: !h.ok, title: h.ok ? '' : why, run: there(0, () => game.doHarvest(h.spec.id)) });
+    }
+    if (['stony', 'steppes'].includes(col.terrain) && (levelOf(state, 'mind') >= 3 || state.free)) {
+      items.push({ label: 'Prospect', run: there(0, () => game.doProspect()) });
+    }
+    if (!isHere && findPath(map, player, col, pathOpts())) {
+      items.push({ label: 'Walk here', run: () => { const route = findPath(map, player, col, pathOpts()); if (route) { follow = true; preview = null; game.ui.clearContext(); player.follow(route, refreshContext); } } });
+    }
+    return items;
+  }
+
+  /** In a room: trade with another player, or in Competitive fight them or their buildings. */
+  function rivalActions(hex) {
     const items = [];
     const them = game.mp.remoteAt(hex.q, hex.r);
     const competitive = game.mp.mode === 'competitive';
@@ -2387,7 +2551,7 @@ async function boot() {
         } });
       }
     }
-    if (items.length) game.ui.showMenu(e.clientX, e.clientY, items);
+    return items;
   }
   canvas.addEventListener('contextmenu', e => { e.preventDefault(); playerMenu(e); });
   let holdTimer = null;
@@ -2489,7 +2653,7 @@ async function boot() {
     const clickWorld = worldAt(e);
     const onDog = onDogBody(clickWorld);
     const clickPos = player.pos;
-    const onPlayer = Math.hypot(clickWorld.x - clickPos.x, clickWorld.y - (clickPos.y - 7)) <= 9;
+    const onPlayer = player.hitTest(clickWorld.x, clickWorld.y);
 
     if (dogSelected) {
       if (onDog || onPlayer) {
@@ -2539,11 +2703,8 @@ async function boot() {
         .sort((a, b) => distance(a.q, a.r, player.q, player.r) - distance(b.q, b.r, player.q, player.r));
       goal = beside.find(c => findPath(map, player, c, pathOpts())) || target;
     } else {
-      const clickWorld = worldAt(e);
-      const clickPos = player.pos;
-      const onPlayerBody = !player.moving
-        && target.q === player.q && target.r === player.r
-        && Math.hypot(clickWorld.x - clickPos.x, clickWorld.y - (clickPos.y - 7)) <= 9;
+      // On the figure itself, pixel for pixel, whichever hex its hood overhangs.
+      const onPlayerBody = !player.moving && onPlayer;
       const node = hitNodeAt(e, target);
       const clickedCol = map.get(target.q, target.r);
       const structureAction = clickedCol?.feature?.type === 'structure'
@@ -2553,31 +2714,10 @@ async function boot() {
             : null)
         : null;
 
-      // Clicking your own figure sits/stands or meditates on scenic ground.
-      if (target.q === player.q && target.r === player.r && onPlayerBody) {
-        const here = map.get(player.q, player.r);
-        const sc = scenicOf(map, here);
-        if (sc.tier > 0 && isExplored(state, player.q, player.r)) {
-          player.stop();
-          player.seated = true;
-          follow = true;
-          preview = null;
-          if (!isMeditated(state, player.q, player.r)) {
-            explorer.startMeditation(player.q, player.r);
-            game.ui.murmur('You sit down and quiet your thoughts...', { ms: 3400 });
-          } else {
-            game.ui.murmur('You sit awhile and take in the view.', { ms: 3000 });
-          }
-          restAWhile();
-          refreshContext();
-          return;
-        }
-        if (!player.moving) {
-          player.seated = !player.seated;
-          if (player.seated) restAWhile();
-          refreshContext();
-          return;
-        }
+      // Clicking your own figure sits down (meditating on scenic ground) or stands up.
+      if (onPlayerBody) {
+        sitHere({ toggle: true });
+        return;
       }
 
       // Clicking loot on the ground walks you over and picks it up.
@@ -2593,7 +2733,7 @@ async function boot() {
       }
 
       // Clicking a visible resource node, cold campfire, or ore vein works it.
-      if (node && (!onPlayerBody || target.q !== player.q || target.r !== player.r)) {
+      if (node) {
         const workCol = map.get(node.q, node.r);
         const maxDist = (node.kind === 'campfire' || node.kind === 'ore') ? 1 : 0;
         walkToAndDo(workCol, maxDist, () => workNode(node));
@@ -2619,14 +2759,7 @@ async function boot() {
         const here = map.get(player.q, player.r);
         const sc = scenicOf(map, here);
         if (sc.tier > 0 && isExplored(state, player.q, player.r) && !isMeditated(state, player.q, player.r)) {
-          player.stop();
-          player.seated = true;
-          follow = true;
-          preview = null;
-          explorer.startMeditation(player.q, player.r);
-          game.ui.murmur('You sit down and quiet your thoughts...', { ms: 3400 });
-          restAWhile();
-          refreshContext();
+          sitHere();
           return;
         }
         if (['stony', 'steppes'].includes(here?.terrain) && (levelOf(state, 'mind') >= 3 || state.free)) {
@@ -2634,13 +2767,7 @@ async function boot() {
           return;
         }
         if (sc.tier > 0 && isExplored(state, player.q, player.r)) {
-          player.stop();
-          player.seated = true;
-          follow = true;
-          preview = null;
-          game.ui.murmur('You sit awhile and take in the view.', { ms: 3000 });
-          restAWhile();
-          refreshContext();
+          sitHere();
           return;
         }
       }

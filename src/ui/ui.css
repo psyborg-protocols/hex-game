@@ -1106,6 +1106,7 @@ button.big:hover { border-color: var(--accent); }
 }
 .slot.over { opacity: 0.6; border-style: dotted; }
 .ctx-menu button[disabled] { color: var(--ink); opacity: 0.55; cursor: default; }
+.ctx-menu .why { display: block; font-size: 11px; font-style: italic; opacity: 0.85; white-space: normal; max-width: 220px; }
 @media (max-width: 480px) {
   .pack-split { grid-template-columns: 1fr; }
 }

@@ -8,7 +8,7 @@
 
 import { ITEMS, itemName, isNight } from '../game/state.js';
 import { stockOf, isRaided, villageKey } from '../game/economy.js';
-import { VILLAGE_SLEEP_COST } from '../game/sleep.js';
+import { sleepContext } from '../game/sleep.js';
 import { countItem } from '../game/inventory.js';
 import { jobOf, staffPrice, freeBedTonight } from '../game/jobs.js';
 import { itemWords } from '../game/item_words.js';
@@ -20,11 +20,15 @@ const coin = n => `<span class="coin">${img('icons/gold.svg')}<b>${n}</b></span>
 
 const SMASHED = 'Raiders came through in the night. The stalls are smashed; come back tomorrow.';
 
-/** The bed: a price on the button, or yours for the evening's work, and only after nightfall. */
+/**
+ * The bed: a price on the button, or yours for the evening's work, and only
+ * after nightfall. The price is the one the sleep action outside charges.
+ */
 function bedRow(game, col) {
   const { state } = game;
   const free = freeBedTonight(state, villageKey(col.q, col.r));
-  const cost = state.free || free ? 0 : VILLAGE_SLEEP_COST;
+  const sc = sleepContext(game.world.map, state, game.player);
+  const cost = state.free ? 0 : sc.cost;
   const night = isNight(state);
   const can = night && (state.gold >= cost) && !isRaided(state, col.q, col.r);
   return `<div class="card-row">
@@ -71,7 +75,7 @@ export const VILLAGE_CARDS = {
     bind(game, el, col) {
       el.querySelector('[data-work]')?.addEventListener('click', () => { game.ui.closeVillageCard(); game.doWork(col); });
       el.querySelector('[data-hand-in]')?.addEventListener('click', () => game.doHandIn(col));
-      el.querySelector('[data-bed]')?.addEventListener('click', () => game.doVillageBed(col));
+      el.querySelector('[data-bed]')?.addEventListener('click', () => game.doVillageBed());
     },
   },
 
@@ -79,8 +83,8 @@ export const VILLAGE_CARDS = {
   inn: {
     title: () => 'Inn',
     render: (game, col) => bedRow(game, col),
-    bind(game, el, col) {
-      el.querySelector('[data-bed]')?.addEventListener('click', () => game.doVillageBed(col));
+    bind(game, el) {
+      el.querySelector('[data-bed]')?.addEventListener('click', () => game.doVillageBed());
     },
   },
 

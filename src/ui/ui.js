@@ -641,7 +641,7 @@ export class UI {
     const el = document.createElement('div');
     el.className = 'ctx-menu';
     el.setAttribute('role', 'menu');
-    el.innerHTML = items.map((it, i) => `<button type="button" role="menuitem" class="${it.bad ? 'bad' : ''}" data-i="${i}" ${it.disabled ? 'disabled' : ''}>${escapeHtml(it.label)}</button>`).join('');
+    el.innerHTML = items.map((it, i) => `<button type="button" role="menuitem" class="${it.bad ? 'bad' : ''}" data-i="${i}" ${it.disabled ? 'disabled' : ''}${it.title ? ` title="${escapeHtml(it.title)}"` : ''}>${escapeHtml(it.label)}${it.disabled && it.title ? `<span class="why">${escapeHtml(it.title)}</span>` : ''}</button>`).join('');
     document.body.appendChild(el);
     const w = el.offsetWidth, h = el.offsetHeight;
     el.style.left = `${Math.min(x, innerWidth - w - 8)}px`;
