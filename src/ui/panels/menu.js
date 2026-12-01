@@ -9,6 +9,7 @@ export const menuPanel = {
 
   render(game) {
     const when = localSavedAt();
+    const controls = game.controls();
     const skills = Object.entries(game.state.skills)
       .map(([k, v]) => `${k} ${v.level}`).join(' &middot; ');
 
@@ -34,6 +35,15 @@ export const menuPanel = {
       <p class="dim">${game.state.cloak
         ? `Your cloak is dyed <b>${escapeHtml(cloakColor(game.state.playerColor).name)}</b>.`
         : 'Dyes your cloak, once you have one. Farming and herbalist villages sell them.'}</p>
+
+      <h3>Controls</h3>
+      <button class="line" data-controls="wheel" aria-pressed="${controls === 'wheel'}"><span></span><span>Action wheel</span>
+        <span class="dim">${controls === 'wheel' ? 'on' : ''}</span></button>
+      <button class="line" data-controls="rightclick" aria-pressed="${controls === 'rightclick'}"><span></span><span>Right-click menus</span>
+        <span class="dim">${controls === 'rightclick' ? 'on' : ''}</span></button>
+      <p class="dim">${controls === 'wheel'
+        ? 'What you can do where you stand turns along the bottom of the screen; Space does the one in the middle.'
+        : 'Right-click (or hold) yourself, or any hex, for everything you can do there.'}</p>
 
       <h3>Save</h3>
       <button class="line" data-act="save"><span></span><span>Save to this browser</span></button>
@@ -76,6 +86,9 @@ export const menuPanel = {
       help: () => game.showHelp(),
       friends: () => game.ui.openPanel('friends'),
     };
+    for (const btn of body.querySelectorAll('[data-controls]')) {
+      btn.addEventListener('click', () => game.doSetControls(btn.dataset.controls));
+    }
     for (const btn of body.querySelectorAll('[data-color]')) {
       btn.addEventListener('click', () => game.doSetColor(btn.dataset.color));
     }

@@ -38,7 +38,7 @@ export const HOW_TO_PLAY = `
     <div><b>Gather &amp; make</b><span>Click resources, campfires, huts, benches, villages, or cliff faces directly to gather, craft, trade, or mine.</span></div>
     <div><b>Fire</b><span>A branch and a flint light the cold campfire, but it burns for only a day. A hearth is built round a stack of five logs and burns for five days; click it to add wood, a day for every log. A cold hearth needs five logs to catch again.</span></div>
     <div><b>Rest</b><span>Click yourself to sit down, on ground you have cleared of anything lying about. The first sit of each day gives back a little energy.</span></div>
-    <div><b>Right-click</b><span>Right-click (or hold) yourself for what you can do as yourself: sit, sleep, wait. Right-click any hex for everything it offers, and what stands in the way of the rest.</span></div>
+    <div><b>Controls</b><span>Under Game, choose the action wheel along the bottom, or right-click menus. With menus, right-click (or hold) yourself for what you can do as yourself: sit, sleep, wait; or any hex for everything it offers, and what stands in the way of the rest.</span></div>
     <div><b>Food is energy</b><span>Work and walking burn energy; food in your pack refills it automatically (1 bite per turn).
       Cooked food packs more into a slot.</span></div>
     <div><b>Worn Gear</b><span>The pack (<kbd>I</kbd>) stays open in the corner while you play. Click gear to wear it; what you wear sits in the row across the top. The bottom row is for food. Point at a thing to see what it is; right-click (or hold) to drop or toss it.</span></div>

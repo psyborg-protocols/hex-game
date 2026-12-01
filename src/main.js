@@ -132,6 +132,10 @@ function fireWords(turns, short = false) {
   return short ? 'wood for many days' : 'There is wood on the fire for many days.';
 }
 
+/** Where the choice of controls is kept, per browser (see game.controls). */
+const CONTROLS_KEY = 'hexquest.controls';
+let controlsNow = null;
+
 /** Energy that a sit-down gives back, once a day. */
 const SIT_REST = 3;
 
@@ -520,6 +524,22 @@ async function boot() {
         return;
       }
       syncPlayerGear();
+      game.ui.refreshPanel();
+    },
+
+    /**
+     * How you act on the world: 'wheel', the row of actions along the bottom,
+     * or 'rightclick', a menu on whatever you right-click. Kept per browser.
+     */
+    controls() {
+      if (controlsNow) return controlsNow;
+      try { controlsNow = localStorage.getItem(CONTROLS_KEY) === 'rightclick' ? 'rightclick' : 'wheel'; } catch { controlsNow = 'wheel'; }
+      return controlsNow;
+    },
+    doSetControls(mode) {
+      try { localStorage.setItem(CONTROLS_KEY, mode); } catch { /* private window: this session only */ }
+      controlsNow = mode;
+      refreshContext();
       game.ui.refreshPanel();
     },
 
@@ -2427,16 +2447,18 @@ async function boot() {
    */
   function playerMenu(e) {
     if (dead || village || placing || night || working) return;
+    // With the action wheel as your controls, right-click is only for other players.
+    const menus = game.controls() === 'rightclick';
     // Your own figure: what you can do as yourself.
     const w = worldAt(e);
-    if (!player.moving && player.hitTest(w.x, w.y)) {
+    if (menus && !player.moving && player.hitTest(w.x, w.y)) {
       const items = selfActions();
       if (items.length) game.ui.showMenu(e.clientX, e.clientY, items);
       return;
     }
     const hex = hexAt(e) || (() => { const t = hitNodeAt(e, null); return t && { q: t.q, r: t.r }; })();
     if (!hex) return;
-    const items = [...(game.mp?.active ? rivalActions(hex) : []), ...hexActions(hex)];
+    const items = [...(game.mp?.active ? rivalActions(hex) : []), ...(menus ? hexActions(hex) : [])];
     if (items.length) game.ui.showMenu(e.clientX, e.clientY, items);
   }
 

@@ -429,6 +429,8 @@ export class UI {
   setContext(offers, at, onPick) {
     this.clearContext();
     if (this.busy || this.openPanelName) return;
+    // Playing by right-click: no wheel along the bottom.
+    if (this.game.controls?.() === 'rightclick') return;
     this.offers = offers.slice(0, 12);
     this.contextPick = onPick;
     // Keep what you had chosen if it is still on offer; otherwise the first
