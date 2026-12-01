@@ -2788,13 +2788,13 @@ async function boot() {
     player.follow(route, refreshContext);
   });
 
-  // The wheel turns the action bar while there is more than one thing to do;
-  // otherwise, or with Ctrl held, it zooms. + and - always zoom.
+  // The wheel turns the action bar, and never zooms by itself: only Ctrl+wheel
+  // (or a trackpad pinch, which arrives as one) zooms, and + and -.
   let zoomWheel = 0;
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
-    if (village || (!e.ctrlKey && game.ui.offers.length > 1 && !game.ui.openPanelName)) {
-      game.ui.spinWheel(e);
+    if (!e.ctrlKey || village) {
+      if (game.ui.offers.length > 1 && !game.ui.openPanelName) game.ui.spinWheel(e);
       return;
     }
     // A pinch on a trackpad arrives as a Ctrl+wheel trickle: add it up first.
