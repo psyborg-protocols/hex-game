@@ -17,6 +17,9 @@ import {
 import { availableHarvests, regrowText } from '../src/game/harvests.js';
 import { itemWords } from '../src/game/item_words.js';
 import { SAYINGS, nextSaying } from '../src/game/sayings.js';
+import { resourcesAt } from '../src/game/discovery.js';
+import { nodesAt } from '../src/game/nodes.js';
+import { generateWorld } from '../src/world/worldgen.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const index = JSON.parse(readFileSync(join(root, 'new_tiles', 'index.json'), 'utf8'));
@@ -103,6 +106,22 @@ test('logs feed a hearth a day each, up to ten days; a cold one needs five', () 
   ok(feedHearth(world, s, col).ok, 'five logs did not light it');
   ok(!col.feature.cold && hasBuilt(s, 'hearth'), 'should burn again, and be a station');
   eq(countItem(s, 'log'), 0);
+});
+
+test('nothing hidden, or lying about, on a road, a farm or a village', () => {
+  const map = generateWorld({ seed: 'roads', resolvers });
+  const s = createState();
+  let roads = 0;
+  for (const col of map) {
+    const built = col.terrain === 'path' || col.terrain === 'farm' || col.feature?.type === 'village';
+    if (!built) continue;
+    roads++;
+    const at = `${col.q},${col.r}`;
+    eq(resourcesAt(map, col).length, 0, `hidden things at ${at} (${col.terrain})`);
+    s.mind.known[at] = 1;
+    eq(nodesAt(map, s, col).length, 0, `things lying at ${at}`);
+  }
+  ok(roads > 0, 'no roads in the world');
 });
 
 test('a spent hex says so plainly, and the second time that it comes back', () => {

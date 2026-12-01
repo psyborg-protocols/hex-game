@@ -20,7 +20,7 @@ import { xmur3, hash2 } from '../core/rng.js';
 import { neighbors, distance, toAxial } from '../world/hexgrid.js';
 import { TERRAIN } from '../world/tileset.js';
 import { harvestSpec, availableHarvests } from './harvests.js';
-import { hasNode, NODE_HARVESTS } from './nodes.js';
+import { hasNode, NODE_HARVESTS, takenGround } from './nodes.js';
 import { levelOf } from './skills.js';
 import { createMindState } from './state.js';
 
@@ -81,6 +81,8 @@ function seedSalt(map) {
  */
 export function resourcesAt(map, col) {
   if (!col) return [];
+  // A road, a farm, a building: nothing hidden there to find, or it could never be gathered.
+  if (takenGround(col)) return [];
   // Cached because the eye view asks for every known hex every frame. Keyed on
   // the terrain too, since felling a wood can change what grows there.
   const cache = (resourceCache.get(map) || resourceCache.set(map, new Map()).get(map));

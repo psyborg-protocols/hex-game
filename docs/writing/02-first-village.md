@@ -24,8 +24,9 @@ Your answers are in; lines you left take the Proposed version. What changed in t
 - **G** the master no longer speaks on a beat: each turn of a shift has an even chance, about
   0.8 lines a shift in all (`MASTER_SPEAKS` in jobs.js).
 - **1.1** "Oho! A village!" **1.3** no words for trust: pointing at a village shows its name in
-  gold if it trusts you, a dull red if not. **1.4** the wheel and the right-click menu say
-  "Visit Bramstead" either way.
+  gold if it trusts you, a dull red if not. **1.4** (changed later) "Visit Bramstead" for every village,
+  and beside it "Trade at Bramstead", which walks you in to the market, where the village trusts
+  you.
 - **2.5** "You don't have enough yet."
 - **4, the market.** The number on a good is now how many the stall has left, not how many you
   carry. A village's own plain goods (a farm's grain, a mason's stone) never run out and show no

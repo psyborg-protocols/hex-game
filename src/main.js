@@ -1746,7 +1746,12 @@ async function boot() {
 
     // The places first: a village, a camp to burn, your stash, the campfire.
     for (const o of here.offers) {
-      if (o.kind === 'trade') offers.push({ id: 'trade', label: o.label, icon: 'icons/market_stall.svg', important: o.important, run: () => game.doTrade(o.village) });
+      if (o.kind === 'trade') {
+        // A village that knows you: straight to its stalls, or in to look round. A stranger is visited.
+        const v = o.village;
+        if (isTrusted(state, v.q, v.r)) offers.push({ id: 'trade', label: `Trade at ${v.feature.name}`, icon: 'icons/market_stall.svg', run: () => game.doTrade(v, { open: 'market' }) });
+        offers.push({ id: 'visit', label: o.label, icon: 'icons/hud/eye.svg', important: o.important, run: () => game.doTrade(v) });
+      }
       else if (o.kind === 'burn') offers.push({ id: 'burn', label: o.label, icon: 'icons/hud/flame.svg', important: true, run: () => game.doBurn(o.camp) });
       else if (o.kind === 'stash') offers.push({ id: 'stash', label: 'Stash', icon: 'icons/chest.svg', run: () => game.ui.openPanel('stash') });
       else if (o.kind === 'relight') offers.push({ id: 'relight', label: o.label, icon: 'icons/hearth.svg', important: true, run: () => game.doRelight() });
@@ -2580,6 +2585,7 @@ async function boot() {
 
     // The place itself.
     if (f?.type === 'village') {
+      if (isTrusted(state, col.q, col.r)) items.push({ label: `Trade at ${f.name}`, run: there(1, () => game.doTrade(col, { open: 'market' })) });
       items.push({ label: `Visit ${f.name}`, run: there(1, () => game.doTrade(col)) });
     }
     if (f?.type === 'camp' && !f.burned) {

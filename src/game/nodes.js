@@ -114,8 +114,9 @@ function gameOn(map, col, turn) {
 }
 
 /** Ground that is somebody's already: nothing lies about on it to be picked up. */
-const taken = col => col.terrain === 'path' || col.terrain === 'farm'
+export const takenGround = col => col.terrain === 'path' || col.terrain === 'farm'
   || ['structure', 'village', 'camp', 'campfire', 'field'].includes(col.feature?.type);
+const taken = takenGround;
 
 /**
  * Everything standing or lying on a hex.
