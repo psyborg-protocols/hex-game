@@ -234,6 +234,44 @@ test('bedtime: awake one turn before dawn, you pass out where you stand', () => 
   eq(s.energy, maxEnergy(s), 'wakes with the exhausted max');
 });
 
+test('woken in the night and up since: no collapse, only tired tomorrow', () => {
+  const world = flatWorld();
+  const player = { q: 7, r: 7 };
+  // A wild dog wakes you an hour into the night.
+  const s = createState();
+  s.cloak = true;
+  s.turn = DAY_TURNS;
+  let n = 0;
+  const res = sleepNight(world, s, player, { rng: () => (n++ < 2 ? 0.99 : 0.01) });
+  ok(res.wokenByDog, 'a dog woke you');
+  s.hp = 10;
+  ok(s.turn % TURNS_PER_DAY < MIDNIGHT, 'woken before midnight');
+  // Stay up till dawn: tired from midnight, never worse, never dropping.
+  let dropped = false;
+  let fatigued = [];
+  while (s.turn % TURNS_PER_DAY !== 0) {
+    const r = advanceTurn(world, s, player);
+    if (r.passOut) dropped = true;
+    if (r.fatigued) fatigued.push(r.fatigued);
+  }
+  eq(dropped, false, 'no collapse before dawn');
+  eq(fatigued.join(), '1', 'only the lighter penalty, once');
+  eq(fatigueOf(s), 1);
+
+  // Woken after midnight and up since: tired, from the next bedtime.
+  const late = createState();
+  late.turn = MIDNIGHT + 1;
+  late.sleptNight = 1;
+  eq(advanceTurn(world, late, player).fatigued, 0, 'past midnight already: nothing yet');
+  late.turn = SMALL_HOURS - 1;
+  const r = advanceTurn(world, late, player);
+  eq(r.fatigued, 1);
+  eq(r.brokenSleep, true);
+  late.turn = PASS_OUT - 1;
+  eq(advanceTurn(world, late, player).passOut, false);
+  eq(fatigueOf(late), 1);
+});
+
 test('food is eaten at most once per turn', () => {
   const s = createState();
   s.inventory = s.inventory.map(() => null);

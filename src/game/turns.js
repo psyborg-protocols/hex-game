@@ -8,7 +8,7 @@
 
 import {
   BASE_MOVE_DISTANCE, ACTIONS_PER_TURN, TURNS_PER_DAY, dayOf, isFree,
-  MIDNIGHT, SMALL_HOURS, PASS_OUT, setFatigue,
+  MIDNIGHT, SMALL_HOURS, PASS_OUT, setFatigue, fatigueOf,
 } from './state.js';
 import { maxEnergy, topUp, ensureWorn } from './inventory.js';
 import { moveBonus, maxHp } from './gear.js';
@@ -60,6 +60,10 @@ export function ensureTurnState(state) {
  * tomorrow, SMALL_HOURS exhausted, and PASS_OUT drops you where you stand
  * (`passOut` in the result; the caller sleeps you till dawn). The turn before
  * each is a warning (`warn`).
+ *
+ * Slept part of the night and woken (by a wild dog, say)? Then you never drop,
+ * and staying up costs only the lighter penalty: tired tomorrow, at midnight or
+ * at the first bedtime after you woke (`brokenSleep` when it is not midnight).
  */
 export function advanceTurn(world, state, player, ctx = {}) {
   ensureTurnState(state);
@@ -76,7 +80,16 @@ export function advanceTurn(world, state, player, ctx = {}) {
   let fatigued = 0;
   let warn = null;
   let passOut = false;
-  if (dayInfo.isNight && !ctx.sleeping) {
+  let brokenSleep = false;
+  if (dayInfo.isNight && !ctx.sleeping && state.sleptNight === dayInfo.day) {
+    const t = dayInfo.turnInDay;
+    if (!isFree(state) && [MIDNIGHT, SMALL_HOURS, PASS_OUT].includes(t) && fatigueOf(state) < 1) {
+      fatigued = setFatigue(state, 1);
+      brokenSleep = t !== MIDNIGHT;
+    }
+    if (!isFree(state) && t === MIDNIGHT - 1 && fatigueOf(state) < 1) warn = 'midnight';
+    if (fatigued) state.energy = Math.min(state.energy ?? 0, maxEnergy(state));
+  } else if (dayInfo.isNight && !ctx.sleeping) {
     const t = dayInfo.turnInDay;
     if (!isFree(state) && t === MIDNIGHT) fatigued = setFatigue(state, 1);
     else if (!isFree(state) && t === SMALL_HOURS) fatigued = setFatigue(state, 2);
@@ -111,6 +124,7 @@ export function advanceTurn(world, state, player, ctx = {}) {
     becameNight,
     becameDawn,
     fatigued,
+    brokenSleep,
     warn,
     passOut,
   };

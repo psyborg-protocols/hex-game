@@ -58,10 +58,20 @@ export function canSleep(map, state, at) {
 }
 
 /**
- * Sleep through the remaining turns of night.
+ * Sleep through the remaining turns of night, all at once.
  * Returns outcome details: coldDamage, wokenByDog, ambushDamage, ambushDog, goldSpent, slept, died.
  */
-export function sleepNight(world, state, player, { rng = Math.random } = {}) {
+export function sleepNight(world, state, player, opts = {}) {
+  const night = beginSleep(world, state, player, opts);
+  return night.ok ? finishNight(night) : night;
+}
+
+/**
+ * Lie down for the night, to be slept through a turn at a time: call `step()`
+ * until it says `done`; its `result` is what `sleepNight` returns. Pays for
+ * the bed now. If you cannot sleep here, returns { ok: false, message }.
+ */
+export function beginSleep(world, state, player, { rng = Math.random } = {}) {
   const check = canSleep(world.map, state, player);
   if (!check.ok) return { ok: false, message: check.reason, ctx: check.ctx };
 
@@ -71,125 +81,160 @@ export function sleepNight(world, state, player, { rng = Math.random } = {}) {
   return restUntilDawn(world, state, player, ctx, rng, goldSpent);
 }
 
+/** Run a night begun with `beginSleep` or `beginPassOut` to its end. */
+export function finishNight(night) {
+  let s;
+  do s = night.step(); while (!s.done);
+  return s.result;
+}
+
 /**
  * Stayed up until the turn before dawn: you drop where you stand and sleep till
  * morning, whatever is around you. No inn takes your coin, raiders or not, and the
  * cold and the wild dogs get their chance as on any night spent there.
  */
-export function passOut(world, state, player, { rng = Math.random } = {}) {
-  const ctx = { ...sleepContext(world.map, state, player), cost: 0 };
-  const res = restUntilDawn(world, state, player, ctx, rng, 0);
-  res.passedOut = true;
-  if (!res.died) res.message = `You collapse from exhaustion where you stand. ${res.message}`;
-  return res;
+export function passOut(world, state, player, opts = {}) {
+  return finishNight(beginPassOut(world, state, player, opts));
 }
 
-function restUntilDawn(world, state, player, ctx, rng, goldSpent) {
+/** `passOut`, to be slept through a turn at a time (see `beginSleep`). */
+export function beginPassOut(world, state, player, { rng = Math.random } = {}) {
+  const ctx = { ...sleepContext(world.map, state, player), cost: 0 };
+  return restUntilDawn(world, state, player, ctx, rng, 0, true);
+}
+
+/**
+ * A night's sleep, one turn per `step()`. Each step returns { done, turn } (the
+ * turn's `advanceTurn` result); the last also carries `result`, the night's outcome.
+ */
+function restUntilDawn(world, state, player, ctx, rng, goldSpent, passedOut = false) {
   const rollFn = typeof rng === 'function' ? rng : () => rng.next();
 
   const remaining = Math.max(1, TURNS_PER_DAY - dayOf(state).turnInDay);
+  // Whatever wakes you, you have slept tonight: no collapsing before dawn (see advanceTurn).
+  state.sleptNight = dayOf(state).day;
   let slept = 0;
   let coldDamage = 0;
   let wokenByDog = false;
   let ambushDamage = 0;
   let ambushDog = null;
   const cropsChanged = [];
+  let result = null;
 
-  for (let i = 0; i < remaining; i++) {
-    const step = advanceTurn(world, state, player, { sleeping: true, rng: rollFn });
+  const wake = () => {
+    const res = morning();
+    if (passedOut) {
+      res.passedOut = true;
+      if (!res.died) res.message = `You collapse from exhaustion where you stand. ${res.message}`;
+    }
+    return res;
+  };
+
+  function step() {
+    if (result) return { done: true, result };
+    const turn = advanceTurn(world, state, player, { sleeping: true, rng: rollFn });
     slept += 1;
-    if (step.cropsChanged?.length) cropsChanged.push(...step.cropsChanged);
+    if (turn.cropsChanged?.length) cropsChanged.push(...turn.cropsChanged);
+    let woke = slept >= remaining;
 
     if (!ctx.warm && coldDamage < 3 && rollFn() < COLD_CHANCE_PER_TURN) {
       coldDamage += 1;
       state.hp = Math.max(0, state.hp - 1);
-      if (state.hp <= 0) break;
+      if (state.hp <= 0) woke = true;
     }
 
     const dogChance = countItem(state, 'dog') > 0
       ? DOG_AMBUSH_CHANCE_PER_TURN * 0.5
       : DOG_AMBUSH_CHANCE_PER_TURN;
-    if (!ctx.safeFromDogs && rollFn() < dogChance) {
+    if (state.hp > 0 && !ctx.safeFromDogs && rollFn() < dogChance) {
       const roll = clash(2, defenseDice(state), { next: rollFn });
       ambushDamage = Math.max(1, roll.damage);
       state.hp = Math.max(0, state.hp - ambushDamage);
       ambushDog = spawnAmbushWildDog(world.map, state, player, rollFn);
       wokenByDog = true;
-      break;
+      woke = true;
     }
+
+    if (woke) result = wake();
+    return { done: !!result, turn, result };
   }
 
-  if (state.hp <= 0) {
-    return {
-      ok: true,
-      died: true,
-      slept,
-      coldDamage,
-      ambushDamage,
-      wokenByDog,
-      ambushDog,
-      goldSpent,
-      ctx,
-      cropsChanged,
-      message: wokenByDog ? 'A wild dog tore at you in the dark!' : 'The night chill overcame you in your sleep.',
-    };
-  }
+  return { ok: true, ctx, remaining, step };
 
-  if (wokenByDog) {
+  /** The night's outcome, once it is over. */
+  function morning() {
+    if (state.hp <= 0) {
+      return {
+        ok: true,
+        died: true,
+        slept,
+        coldDamage,
+        ambushDamage,
+        wokenByDog,
+        ambushDog,
+        goldSpent,
+        ctx,
+        cropsChanged,
+        message: wokenByDog ? 'A wild dog tore at you in the dark!' : 'The night chill overcame you in your sleep.',
+      };
+    }
+
+    if (wokenByDog) {
+      const eMax = maxEnergy(state);
+      const eGain = Math.round(Math.max(0, eMax - state.energy) * (slept / remaining));
+      state.energy = Math.min(eMax, state.energy + eGain);
+      state.turnProgress = 0;
+      return {
+        ok: true,
+        died: false,
+        slept,
+        coldDamage,
+        ambushDamage,
+        wokenByDog: true,
+        ambushDog,
+        goldSpent,
+        ctx,
+        cropsChanged,
+        message: 'A wild dog sprang at you out of the dark!',
+      };
+    }
+
+    // Slept safely to dawn: ambush dogs and near-bank shy dogs slink off.
+    state.wildDogs = (state.wildDogs || []).filter(d => d.region !== 'ambush' && d.region !== 'near');
+    state.eatenThisTurn = 0;
+
     const eMax = maxEnergy(state);
-    const eGain = Math.round(Math.max(0, eMax - state.energy) * (slept / remaining));
-    state.energy = Math.min(eMax, state.energy + eGain);
+    state.energy = (ctx.warm || ctx.inHut) ? eMax : Math.max(state.energy, Math.round(eMax * 0.8));
+
+    const hpMax = maxHp(state);
+    if (ctx.inHut) state.hp = hpMax;
+    else if (ctx.inVillage) state.hp = Math.min(hpMax, state.hp + 3);
+    else if (ctx.nearFire) state.hp = Math.min(hpMax, state.hp + 2);
+
     state.turnProgress = 0;
+
+    const parts = [];
+    if (ctx.inVillage && goldSpent) parts.push(`You paid for a bed at ${ctx.village.feature.name}, and slept warm.`);
+    else if (ctx.freeBed) parts.push(`You slept in a bed at ${ctx.village.feature.name}, on the house.`);
+    else if (ctx.inVillage) parts.push(`You slept at ${ctx.village.feature.name}.`);
+    else if (ctx.inHut && ctx.nearFire) parts.push('You slept soundly in your hut by the hearth.');
+    else if (ctx.inHut) parts.push('You slept safely in your hut.');
+    else if (ctx.nearFire) parts.push('You slept by the fire.');
+    else parts.push('Dawn breaks after a rough night outdoors.');
+    if (coldDamage > 0) parts.push('The cold got into your bones.');
+
     return {
       ok: true,
       died: false,
       slept,
       coldDamage,
-      ambushDamage,
-      wokenByDog: true,
-      ambushDog,
+      ambushDamage: 0,
+      wokenByDog: false,
+      ambushDog: null,
       goldSpent,
       ctx,
       cropsChanged,
-      message: 'A wild dog sprang at you out of the dark!',
+      message: parts.join(' '),
     };
   }
-
-  // Slept safely to dawn: ambush dogs and near-bank shy dogs slink off.
-  state.wildDogs = (state.wildDogs || []).filter(d => d.region !== 'ambush' && d.region !== 'near');
-  state.eatenThisTurn = 0;
-
-  const eMax = maxEnergy(state);
-  state.energy = (ctx.warm || ctx.inHut) ? eMax : Math.max(state.energy, Math.round(eMax * 0.8));
-
-  const hpMax = maxHp(state);
-  if (ctx.inHut) state.hp = hpMax;
-  else if (ctx.inVillage) state.hp = Math.min(hpMax, state.hp + 3);
-  else if (ctx.nearFire) state.hp = Math.min(hpMax, state.hp + 2);
-
-  state.turnProgress = 0;
-
-  const parts = [];
-  if (ctx.inVillage && goldSpent) parts.push(`You paid for a bed at ${ctx.village.feature.name}, and slept warm.`);
-  else if (ctx.freeBed) parts.push(`You slept in a bed at ${ctx.village.feature.name}, on the house.`);
-  else if (ctx.inVillage) parts.push(`You slept at ${ctx.village.feature.name}.`);
-  else if (ctx.inHut && ctx.nearFire) parts.push('You slept soundly in your hut by the hearth.');
-  else if (ctx.inHut) parts.push('You slept safely in your hut.');
-  else if (ctx.nearFire) parts.push('You slept by the fire.');
-  else parts.push('Dawn breaks after a rough night outdoors.');
-  if (coldDamage > 0) parts.push('The cold got into your bones.');
-
-  return {
-    ok: true,
-    died: false,
-    slept,
-    coldDamage,
-    ambushDamage: 0,
-    wokenByDog: false,
-    ambushDog: null,
-    goldSpent,
-    ctx,
-    cropsChanged,
-    message: parts.join(' '),
-  };
 }

@@ -48,7 +48,7 @@ import {
   campsLeft, ensureRaidState, raidSize, abroad, KINDS, tickSchedule, stepRaidTurn, TURN_UNIT_SECONDS,
 } from './game/raiders.js';
 import { ensureTurnState, advanceTurn, advanceWorldTurn, spendMoveStep, spendAction } from './game/turns.js';
-import { sleepContext, canSleep, sleepNight, passOut } from './game/sleep.js';
+import { sleepContext, canSleep, beginSleep, beginPassOut } from './game/sleep.js';
 import { seedWildDogs, tryTameWildDog, strikeWildDog, wildDogAt, WILD_DOG_DEF } from './game/wild_dogs.js';
 import { drawExploreCharge, drawMeditationGlow, Pings, loadResourceIcons, drawResourceIcons, drawScenicRings } from './render/discovery_fx.js';
 import { chime, updateMeditationHum } from './ui/chime.js';
@@ -215,6 +215,7 @@ async function boot() {
   let combatUntilTurn = -1;
   let currentShadeAlpha = isNight(state) ? 0.36 : 0;
   let dead = false;
+  let night = null;      // a night being slept through, a turn at a time (sleepThrough)
   const fx = createFx();
   const explorer = new Explorer(map, state);
   const pings = new Pings();
@@ -460,21 +461,18 @@ async function boot() {
     },
 
     doSleep() {
-      if (dead || player.moving) return;
+      if (dead || player.moving || night) return;
       const check = canSleep(map, state, player);
       if (!check.ok) {
         game.ui.notify(check.reason, 3600, 'bad');
         return;
       }
-      player.stop();
-      player.seated = true;
-      player.showSleep();
-      const res = sleepNight(world, state, player, { rng: () => rng.next() });
-      if (!res.ok) {
-        game.ui.notify(res.message, 3600, 'bad');
+      const begun = beginSleep(world, state, player, { rng: () => rng.next() });
+      if (!begun.ok) {
+        game.ui.notify(begun.message, 3600, 'bad');
         return;
       }
-      wakeUp(res);
+      sleepThrough(begun);
     },
 
     /** Take a bed from a village card: leave the village view, then sleep. */
@@ -484,7 +482,7 @@ async function boot() {
     },
 
     doWaitTurn() {
-      if (dead || player.moving) return;
+      if (dead || player.moving || night) return;
       const res = advanceTurn(world, state, player, {
         inCombat: (state.turn || 0) < combatUntilTurn,
         rng: () => rng.next(),
@@ -876,10 +874,34 @@ async function boot() {
 
   /** Stayed up to the turn before dawn: drop where you stand and sleep till morning. */
   function collapse() {
+    sleepThrough(beginPassOut(world, state, player, { rng: () => rng.next() }));
+  }
+
+  /**
+   * A night being slept through. The turns pass one at a time, so you watch the
+   * clock run round to morning; nothing can be done until you wake.
+   */
+  const NIGHT_TURN_SECONDS = 0.4;
+  const NIGHT_SETTLE_SECONDS = 0.7;
+  function sleepThrough(begun) {
     player.stop();
     player.seated = true;
-    player.showSleep();
-    wakeUp(passOut(world, state, player, { rng: () => rng.next() }));
+    player.showSleep(Infinity);
+    game.ui.clearContext();
+    night = { begun, wait: NIGHT_SETTLE_SECONDS };
+  }
+  function stepNight(dt) {
+    night.wait -= dt;
+    if (night.wait > 0) return;
+    night.wait += NIGHT_TURN_SECONDS;
+    const { turn, done, result } = night.begun.step();
+    if (turn.cropsChanged?.length) rebuildFeatures();
+    game.ui.updateHud();
+    if (!done) return;
+    night = null;
+    // Lie a moment longer in the morning light before getting up.
+    player.sleepUntil = player.animTime + (result.wokenByDog || result.died ? 0 : 0.6);
+    wakeUp(result);
   }
 
   /** What bedtime says as the night wears on (see MIDNIGHT in state.js). */
@@ -905,7 +927,9 @@ async function boot() {
     } else if (res.becameDawn) {
       game.ui.murmur('Dawn breaks across the valley.', { tone: 'good', ms: 4200 });
     }
-    if (res.fatigued === 1) {
+    if (res.fatigued === 1 && res.brokenSleep) {
+      game.ui.murmur('Your sleep was broken, and you never went back to it. Tomorrow you will feel it.', { tone: 'bad', ms: 5600 });
+    } else if (res.fatigued === 1) {
       game.ui.murmur('Midnight passes, and you are still awake. Tomorrow you will feel it.', { tone: 'bad', ms: 5600 });
     } else if (res.fatigued === 2) {
       game.ui.murmur('The small hours. Tomorrow you will be worn to the bone.', { tone: 'bad', ms: 5600 });
@@ -1599,7 +1623,7 @@ async function boot() {
       game.ui.clearContext();
       return;
     }
-    if (working) { game.ui.clearContext(); return; }
+    if (working || night) { game.ui.clearContext(); return; }
     if (village) { game.ui.setContext(villageOffers(), player, offer => offer.run()); return; }
     const offers = [];
     const here = determineContext(world, state, player, { guardsLeft: c => guardsAt(state, c) });
@@ -2011,6 +2035,7 @@ async function boot() {
 
   function die() {
     dead = true;
+    night = null;
     player.stop();
     player.playEmote('die');
     rivalTarget = null;
@@ -2432,6 +2457,7 @@ async function boot() {
     if (e.button === 2) return; // a right-click opens the player menu, nothing more
     if (game.mp?.waiting) { game.ui.notify('Your day is done. The new one starts when everyone has finished theirs.'); return; }
     if (working) { game.ui.notify('You are at work. Press Stop to down tools.'); return; }
+    if (night) return;
 
     const chosen = placing ? spotAt(e) : null;
     let target = chosen || hexAt(e);
@@ -2678,7 +2704,7 @@ async function boot() {
       return;
     }
     if (game.ui.sticky) return;
-    const free = !game.ui.openPanelName && !game.mp?.waiting && !working;
+    const free = !game.ui.openPanelName && !game.mp?.waiting && !working && !night;
     // Space does whatever is in the middle of the bar; the arrows turn the bar.
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && free) game.ui.actSelected(); }
     if (e.key === 'ArrowLeft' && free) { e.preventDefault(); game.ui.spin(-1); }
@@ -2692,8 +2718,8 @@ async function boot() {
     if (k === 'c') game.ui.togglePanel('crafting');
     if (k === 'b') game.ui.togglePanel('build');
     if (k === 'k') game.ui.togglePanel('skills');
-    if (k === 'z' && !game.ui.openPanelName && !game.mp?.waiting && !working) game.doSleep();
-    if (e.key === '.' && !game.ui.openPanelName && !game.mp?.waiting && !working) game.doWaitTurn();
+    if (k === 'z' && !game.ui.openPanelName && !game.mp?.waiting && !working && !night) game.doSleep();
+    if (e.key === '.' && !game.ui.openPanelName && !game.mp?.waiting && !working && !night) game.doWaitTurn();
   });
 
   // ------------------------------------------------------------ frame loop
@@ -2757,6 +2783,7 @@ async function boot() {
       handleEvents(events);
       playerStrikes(dt);
       healthTick();
+      if (night) stepNight(dt);
 
       hudClock += dt;
       if (hudClock > 0.25) { hudClock = 0; game.ui.updateHud(); updateAlert(); }
