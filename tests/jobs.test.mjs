@@ -4,11 +4,11 @@ import { test, eq, ok, run } from './_harness.mjs';
 import { createState, TURNS_PER_DAY, DAY_TURNS, moonOf } from '../src/game/state.js';
 import { addItem, countItem, canPart, takeFromPack, lentCount } from '../src/game/inventory.js';
 import { levelOf } from '../src/game/skills.js';
-import { sell, buy, ensureVillage, isTrusted, giveFavour, FAVOUR_REWARD } from '../src/game/economy.js';
+import { sell, buy, ensureVillage, isTrusted, giveFavour, FAVOUR_REWARD, stockLeft, RESTOCK_TURNS } from '../src/game/economy.js';
 import { sleepContext } from '../src/game/sleep.js';
 import {
   canWork, startShift, endShift, rankAt, handIn, checkErrandDeadline, confiscate, ensureJobs,
-  giveErrand, jobOf, errandFor, staffPrice, ERRAND_TURNS,
+  giveErrand, jobOf, errandFor, staffPrice, ERRAND_TURNS, masterLine, MASTER_SPEAKS,
 } from '../src/game/jobs.js';
 import { VILLAGE_JOBS, JOB_SHIFT_TURNS, FAVOUR_POOL } from '../data/game_data.js';
 import { WorldMap } from '../src/world/mapformat.js';
@@ -137,9 +137,9 @@ test('rank is time served: Apprentice at 3 shifts, Journeyman needs 6 and an err
   at(s, 6);
   const sixth = work(s, col);
   eq(sixth.promoted, 'journeyman', 'six shifts and an errand');
-  eq(sixth.gift, 'stone_axe', 'the gift comes with the rank');
-  eq(countItem(s, 'stone_axe'), 1, 'your own axe');
-  eq(lentCount(s, 'stone_axe'), 0);
+  eq(sixth.gift, 'iron_axe', 'the gift comes with the rank, and it is a good one');
+  eq(countItem(s, 'iron_axe'), 1, 'your own axe');
+  eq(lentCount(s, 'iron_axe'), 0);
   // Time served is not enough without an errand done.
   const t = createState();
   ensureJobs(t).places['3,3'] = { shifts: 8, errandsDone: 0, sinceErrand: 0, firedUntil: -1 };
@@ -248,6 +248,35 @@ test('the staff price applies when buying', () => {
   const res = buy(s, col, 'plank');
   ok(res.ok);
   eq(res.price, Math.max(1, Math.floor(listed * 0.75)));
+});
+
+test('a stall runs out of what it does not make, and is stocked again each moon', () => {
+  const s = createState();
+  const col = village('woodcutters');
+  ensureVillage(s, col.feature, col.q, col.r);
+  s.trust['3,3'].done = true;
+  s.gold = 1000;
+  eq(stockLeft(s, col, 'log'), Infinity, 'woodcutters never run out of logs');
+  eq(stockLeft(s, col, 'bow'), 2, 'their own gear: a couple');
+  ok(buy(s, col, 'bow').ok);
+  eq(stockLeft(s, col, 'bow'), 1, 'one fewer on the stall');
+  ok(buy(s, col, 'bow').ok);
+  const none = buy(s, col, 'bow');
+  ok(!none.ok && /none left/.test(none.message), none.message);
+  ok(sell(s, col, 'bow').ok);
+  eq(stockLeft(s, col, 'bow'), 1, 'what you sell them goes back on the stall');
+  s.turn = RESTOCK_TURNS;
+  eq(stockLeft(s, col, 'bow'), 2, 'a new moon, a full stall');
+  eq(stockLeft(s, col, 'iron_axe'), 0, 'nothing of what they do not sell');
+});
+
+test('the master speaks by chance, about once a shift', () => {
+  const job = VILLAGE_JOBS.woodcutters;
+  let said = 0, shifts = 4000, seed = 1;
+  const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < shifts * JOB_SHIFT_TURNS; i++) if (masterLine(job, JOB_SHIFT_TURNS, rng)) said += 1;
+  const perShift = said / shifts;
+  ok(Math.abs(perShift - MASTER_SPEAKS) < 0.06, `${perShift.toFixed(2)} lines a shift`);
 });
 
 test('a village asks one thing from the pool, the same every visit, whatever its kind', () => {

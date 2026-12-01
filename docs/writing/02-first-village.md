@@ -4,7 +4,7 @@ Everything a player reads at their first village: arriving, the elder's ask, the
 workshop and its shifts, errands, the notice board, and a bed for the night.
 
 **How to mark it up.** Reply by number: `2.4 ok`, `5.3 → "your line"`, or `6.2 drop`.
-**✋** marks a call I'd rather you make. **done** marks lines already settled, to confirm or
+**✋** marked a call I'd rather you made. **done** marks lines already settled, to confirm or
 overrule. **A line you don't answer takes the Proposed version.**
 
 The rules we're working to:
@@ -15,36 +15,38 @@ The rules we're working to:
 
 ---
 
-## Where this stands (updated 1 December)
+## Answered and applied (1 December)
 
-Of the four first decisions, you answered **D**, and it grew into the three-stage village redo,
-all pushed:
-- **Stage 1** (b0d10d6): messages centred over an endless action wheel; the pack docked
-  bottom-right in a wooden frame, food as its bottom row, open while you play.
-- **Stage 2** (8d878a8): a village gives a stranger nothing (no market, work or bed) until it
-  trusts you. Its ask is drawn at random from a shared pool, not from its kind. Work no longer
-  earns trust. A stranger gets only the elder's card, with your wording ("...and we won't trade
-  with anyone we don't know"); later visits get "What have you got for us?"
-- **Stage 3** (0045904): walking into a trusted village zooms the map down onto it. Its signs
-  (Market, workshop, Inn, Notice Board) open small cards.
+Your answers are in; lines you left take the Proposed version. What changed in the game:
 
-That redo replaced the old favour screen, so **E is settled** (the line explaining what trust
-opens is gone) and several lines from the first draft no longer exist. The tables below are
-redone against the game as it is now. **F** and **G** are still open, and so is every numbered
-line.
-
----
-
-## Still to decide ✋
-
-**F. The notice board.** The rumours now live on the board (one note at a time, "Read
-another"). They are tips in the villagers' voice, 16 of them. Keep all, cut to a few, or take
-the board out and let the world teach?
-
-**G. How often the master talks.** During a shift the master speaks every other turn: three
-lines a shift, from eight per trade. After a few days the lines repeat. One a shift, or the same?
-
----
+- **F** kept: the notice board stays. 3.1 (reading the rock) is cut; 3.2 now reads "A village
+  that trusts you lets you use its hearth, its workbench or its forge while you are there."
+- **G** the master no longer speaks on a beat: each turn of a shift has an even chance, about
+  0.8 lines a shift in all (`MASTER_SPEAKS` in jobs.js).
+- **1.1** "Oho! A village!" **1.3** no words for trust: pointing at a village shows its name in
+  gold if it trusts you, a dull red if not. **1.4** the wheel and the right-click menu say
+  "Visit Bramstead" either way.
+- **2.5** "You don't have enough yet."
+- **4, the market.** The number on a good is now how many the stall has left, not how many you
+  carry. A village's own plain goods (a farm's grain, a mason's stone) never run out and show no
+  number; its own tools and gear are two of each, anything it buys in from elsewhere a few, and
+  sold out greys the slot. What you sell them goes back on the stall. Every moon the stall is
+  stocked afresh. Buying says nothing (the purse drops, the thing is in your pack); selling
+  floats "+2 gold"; "You can't afford that."; a lent tool "isn't yours to sell. It belongs to the
+  carpenter."
+- **5.1** the job's name once, as the card's title, your rank under it. **5.3** the wage
+  exactly: "It pays 3 gold and fresh bread." / "It pays 3 gold, and you learn something of the
+  trade." **5.7** "An apprentice who serves well becomes a journeyman, and is given an iron axe of
+  their own." **5.8** gone from the card: a journeyman finds "Journeyman's discount" at the foot
+  of the market, with the lower prices in green.
+- **6.1** "At the carpenter's shop in Ashford", with a bead per turn lit as it passes, and a
+  sound of the trade each turn (a knock of wood, a chip of stone, an anvil's ring, a thump of
+  dough, a mug's clink). **6.2, 6.3, 6.8** as proposed (the shift's gains float one after
+  another). **6.13 to 6.17** as proposed, "a lord's wall".
+- **Better journeyman gifts:** carpenter an iron axe, mason a pickaxe, smith iron tongs,
+  innkeeper a leather pack. The baker still gives none (a shift there pays in bread).
+- **7.3, 7.4, 7.7** as proposed. **7.8** "You let the carpenter of Ashford down."
+- **8.2** the price is a coin beside "Sleep at Ashford". **8.3, 8.4** as proposed.
 
 ## 1. Arriving
 

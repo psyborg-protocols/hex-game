@@ -7,9 +7,8 @@
 // by clicking what you carry.
 
 import { ITEMS, itemName, isNight } from '../game/state.js';
-import { stockOf, isRaided, villageKey } from '../game/economy.js';
+import { stockOf, stockLeft, isRaided, villageKey } from '../game/economy.js';
 import { sleepContext } from '../game/sleep.js';
-import { countItem } from '../game/inventory.js';
 import { jobOf, staffPrice, freeBedTonight } from '../game/jobs.js';
 import { itemWords } from '../game/item_words.js';
 import { VILLAGE_HINTS, workBlock, errandBlock } from './panels/trade.js';
@@ -38,24 +37,33 @@ function bedRow(game, col) {
 }
 
 export const VILLAGE_CARDS = {
-  /** The stall: the goods on the counter, a price under each; sell from the pack. */
+  /**
+   * The stall: the goods on the counter, a price under each, and how many are
+   * left where the stall can run out; sell from the pack. A journeyman finds
+   * their discount here, marked at the foot of the stall.
+   */
   market: {
     title: () => 'Market',
     render(game, col) {
       const { state } = game;
       if (isRaided(state, col.q, col.r)) return `<p class="card-say">${SMASHED}</p>`;
+      let discount = false;
       const goods = Object.entries(stockOf(state, col.q, col.r)).map(([id, listed]) => {
         const price = staffPrice(state, col, id, listed);
+        if (price < listed) discount = true;
         const afford = state.free || state.gold >= price;
-        return `<button type="button" class="ware${afford ? '' : ' dear'}" data-buy="${id}"
-            title="${escapeHtml(`${itemName(id)}: ${itemWords(state, id)}`)}">
-          <span class="well">${img(ITEMS[id]?.icon)}${countItem(state, id) ? `<span class="qty">${countItem(state, id)}</span>` : ''}</span>
+        const left = stockLeft(state, col, id);
+        const gone = left <= 0;
+        return `<button type="button" class="ware${afford ? '' : ' dear'}${gone ? ' gone' : ''}" data-buy="${id}" ${gone ? 'disabled' : ''}
+            title="${escapeHtml(`${itemName(id)}: ${gone ? 'none left' : itemWords(state, id)}`)}">
+          <span class="well">${img(ITEMS[id]?.icon)}${Number.isFinite(left) ? `<span class="qty">${left}</span>` : ''}</span>
           <span class="tag${price < listed ? ' staff' : ''}">${img('icons/gold.svg')}${price}</span>
         </button>`;
       }).join('');
       return `<div class="purse">${coin(state.gold)}</div>
         <div class="wares">${goods}</div>
-        <p class="card-hint">Sell from your pack.</p>`;
+        <p class="card-hint">Sell from your pack.</p>
+        ${discount ? '<p class="card-hint staff">Journeyman’s discount</p>' : ''}`;
     },
     bind(game, el, col) {
       for (const b of el.querySelectorAll('[data-buy]')) b.addEventListener('click', () => game.doBuy(col, b.dataset.buy));

@@ -6,9 +6,9 @@ import { VILLAGE_SLEEP_COST } from '../../game/sleep.js';
 import { countItem, lentCount } from '../../game/inventory.js';
 import {
   jobOf, canWork, rankAt, payFor, teaches, staffPrice, errandShort, freeBedTonight,
-  RANK_NAMES, ensureJobs, dueText, spokenGoods,
+  RANK_NAMES, ensureJobs, dueText, spokenGoods, aTool,
 } from '../../game/jobs.js';
-import { JOB_RANKS, JOB_XP_PER_SHIFT } from '../../../data/game_data.js';
+import { JOB_XP_PER_SHIFT } from '../../../data/game_data.js';
 import { icon, escapeHtml } from '../ui.js';
 
 export const VILLAGE_HINTS = [
@@ -19,11 +19,10 @@ export const VILLAGE_HINTS = [
   'Raw meat will fill a belly, but meat cooked over a fire goes much further.',
   'A cliff too steep to climb can be quarried with a hammer, or beaten with a ladder.',
   'Do not chase a rabbit. Set a snare of cord where it runs, or learn the bow.',
-  'Those who look closely at the world learn to read the rock, and the rock tells them where the ore lies.',
   'No one lifts hot iron from a forge by hand. Green wood and cord make tongs enough to begin with.',
   'Wild grain grows among the meadow grass. Sow it in turned earth and it will repay you many times over.',
   'When smoke rises over the far bank, trouble is coming. A wall or a watchtower, raised before nightfall, buys you time.',
-  'Be a friend to a village, and its hearth, its workbench or its forge is yours to use while you stay.',
+  'A village that trusts you lets you use its hearth, its workbench or its forge while you are there.',
   'You will want a flint knife before you can split logs into planks. Flint is scarce in the low valley, but every village keeps knives to sell.',
   'When a place takes your breath away, sit a while and take it in. Nothing clears the mind like it.',
   'Climb a high ridge and look about you. The higher you stand, the further you will see.',
@@ -48,36 +47,35 @@ export function workBlock(game, col) {
   const p = ensureJobs(state).places[key];
   const shifts = p?.shifts || 0;
   const check = canWork(state, col);
-  // In words, as the village would put it. The exact figures are there on hover.
-  const words = [
-    rank === 'hand' ? 'a few coins' : 'a fair wage',
+  // The wage exactly, since it is what you are deciding on; the rest in words.
+  const kind = [
     ...(job.goods?.bread ? ['fresh bread'] : []),
-    ...(teaches(state, job) ? [`something of ${job.skill}`] : []),
     ...(job.bed ? ['a bed for the night'] : []),
   ];
-  const pays = words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0];
+  const pays = `${payFor(job, rank)} gold${kind.length ? ` and ${kind.join(' and ')}` : ''}${teaches(state, job) ? ', and you learn something of the trade' : ''}`;
   const exact = [
     `${payFor(job, rank)} gold`,
     ...Object.entries(job.goods || {}).map(([id, n]) => `${n} ${itemName(id)}`),
     ...(teaches(state, job) ? [`${JOB_XP_PER_SHIFT} ${job.skill} xp`] : []),
     ...(job.bed ? ['a free bed'] : []),
   ].join(' \u00b7 ');
-  const errandDone = (p?.errandsDone || 0) >= JOB_RANKS.journeyman.errands;
+  // What the next rank brings. A journeyman's discount is left to be found at the stalls.
+
   const next = rank === 'hand'
     ? `Keep coming back, and the ${job.master} may take you on as an apprentice.`
     : rank === 'apprentice'
-      ? `${errandDone ? 'Keep at it' : 'Prove yourself on an errand and keep at it'}, and in time you will be a journeyman.${job.gift ? ` The ${job.master}'s journeymen work with tools of their own.` : ''}`
-      : 'As a journeyman, you pay at the stalls what their own people pay.';
+      ? `An apprentice who serves well becomes a journeyman${job.gift ? `, and is given ${aTool(job.gift)} of their own` : ''}.`
+      : '';
   const about = job.shift === 'evening'
     ? `The ${job.master} needs hands for the supper trade, from late afternoon into the night.`
     : `The ${job.master} will take on a helper for half a day's work.`;
   return `<div class="job">
-      <h3>${escapeHtml(job.name)} <span class="dim">&middot; ${RANK_NAMES[rank]}</span></h3>
+      <p class="rank">${RANK_NAMES[rank]}</p>
       <p class="dim">${escapeHtml(about)}</p>
-      <div class="trade-row"><span title="${escapeHtml(exact)}">The work pays ${escapeHtml(pays)}.</span>
+      <div class="trade-row"><span title="${escapeHtml(exact)}">It pays ${escapeHtml(pays)}.</span>
         <button data-work ${check.ok ? '' : 'disabled'}>${job.shift === 'evening' ? 'Work the evening' : 'Work half a day'}</button></div>
       ${check.ok ? '' : `<p class="dim hint">${escapeHtml(check.reason)}</p>`}
-      ${shifts ? `<p class="dim">${escapeHtml(next)}</p>` : ''}
+      ${shifts && next ? `<p class="dim">${escapeHtml(next)}</p>` : ''}
     </div>`;
 }
 
@@ -87,16 +85,23 @@ export function errandBlock(game, col) {
   const e = ensureJobs(state).errand;
   if (!e || e.village !== villageKey(col.q, col.r)) return '';
   const short = errandShort(state);
+  // Shown like the elder's ask: the goods in a slot with the count, a bead for each you carry.
   const rows = Object.entries(e.bring).map(([id, n]) => {
-    const have = Math.max(0, countItem(state, id) - lentCount(state, id));
-    return `<div class="trade-row">${icon(ITEMS[id], 24)}<span>${n} &times; ${escapeHtml(itemName(id))}</span><span class="dim">you have ${have}</span></div>`;
+    const have = Math.min(n, Math.max(0, countItem(state, id) - lentCount(state, id)));
+    const beads = Array.from({ length: n }, (_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join('');
+    return `<div class="ask">
+        <div class="well" title="${escapeHtml(itemName(id))}"><img class="px" src="${ITEMS[id]?.icon}" alt=""><span class="qty">${n}</span></div>
+        <div class="ask-beads" title="You have ${have}">${beads}</div>
+      </div>`;
   }).join('');
+  const job = jobOf(col.feature);
+  const lent = e.lent.map(id => itemName(id).toLowerCase()).join(' and ');
   return `<div class="errand">
       <h3>Errand <span class="dim">&middot; due ${escapeHtml(dueText(state, e.due))}</span></h3>
       ${rows}
       <div class="trade-row"><span class="dim">${e.lent.length
-        ? `Lent to you: ${e.lent.map(id => escapeHtml(itemName(id))).join(', ')}. ${e.lent.length > 1 ? 'They go' : 'It goes'} back when you hand in.`
-        : 'Bring it all, then hand it over here.'}</span>
+        ? escapeHtml(`The ${job?.master || 'master'}'s ${lent} ${e.lent.length > 1 ? 'go' : 'goes'} back with them.`)
+        : ''}</span>
         <button data-hand-in ${short.length ? 'disabled' : ''}>Hand over</button></div>
     </div>`;
 }

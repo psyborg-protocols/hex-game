@@ -20,14 +20,14 @@
 
 import {
   SKILLS, MAX_LEVEL, DAY_TURNS, NIGHT_TURNS, TURNS_PER_DAY, OMENS_TURN,
-  dayOf, moonOf, MOON_DAYS, isFree, ACTIONS_PER_TURN, fatigueOf, FATIGUE,
+  dayOf, moonOf, MOON_DAYS, isFree, ACTIONS_PER_TURN, fatigueOf, FATIGUE, ITEMS, itemName,
 } from '../game/state.js';
 import { levelOf, progress, skillIcon } from '../game/skills.js';
 import { foodValue, maxEnergy, restedMaxEnergy, capacity, usedSlots } from '../game/inventory.js';
 import { attackDice, defenseDice, maxHp } from '../game/gear.js';
 import { maxMoveDistance, ensureTurnState } from '../game/turns.js';
 import { STAGES, currentStage } from '../game/journey.js';
-import { bringText, errandShort, dueText } from '../game/jobs.js';
+import { errandShort, dueText } from '../game/jobs.js';
 import { chime } from './chime.js';
 
 /** How long a goal goes unmet before its hint surfaces by itself, in seconds. */
@@ -470,7 +470,7 @@ export class UI {
       const b = document.createElement('button');
       b.className = `context-button${offer.important ? ' important' : ''}`;
       b.dataset.k = String(k);
-      b.innerHTML = `${offer.icon ? `<img class="px" src="${offer.icon}" alt="">` : ''}<span>${escapeHtml(offer.label)}</span>`;
+      b.innerHTML = `${offer.icon ? `<img class="px" src="${offer.icon}" alt="">` : ''}<span>${escapeHtml(offer.label)}</span>${costTag(offer.cost)}`;
       b.addEventListener('click', e => {
         e.stopPropagation();
         b.blur();
@@ -643,7 +643,7 @@ export class UI {
     const el = document.createElement('div');
     el.className = 'ctx-menu';
     el.setAttribute('role', 'menu');
-    el.innerHTML = items.map((it, i) => `<button type="button" role="menuitem" class="${it.bad ? 'bad' : ''}" data-i="${i}" ${it.disabled ? 'disabled' : ''}${it.title ? ` title="${escapeHtml(it.title)}"` : ''}>${escapeHtml(it.label)}${it.disabled && it.title ? `<span class="why">${escapeHtml(it.title)}</span>` : ''}</button>`).join('');
+    el.innerHTML = items.map((it, i) => `<button type="button" role="menuitem" class="${it.bad ? 'bad' : ''}" data-i="${i}" ${it.disabled ? 'disabled' : ''}${it.title ? ` title="${escapeHtml(it.title)}"` : ''}>${escapeHtml(it.label)}${costTag(it.cost)}${it.disabled && it.title ? `<span class="why">${escapeHtml(it.title)}</span>` : ''}</button>`).join('');
     document.body.appendChild(el);
     const w = el.offsetWidth, h = el.offsetHeight;
     el.style.left = `${Math.min(x, innerWidth - w - 8)}px`;
@@ -877,13 +877,20 @@ function moonPips(moon, s) {
   }).join('')}</div>`;
 }
 
-/** The errand a master sent you on, and how long you have left. */
+/** A price as a coin and its number, beside an action that costs something. */
+function costTag(cost) {
+  return cost ? `<span class="coin"><img class="px" src="icons/gold.svg" alt="gold"><b>${cost}</b></span>` : '';
+}
+
+/** The errand a master sent you on, and how long you have left: "Ashford: (log) 4 ✓ · tomorrow, around midday". */
 function errandLine(s) {
   const e = s.jobs?.errand;
   if (!e) return '';
   const left = Math.max(0, e.due - Math.floor(s.turn || 0));
   const ready = !errandShort(s).length;
-  return `<div class="omen errand${left <= 6 ? ' late' : ''}">Errand for ${escapeHtml(e.name)}: ${escapeHtml(bringText(e.bring))}${ready ? ' &check;' : ''} &middot; due ${escapeHtml(dueText(s, e.due))}</div>`;
+  const goods = Object.entries(e.bring).map(([id, n]) =>
+    `<img class="px" src="${ITEMS[id]?.icon}" alt="${escapeHtml(itemName(id))}" title="${escapeHtml(itemName(id))}">${n}`).join(' ');
+  return `<div class="omen errand${left <= 6 ? ' late' : ''}">${escapeHtml(e.name)}: ${goods}${ready ? ' &check;' : ''} &middot; ${escapeHtml(dueText(s, e.due))}</div>`;
 }
 
 

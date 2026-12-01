@@ -178,6 +178,13 @@ img.px { image-rendering: pixelated; width: 18px; height: 18px; display: block; 
 
 #hud-terrain { min-height: 0; font-size: 12px; font-style: italic; color: var(--ink-dim); }
 #hud-terrain:not(:empty) { margin-top: 3px; }
+/* A village's name: gold if it trusts you, a dull red if it does not. */
+#hud-terrain[data-tone="friend"] { color: #ffcd75; }
+#hud-terrain[data-tone="stranger"] { color: #a0574b; }
+/* The corner errand note: the goods as small icons. */
+.omen.errand img.px { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; image-rendering: pixelated; }
+/* A price beside an action, on the wheel or in a menu. */
+.context-button .coin, .ctx-menu button .coin { margin-inline-start: 6px; }
 
 #hud-more {
   display: none;
@@ -1065,6 +1072,12 @@ button.big:hover { border-color: var(--accent); }
   border-radius: 4px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
 }
+/* A bead for each turn of the shift, lit as it passes, like the day's clock. */
+#work-shift .beads { display: flex; gap: 4px; }
+#work-shift .beads i { width: 8px; height: 8px; background: #1d1611; box-shadow: inset 1px 1px 0 #0d0a07, inset -1px -1px 0 #4d3a27; }
+#work-shift .beads i.on { background: #ffcd75; box-shadow: 0 0 0 1px #1a1c2c, 0 0 5px rgba(255, 205, 117, 0.6); }
+#work-shift .beads i.now { background: #8a6a3a; animation: bead-now 0.9s ease-in-out infinite alternate; }
+@keyframes bead-now { to { background: #c9a35a; } }
 #work-shift button {
   font: 13px Georgia, serif;
   font-style: normal;
@@ -1373,6 +1386,15 @@ button.well:hover, button.well:focus-visible {
 .ware .tag img.px { width: 12px; height: 12px; image-rendering: pixelated; }
 .ware .tag.staff { color: #a7f070; }
 .ware.dear { opacity: 0.45; cursor: default; }
+/* Sold out until the next moon. */
+.ware.gone { opacity: 0.25; cursor: default; filter: grayscale(1); }
+.card-hint.staff { margin-top: 4px; color: #a7f070; }
+/* Your rank at the workshop, under its name. */
+#village-card .rank { margin: -6px 0 8px; font: 400 12px 'Cinzel', Georgia, serif; color: #ffcd75; letter-spacing: 0.08em; }
+/* An errand's goods, like the elder's ask, side by side. */
+#village-card .errand .ask { flex-direction: row; justify-content: flex-start; gap: 12px; margin: 6px 0; }
+#village-card .errand .ask .well { width: 44px; height: 44px; }
+#village-card .errand .ask .well img.px { width: 32px; height: 32px; }
 /* The job and errand blocks, at home in a card. */
 #village-card .job, #village-card .errand { margin: 0 0 10px; padding: 0; border: none; background: none; }
 #village-card .job h3, #village-card .errand h3 { font: 400 13px Georgia, serif; color: var(--ink-dim); }

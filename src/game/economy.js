@@ -10,8 +10,8 @@
 // and which station it lends. Not every world has every kind.
 
 import { Rng } from '../core/rng.js';
-import { ITEM_BASE_PRICES, ITEMS, VILLAGE_KINDS, FAVOUR_POOL } from '../../data/game_data.js';
-import { isBuilding, itemName, isFree } from './state.js';
+import { ITEM_BASE_PRICES, ITEMS, VILLAGE_KINDS, FAVOUR_POOL, VILLAGE_JOBS } from '../../data/game_data.js';
+import { isBuilding, itemName, isFree, TURNS_PER_DAY } from './state.js';
 import { worldClock } from './shared.js';
 import { addItem, removeItem, hasItem, hasRoomFor, countItem, canPart, lentBy } from './inventory.js';
 import { staffPrice } from './jobs.js';
@@ -97,7 +97,7 @@ export function giveFavour(state, col) {
   if (!t || t.done) return { ok: false, message: 'They already trust you.' };
   const { item, qty } = t.favour;
   if (!isFree(state) && countItem(state, item) < qty) {
-    return { ok: false, message: `They need ${qty} ${itemName(item)}. You have ${countItem(state, item)}.` };
+    return { ok: false, message: "You don't have enough yet." };
   }
   if (!isFree(state)) removeItem(state, item, qty);
   t.done = true;
@@ -106,6 +106,53 @@ export function giveFavour(state, col) {
 }
 
 export const stockOf = (state, q, r) => state.prices[villageKey(q, r)] || {};
+
+/**
+ * A stall holds only so much. The village's own plain goods (a farm's grain, a
+ * mason's stone) never run out; its tools and gear, and whatever it buys in from
+ * elsewhere, are a few of each, and gone when bought. Every moon the stall is
+ * stocked again.
+ */
+export const RESTOCK_TURNS = 3 * TURNS_PER_DAY;
+const PLAIN = new Set(['raw', 'material', 'food']);
+
+/** How many of `id` a full stall holds: Infinity for the village's own plain goods. */
+function fullStock(feature, id, rng) {
+  const plain = PLAIN.has(ITEMS[id]?.kind);
+  if (kindOf(feature).sells.includes(id)) return plain ? Infinity : 2;
+  return plain ? rng.irange(3, 6) : 1;
+}
+
+/** This moon's stall, stocked afresh when a new moon has begun. */
+function stall(state, col) {
+  const key = villageKey(col.q, col.r);
+  const moon = Math.floor(worldClock(state) / RESTOCK_TURNS);
+  state.stock ||= {};
+  let s = state.stock[key];
+  if (!s || s.moon !== moon) {
+    const rng = new Rng(`stock:${key}:${moon}`);
+    s = state.stock[key] = { moon, left: {} };
+    for (const id of Object.keys(stockOf(state, col.q, col.r))) {
+      const n = fullStock(col.feature, id, rng);
+      if (Number.isFinite(n)) s.left[id] = n;
+    }
+  }
+  return s;
+}
+
+/** How many of `id` the stall has left: Infinity if it never runs out, 0 if it is not sold here. */
+export function stockLeft(state, col, id) {
+  if (stockOf(state, col.q, col.r)[id] == null) return 0;
+  return stall(state, col).left[id] ?? Infinity;
+}
+
+/** Who a lent tool belongs to, as a master: "the carpenter". */
+function lenderOf(state, id) {
+  const j = state.jobs;
+  const e = j?.errand?.lent?.includes(id) ? j.errand : (j?.owed || []).find(o => o.items?.includes(id));
+  const master = e && VILLAGE_JOBS[e.kind]?.master;
+  return master ? `the ${master}` : (lentBy(state, id) || 'a master');
+}
 
 /** What a village pays for something: half its worth, a third if they make it. */
 export function sellPrice(feature, itemId) {
@@ -120,14 +167,17 @@ export function buy(state, col, itemId) {
   if (isRaided(state, q, r)) return { ok: false, message: 'The stalls are wrecked. Come back tomorrow.' };
   const listed = stockOf(state, q, r)[itemId];
   if (listed == null) return { ok: false, message: 'They do not sell that.' };
+  if (stockLeft(state, col, itemId) <= 0) return { ok: false, message: 'They have none left.' };
   // A Journeyman pays what the family pays for the village's own goods (jobs.js).
   const price = staffPrice(state, col, itemId, listed);
   const free = isFree(state);
-  if (!free && state.gold < price) return { ok: false, message: 'Not enough gold.' };
+  if (!free && state.gold < price) return { ok: false, message: "You can't afford that." };
   if (!hasRoomFor(state, itemId, 1)) return { ok: false, message: 'No room to carry it.' };
   if (!free) state.gold -= price;
   addItem(state, itemId, 1);
-  return { ok: true, message: `Bought ${itemName(itemId)} for ${price}g.`, price };
+  const s = stall(state, col);
+  if (s.left[itemId] != null) s.left[itemId] -= 1;
+  return { ok: true, message: '', price };
 }
 
 export function sell(state, col, itemId) {
@@ -136,9 +186,12 @@ export function sell(state, col, itemId) {
   if (isRaided(state, q, r)) return { ok: false, message: 'The stalls are wrecked. Come back tomorrow.' };
   if (!hasItem(state, itemId, 1)) return { ok: false, message: `You have no ${itemName(itemId)}.` };
   if (isBuilding(itemId) || !ITEMS[itemId]) return { ok: false, message: 'That is not yours to sell.' };
-  if (!canPart(state, itemId, 1)) return { ok: false, message: `That ${itemName(itemId)} was lent to you by ${lentBy(state, itemId) || 'a master'}. It is not yours to sell.` };
+  if (!canPart(state, itemId, 1)) return { ok: false, message: `That ${itemName(itemId).toLowerCase()} isn't yours to sell. It belongs to ${lenderOf(state, itemId)}.` };
   const price = sellPrice(col.feature, itemId);
   removeItem(state, itemId, 1);
   state.gold += price;
-  return { ok: true, message: `Sold ${itemName(itemId)} for ${price}g.`, price };
+  // What they stock but can run out of, they put out on the stall again.
+  const s = stall(state, col);
+  if (s.left[itemId] != null) s.left[itemId] += 1;
+  return { ok: true, message: '', price };
 }

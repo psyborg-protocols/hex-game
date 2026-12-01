@@ -231,6 +231,16 @@ const SPOKEN = {
   meat: ['cut of meat', 'cuts of meat'], meal: ['hot meal', 'hot meals'], bow: ['bow', 'bows'],
 };
 
+/** Tools that come in pairs, said as such: "a pair of iron tongs", "these tongs". */
+const PAIRS = new Set(['wood_tongs', 'iron_tongs']);
+
+/** One tool, as a person would name it: "an iron axe", "a pair of iron tongs". */
+export function aTool(id) {
+  const name = itemName(id).toLowerCase();
+  if (PAIRS.has(id)) return `a pair of ${name}`;
+  return `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
+}
+
 /** "four logs", "a loaf", "two cuts of meat". */
 export function spokenGoods(bring) {
   const parts = Object.entries(bring).map(([id, n]) => {
@@ -322,7 +332,7 @@ export function checkErrandDeadline(state) {
   if (!e || Math.floor(state.turn || 0) <= e.due) return null;
   j.errand = null;
   place(state, e.village).firedUntil = Math.floor(state.turn || 0) + FIRED_TURNS;
-  if (e.lent.length) j.owed.push({ village: e.village, name: e.name, items: [...e.lent] });
+  if (e.lent.length) j.owed.push({ village: e.village, name: e.name, kind: e.kind, items: [...e.lent] });
   return e;
 }
 
@@ -359,14 +369,20 @@ export const isLentOut = (state, id) => lentCount(state, id) > 0 && countItem(st
 
 // ------------------------------------------------------------- the masters
 
-/** What the masters say while you work, a line every couple of turns. */
+/**
+ * The chance, over a whole shift, that the master says something while you
+ * work: spread evenly over its turns, so a line comes now and then, not on a beat.
+ */
+export const MASTER_SPEAKS = 0.8;
+
+/** What the masters say while you work, now and then. */
 export const MASTER_LINES = {
   bakery: [
     'Knead it like you mean it. The dough can tell.',
     'Keep the oven fed, but not greedy: an even heat makes an even crust.',
     'That loaf has a good shape to it. You have the hands for this.',
-    "Flour on your nose already. You'll do.",
-    'Whole village eats what comes out of this oven. That is a fine thing to be part of.',
+    'There is flour on your nose already. You will do.',
+    'The whole village eats what comes out of this oven. That is a fine thing to be part of.',
     'Turn the trays, mind the back corner: it always runs hot.',
     'You are quicker than yesterday. I noticed.',
     'Smell that? That is what an honest morning smells like.',
@@ -377,7 +393,7 @@ export const MASTER_LINES = {
     'Mind the third stair, it creaks. Every guest hears it.',
     'Keep the hearth bright. A warm room fills itself.',
     'You carry a tray better than my last three hands put together.',
-    'Watch how the old cook seasons the pot. That is half of homesteading, right there.',
+    'Watch how the old cook seasons the pot. Half of keeping a house is in that.',
     'Rooms swept, beds turned. You will sleep well in one of them tonight.',
     "Nobody leaves here hungry. That's the whole of the trade.",
   ],
@@ -399,10 +415,10 @@ export const MASTER_LINES = {
     'You are learning to read rock. That is most of the craft.',
     'Lift with the legs. Masons who forget that do not stay masons.',
     'Fine dust on everything. That is how you know it was a good day.',
-    'That block would sit in a castle wall. Well done.',
+    "That block would sit well in a lord's wall.",
   ],
   smithy: [
-    'Watch the colour, not the clock. Cherry red, then strike.',
+    'Watch the colour of the iron. Cherry red, then strike.',
     'Work the bellows steady. Fire is a creature that likes rhythm.',
     'Iron forgives nothing and remembers everything. Strike true.',
     'Quench it now. Hear it sing? That is a good temper.',
@@ -413,20 +429,24 @@ export const MASTER_LINES = {
   ],
 };
 
-/** A line from the master, now and then. */
-export function masterLine(job, i, rng = Math.random) {
+/**
+ * A line from the master, now and then: on any turn of a shift of `turns`, by
+ * chance, about MASTER_SPEAKS times in all. '' when they keep their peace.
+ */
+export function masterLine(job, turns, rng = Math.random) {
   const lines = MASTER_LINES[job.id] || [];
-  return lines.length ? lines[Math.floor(rng() * lines.length)] : '';
+  if (!lines.length || rng() >= MASTER_SPEAKS / Math.max(1, turns)) return '';
+  return lines[Math.floor(rng() * lines.length)];
 }
 
 /** What the master says at the moments that matter. */
 export function milestoneLine(job, what, extra = {}) {
   const m = job.master;
   switch (what) {
-    case 'first': return `The ${m} looks you over. "I don't know you, but I can use another pair of hands. Show me what yours can do."`;
+    case 'first': return `The ${m} looks you over. "I can use another pair of hands. Show me what yours can do."`;
     case 'trusted': return `"You'll do. Our stalls are open to you now, and so is our door."`;
     case 'apprentice': return `"You keep coming back, and you keep getting better. From today, you are my apprentice."`;
-    case 'journeyman': return `"You have earned the name of journeyman.${extra.gift ? ` This ${itemName(extra.gift).toLowerCase()} is yours now. Make good things with it."` : ' From now on you pay at our stalls what our own people pay."'}`;
+    case 'journeyman': return `"You have earned the name of journeyman.${extra.gift ? ` ${PAIRS.has(extra.gift) ? 'These' : 'This'} ${itemName(extra.gift).toLowerCase()} ${PAIRS.has(extra.gift) ? 'are' : 'is'} yours now. Make good things with ${PAIRS.has(extra.gift) ? 'them' : 'it'}."` : '"'}`;
     case 'capped': return `"There is little more I can teach you at this bench. The rest comes from your own hands."`;
     case 'errand': {
       const tools = (extra.lent || []).map(id => itemName(id).toLowerCase()).join(' and ');

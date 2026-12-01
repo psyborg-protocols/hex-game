@@ -52,7 +52,7 @@ export function canSleep(map, state, at) {
   if (!isNight(state)) return { ok: false, reason: 'You can only sleep at night.', ctx };
   if (ctx.raidActive) return { ok: false, reason: 'You cannot sleep with raiders abroad.', ctx };
   if (ctx.inVillage && !ctx.canAfford) {
-    return { ok: false, reason: `Sleeping in ${ctx.village.feature.name} costs ${ctx.cost} gold.`, ctx };
+    return { ok: false, reason: `You can't afford a bed in ${ctx.village.feature.name}.`, ctx };
   }
   return { ok: true, ctx };
 }
@@ -215,7 +215,7 @@ function restUntilDawn(world, state, player, ctx, rng, goldSpent, passedOut = fa
 
     const parts = [];
     if (ctx.inVillage && goldSpent) parts.push(`You paid for a bed at ${ctx.village.feature.name}, and slept warm.`);
-    else if (ctx.freeBed) parts.push(`You slept in a bed at ${ctx.village.feature.name}, on the house.`);
+    else if (ctx.freeBed) parts.push('You slept in a bed at the inn, for your evening’s work.');
     else if (ctx.inVillage) parts.push(`You slept at ${ctx.village.feature.name}.`);
     else if (ctx.inHut && ctx.nearFire) parts.push('You slept soundly in your hut by the hearth.');
     else if (ctx.inHut) parts.push('You slept safely in your hut.');

@@ -130,3 +130,57 @@ export function updateMeditationHum(active, progress = 0) {
     hum.filter.frequency.setTargetAtTime(480 + p * 420, now, 0.15);
   } catch { /* sound is a nicety; never let it break the game */ }
 }
+
+/**
+ * The sound of the work, once a turn of a shift: a knock of wood, a chip of
+ * stone, the ring of an anvil, a thump of dough, the clink of a mug. Short and
+ * quiet, made from a pitched tone and a breath of filtered noise.
+ */
+const WORK_SOUNDS = {
+  carpenter: { tone: 190, type: 'triangle', decay: 0.09, noise: 900, q: 2, gain: 0.07 },
+  mason: { tone: 0, noise: 2600, q: 3, decay: 0.06, gain: 0.08 },
+  smithy: { tone: 1318.5, type: 'sine', decay: 0.7, noise: 4000, q: 1, gain: 0.05, ring: 2.76 },
+  bakery: { tone: 95, type: 'sine', decay: 0.12, noise: 400, q: 1, gain: 0.08 },
+  inn: { tone: 1760, type: 'sine', decay: 0.35, noise: 0, gain: 0.035, ring: 2.4 },
+};
+
+export function workSound(jobId, volume = 1) {
+  try {
+    const s = WORK_SOUNDS[jobId];
+    const ctx = s && audio();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    const at = ctx.currentTime + 0.01;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0, at);
+    out.gain.linearRampToValueAtTime(s.gain * volume, at + 0.004);
+    out.gain.exponentialRampToValueAtTime(0.0001, at + s.decay);
+    out.connect(ctx.destination);
+    if (s.tone) {
+      for (const [mult, amp] of [[1, 1], ...(s.ring ? [[s.ring, 0.25]] : [])]) {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = s.type;
+        o.frequency.setValueAtTime(s.tone * mult, at);
+        g.gain.value = amp;
+        o.connect(g).connect(out);
+        o.start(at);
+        o.stop(at + s.decay + 0.05);
+      }
+    }
+    if (s.noise) {
+      const len = Math.ceil(ctx.sampleRate * Math.min(0.12, s.decay));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = s.noise;
+      f.Q.value = s.q;
+      src.connect(f).connect(out);
+      src.start(at);
+    }
+  } catch { /* sound is a nicety; never let it break the game */ }
+}

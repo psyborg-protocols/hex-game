@@ -1701,7 +1701,7 @@
       "skill": "homesteading",
       "pay": 2,
       "bed": true,
-      "gift": "pot",
+      "gift": "leather_pack",
       "shift": "evening",
       "errands": {
         "1": {
@@ -1736,7 +1736,7 @@
       "master": "carpenter",
       "skill": "woodworking",
       "pay": 3,
-      "gift": "stone_axe",
+      "gift": "iron_axe",
       "shift": "day",
       "errands": {
         "1": {
@@ -1778,7 +1778,7 @@
       "master": "mason",
       "skill": "stoneworking",
       "pay": 3,
-      "gift": "stone_hammer",
+      "gift": "pickaxe",
       "shift": "day",
       "errands": {
         "1": {
@@ -1816,7 +1816,7 @@
       "master": "smith",
       "skill": "metalworking",
       "pay": 3,
-      "gift": "wood_tongs",
+      "gift": "iron_tongs",
       "shift": "day",
       "errands": {
         "1": {

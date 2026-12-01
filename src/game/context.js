@@ -77,7 +77,7 @@ export function determineContext(world, state, at, extra = {}) {
 
   if (village) {
     const trusted = isTrusted(state, village.q, village.r);
-    offers.unshift({ kind: 'trade', id: 'trade', label: trusted ? `Trade at ${village.feature.name}` : `Visit ${village.feature.name}`, village, important: !trusted });
+    offers.unshift({ kind: 'trade', id: 'trade', label: `Visit ${village.feature.name}`, village, important: !trusted });
   }
   if (hut) offers.unshift({ kind: 'stash', id: 'stash', label: 'Open the Stash', hut });
   if (camp) {

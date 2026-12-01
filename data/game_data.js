@@ -264,7 +264,7 @@ export const FAVOUR_POOL = [
  *   pay       gold for a shift as a Hand; +1 Apprentice, +1 Journeyman
  *   goods     what else a full shift pays in kind
  *   bed       a free bed in the village the night after the shift
- *   gift      the trade's tool, given once when you make Journeyman
+ *   gift      the trade's own tool, a good one, given once when you make Journeyman
  *   shift     'day' (6 daylight turns) or 'evening' (supper into the night, then bed)
  *   errands   by level: { bring: {item: qty}, lend: [id | [any-of ids]], needs?: 'skill:mind:3' }
  *   thanks    food added when an errand is handed in
@@ -290,7 +290,7 @@ export const VILLAGE_JOBS = {
   },
   fishers: {
     id: 'inn', name: 'Inn', master: 'innkeeper', skill: 'homesteading',
-    pay: 2, bed: true, gift: 'pot', shift: 'evening',
+    pay: 2, bed: true, gift: 'leather_pack', shift: 'evening',
     errands: {
       1: { bring: { fish: 3 }, lend: ['fishing_rod'] },
       2: { bring: { meat: 2 }, lend: ['bow'] },
@@ -300,7 +300,7 @@ export const VILLAGE_JOBS = {
   },
   woodcutters: {
     id: 'carpenter', name: "Carpenter's Shop", master: 'carpenter', skill: 'woodworking',
-    pay: 3, gift: 'stone_axe', shift: 'day',
+    pay: 3, gift: 'iron_axe', shift: 'day',
     errands: {
       1: { bring: { log: 4 }, lend: [['stone_axe', 'iron_axe']] },
       2: { bring: { plank: 4 }, lend: [['stone_axe', 'iron_axe'], 'stone_knife'] },
@@ -309,7 +309,7 @@ export const VILLAGE_JOBS = {
   },
   masons: {
     id: 'mason', name: "Mason's Yard", master: 'mason', skill: 'stoneworking',
-    pay: 3, gift: 'stone_hammer', shift: 'day',
+    pay: 3, gift: 'pickaxe', shift: 'day',
     errands: {
       1: { bring: { stone: 6 } },
       2: { bring: { block: 3 }, lend: [['stone_hammer', 'pickaxe']] },
@@ -318,7 +318,7 @@ export const VILLAGE_JOBS = {
   },
   smiths: {
     id: 'smithy', name: 'Smithy', master: 'smith', skill: 'metalworking',
-    pay: 3, gift: 'wood_tongs', shift: 'day',
+    pay: 3, gift: 'iron_tongs', shift: 'day',
     errands: {
       1: { bring: { log: 4 }, lend: ['iron_axe'] },
       2: { bring: { stone: 8 }, lend: ['pickaxe'] },

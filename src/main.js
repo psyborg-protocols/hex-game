@@ -24,7 +24,7 @@ import { nextSaying, sayingLine } from './game/sayings.js';
 import { itemWords } from './game/item_words.js';
 import {
   ensureJobs, startShift, endShift, handIn, checkErrandDeadline, confiscate, milestoneLine, masterLine, jobOf,
-  teaches, RANK_NAMES, dueText,
+  teaches, RANK_NAMES, dueText, aTool,
 } from './game/jobs.js';
 import { craft, checkRecipe, recipeKnown } from './game/crafting.js';
 import { ensureVillage, buy, sell, giveFavour, villageContext, isTrusted, isRaided } from './game/economy.js';
@@ -52,7 +52,7 @@ import { ensureTurnState, advanceTurn, advanceWorldTurn, spendMoveStep, spendAct
 import { sleepContext, canSleep, beginSleep, beginPassOut } from './game/sleep.js';
 import { seedWildDogs, tryTameWildDog, strikeWildDog, wildDogAt, WILD_DOG_DEF } from './game/wild_dogs.js';
 import { drawExploreCharge, drawMeditationGlow, Pings, loadResourceIcons, drawResourceIcons, drawScenicRings } from './render/discovery_fx.js';
-import { chime, updateMeditationHum } from './ui/chime.js';
+import { chime, updateMeditationHum, workSound } from './ui/chime.js';
 
 import { UI } from './ui/ui.js';
 import { packDock } from './ui/panels/inventory.js';
@@ -148,7 +148,8 @@ const CLUTTER = new Set(['stone', 'branch', 'reeds', 'berries', 'grain', 'herb',
 
 /** The sleep action, named for where you would sleep: the one wording, in a village or out. */
 function sleepLabel(sc) {
-  if (sc.inVillage) return `Sleep at ${sc.village.feature.name}${sc.cost ? ` (${sc.cost}g)` : ''}`;
+  // The price, if any, is shown as a coin beside it (the offer's `cost`).
+  if (sc.inVillage) return `Sleep at ${sc.village.feature.name}`;
   if (sc.inHut) return sc.nearFire || sc.cloaked ? 'Sleep in Hut' : 'Sleep in Hut (cold)';
   if (sc.nearFire) return 'Sleep by Fire (exposed)';
   return 'Sleep Outdoors';
@@ -434,15 +435,17 @@ async function boot() {
     },
 
     doBuy(col, itemId) {
+      // Bought: no sentence. The purse drops and the thing is in your pack.
       const result = buy(state, col, itemId);
-      game.ui.notify(result.message);
-      if (result.ok) checkItemThoughts([itemId]);
+      if (!result.ok) game.ui.notify(result.message, 3000, 'bad');
+      else { chime('tick', 0.03); checkItemThoughts([itemId]); }
       afterChange();
     },
 
     doSell(col, itemId) {
       const result = sell(state, col, itemId);
-      game.ui.notify(result.message);
+      if (!result.ok) game.ui.notify(result.message, 3600, 'bad');
+      else game.ui.floatText(playerPos, `+${result.price} gold`, 'gain');
       afterChange();
     },
 
@@ -1027,7 +1030,7 @@ async function boot() {
     const lapsed = checkErrandDeadline(state);
     if (!lapsed) return;
     const job = jobOf({ type: 'village', kind: lapsed.kind });
-    game.ui.murmur(`You let ${lapsed.name} down: the errand is overdue. ${job ? milestoneLine(job, 'fired') : ''}`, { tone: 'bad', ms: 7000 });
+    game.ui.murmur(`You let ${job ? `the ${job.master} of ` : ''}${lapsed.name} down. ${job ? milestoneLine(job, 'fired') : ''}`, { tone: 'bad', ms: 7000 });
   }
 
   // ------------------------------------------------------------ village work
@@ -1038,20 +1041,32 @@ async function boot() {
   const SHIFT_TURN_MS = 900;
   const WORK_ANIM = { bakery: 'forage', inn: 'forage', carpenter: 'chop', mason: 'mine', smithy: 'build' };
 
-  function workBanner(text) {
+  /**
+   * Where you are working, and a bead for each turn of the shift, filling in
+   * as they pass like the day's clock. Nothing (null) takes it down.
+   */
+  function workBanner(shift) {
     if (typeof document === 'undefined') return;
     let el = document.getElementById('work-shift');
-    if (!text) { el?.remove(); return; }
+    if (!shift) { el?.remove(); return; }
     if (!el) {
       el = document.createElement('div');
       el.id = 'work-shift';
       el.setAttribute('role', 'status');
-      el.innerHTML = '<span></span><button type="button">Stop</button>';
+      el.innerHTML = '<span></span><span class="beads"></span><button type="button">Stop</button>';
       el.querySelector('button').addEventListener('click', () => stopWork('You down tools early.'));
       document.getElementById('stage')?.appendChild(el);
     }
+    const text = `At the ${shift.job.name.toLowerCase()} in ${shift.name}`;
     const span = el.querySelector('span');
     if (span.textContent !== text) span.textContent = text;
+    el.querySelector('.beads').innerHTML = Array.from({ length: shift.turns },
+      (_, i) => `<i class="${i < shift.done ? 'on' : i === shift.done ? 'now' : ''}"></i>`).join('');
+  }
+
+  /** Several gains rising off you one after another, each its own, like "+7 Mind". */
+  function floatEach(texts) {
+    texts.forEach((t, i) => setTimeout(() => game.ui.floatText(playerPos, t, 'gain'), i * 420));
   }
 
   function startWork(col) {
@@ -1065,7 +1080,7 @@ async function boot() {
     follow = true;
     working = { shift: start.shift, col };
     const { job } = start.shift;
-    game.ui.murmur(first ? milestoneLine(job, 'first') : `You report to the ${job.master} at the ${job.name.toLowerCase()}.`, { ms: 5200 });
+    game.ui.murmur(first ? milestoneLine(job, 'first') : `You report to the ${job.master}.`, { ms: 5200 });
     workTurn();
   }
 
@@ -1073,8 +1088,9 @@ async function boot() {
     const w = working;
     if (!w) return;
     const { shift, col } = w;
-    workBanner(`Working at the ${shift.job.name} in ${shift.name} \u00b7 turn ${shift.done + 1} of ${shift.turns}`);
+    workBanner(shift);
     player.triggerAction(WORK_ANIM[shift.job.id] || 'build', 0.6);
+    workSound(shift.job.id);
     w.timer = setTimeout(() => {
       if (working !== w) return;
       const res = advanceTurn(world, state, player, { rng: () => rng.next(), resetProgress: true });
@@ -1085,7 +1101,9 @@ async function boot() {
       if (state.hp < shift.hp) { stopWork('You are hurt. The shift is over.'); return; }
       if (isRaided(state, col.q, col.r)) { stopWork('Raiders! Everyone runs for the walls.'); return; }
       if (shift.done >= shift.turns) { finishWork(); return; }
-      if (shift.done % 2 === 0) game.ui.murmur(`The ${shift.job.master}: \u201c${masterLine(shift.job, shift.done, () => rng.next())}\u201d`, { ms: 4200 });
+      // Now and then, by chance, the master says something: about once a shift.
+      const line = masterLine(shift.job, shift.turns, () => rng.next());
+      if (line) game.ui.murmur(`The ${shift.job.master}: \u201c${line}\u201d`, { ms: 4200 });
       workTurn();
     }, SHIFT_TURN_MS);
   }
@@ -1110,8 +1128,11 @@ async function boot() {
     const { job } = w.shift;
     const res = endShift(state, w.col, w.shift, () => rng.next());
     chime('gold', 0.05);
-    const got = [`${res.gold} gold`, ...res.goods.map(g => `${g.qty} ${itemName(g.id)}`), ...(res.xp ? [job.skill] : [])];
-    game.ui.floatText(playerPos, `+ ${got.join(', ')}`, 'gain');
+    floatEach([
+      `+${res.gold} gold`,
+      ...res.goods.map(g => `+${g.qty} ${itemName(g.id)}`),
+      ...(res.xp ? [`+${res.xp} ${job.skill[0].toUpperCase()}${job.skill.slice(1)}`] : []),
+    ]);
     game.ui.murmur(`The work is done, and the ${job.master} pays you${res.goods.length ? ', with something from the oven besides' : ''}.`, { tone: 'good', ms: 5200 });
     if (res.levels?.length) announceLevels(job.skill, res.levels);
     if (job.skill && !teaches(state, job) && !state.thoughts[`jobcap:${job.id}`]) {
@@ -1135,7 +1156,7 @@ async function boot() {
       game.ui.ping({ kind: 'victory', title: `${RANK_NAMES.journeyman} ${job.master}`, sub: milestoneLine(job, 'journeyman', { gift: res.gift }) });
       if (res.gift) checkItemThoughts([res.gift]);
     }
-    if (res.giftWaiting) game.ui.notify(`The ${job.master} has a ${itemName(res.giftWaiting).toLowerCase()} for you, if you can make room to carry it.`, 5200);
+    if (res.giftWaiting) game.ui.notify(`The ${job.master} has ${aTool(res.giftWaiting)} for you, if you can make room to carry it.`, 5200);
   }
 
   function takeAction(cost = 1) {
@@ -1704,7 +1725,7 @@ async function boot() {
     if (village.parts.some(p => p.id === 'inn')) {
       const sc = sleepContext(map, state, player);
       const bed = isNight(state) && !sc.raidActive;
-      offers.push({ id: 'v-inn', label: bed ? sleepLabel(sc) : 'Inn', icon: 'icons/hud/tired.svg', important: bed, run: () => game.doVillageBed() });
+      offers.push({ id: 'v-inn', label: bed ? sleepLabel(sc) : 'Inn', cost: bed ? sc.cost : 0, icon: 'icons/hud/tired.svg', important: bed, run: () => game.doVillageBed() });
     }
     offers.push({ id: 'v-board', label: 'Notice Board', icon: 'icons/journal.svg', run: open('board') });
     offers.push({ id: 'v-leave', label: 'Leave', icon: 'icons/hud/eye.svg', run: () => leaveVillage() });
@@ -1725,7 +1746,7 @@ async function boot() {
 
     // The places first: a village, a camp to burn, your stash, the campfire.
     for (const o of here.offers) {
-      if (o.kind === 'trade') offers.push({ id: 'trade', label: o.label, icon: 'icons/market_stall.svg', important: o.important, run: () => game.doTrade(o.village, { open: o.important ? null : 'market' }) });
+      if (o.kind === 'trade') offers.push({ id: 'trade', label: o.label, icon: 'icons/market_stall.svg', important: o.important, run: () => game.doTrade(o.village) });
       else if (o.kind === 'burn') offers.push({ id: 'burn', label: o.label, icon: 'icons/hud/flame.svg', important: true, run: () => game.doBurn(o.camp) });
       else if (o.kind === 'stash') offers.push({ id: 'stash', label: 'Stash', icon: 'icons/chest.svg', run: () => game.ui.openPanel('stash') });
       else if (o.kind === 'relight') offers.push({ id: 'relight', label: o.label, icon: 'icons/hearth.svg', important: true, run: () => game.doRelight() });
@@ -1763,7 +1784,7 @@ async function boot() {
     if (isNight(state)) {
       const sc = sleepContext(map, state, player);
       if (!sc.raidActive) {
-        offers.push({ id: 'sleep', label: sleepLabel(sc), icon: 'icons/hud/tired.svg', important: true, run: () => game.doSleep() });
+        offers.push({ id: 'sleep', label: sleepLabel(sc), cost: sc.cost, icon: 'icons/hud/tired.svg', important: true, run: () => game.doSleep() });
       }
     }
     if (isNight(state) || abroad(state).length > 0 || state.raid?.stage === 'night') {
@@ -1798,7 +1819,7 @@ async function boot() {
     }
     announceMind(mindRes);
     if (mindRes.moments.some(m => m.kind === 'village')) {
-      thinkOnce('first_village', 'A village. If they come to trust me, I could trade there, or find work.');
+      thinkOnce('first_village', 'Oho! A village!');
     }
     if (col && scenicOf(map, col).tier > 0 && isExplored(state, col.q, col.r) && !isMeditated(state, col.q, col.r)) {
       const tip = thinkOnce('scenic_meditate', 'A beautiful place. I could sit here a while and let my thoughts settle. (Click yourself to sit.)');
@@ -2532,7 +2553,7 @@ async function boot() {
     }
     if (isNight(state)) {
       const sc = sleepContext(map, state, player);
-      if (!sc.raidActive) items.push({ label: sleepLabel(sc), run: () => game.doSleep() });
+      if (!sc.raidActive) items.push({ label: sleepLabel(sc), cost: sc.cost, run: () => game.doSleep() });
     }
     if (isNight(state) || abroad(state).length > 0 || state.raid?.stage === 'night') {
       items.push({ label: 'Wait a Turn', run: () => game.doWaitTurn() });
@@ -2559,7 +2580,6 @@ async function boot() {
 
     // The place itself.
     if (f?.type === 'village') {
-      if (isTrusted(state, col.q, col.r)) items.push({ label: `Trade at ${f.name}`, run: there(1, () => game.doTrade(col, { open: 'market' })) });
       items.push({ label: `Visit ${f.name}`, run: there(1, () => game.doTrade(col)) });
     }
     if (f?.type === 'camp' && !f.burned) {
@@ -3087,7 +3107,7 @@ async function boot() {
             : `wild dog · click with meat or meal to tame (Mind 2)`)
           : fx.hover?.kind === 'ore' ? `ore vein · ${canMine() ? 'click to mine' : 'needs hammer or pickaxe'}`
             : cliffInfoAt(hoverWorld, hover) ? `cliff face · ${canMine() ? 'click to mine stone & flint' : 'needs hammer or pickaxe'}`
-              : f?.type === 'village' ? `${f.name}, ${f.kind}${isTrusted(state, col.q, col.r) ? ' · trusts you' : ''}`
+              : f?.type === 'village' ? `${f.name}, ${f.kind}`
                 : f?.type === 'camp' ? `${f.name}${f.burned ? ', burned' : guardsAt(state, col) ? ` · ${guardsAt(state, col)} guards` : ' · click to burn'}`
                   : f?.type === 'structure' ? `${f.name}${f.maxHp ? ` ${f.hp}/${f.maxHp}` : ''}${structureHint ? ` · ${structureHint}` : ''}`
                     : f?.type === 'crossing' ? 'a raiders’ crossing'
@@ -3096,6 +3116,10 @@ async function boot() {
                           : '';
       }
       if (hudTerrain.textContent !== label) hudTerrain.textContent = label;
+      // A village's name in gold if it trusts you, a dull red if not: no words for it.
+      const v = col?.feature?.type === 'village' && !hostiles(state).some(u => u.q === col.q && u.r === col.r)
+        ? (isTrusted(state, col.q, col.r) ? 'friend' : 'stranger') : '';
+      if ((hudTerrain.dataset.tone || '') !== v) hudTerrain.dataset.tone = v;
     }
   }
   requestAnimationFrame(frame);
