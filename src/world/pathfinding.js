@@ -72,6 +72,22 @@ function findLadder(map, from, to) {
     (s.to.q === from.q && s.to.r === from.r && s.from.q === to.q && s.from.r === to.r)));
 }
 
+/**
+ * How hard a hex is to walk across, as a share of an ordinary step: a road
+ * is half the work, a wood half as much again. It is what a step costs in
+ * energy (main.js), and what the player's route weighs, so a road round is
+ * often the shorter way.
+ */
+export const ROAD_EFFORT = 0.5;
+export const FOREST_EFFORT = 1.5;
+const WOODS = new Set(['oak_wood', 'pine_wood']);
+export function walkEffort(col) {
+  if (!col) return 1;
+  if (col.terrain === 'path') return ROAD_EFFORT;
+  if (WOODS.has(col.terrain) || col.feature?.type === 'trees') return FOREST_EFFORT;
+  return 1;
+}
+
 export function isBridged(map, at) {
   return !!map.bridgeAt(at.q, at.r);
 }
@@ -92,8 +108,11 @@ export function findPath(map, from, to, opts = {}) {
   const goalKey = columnKey(to.q, to.r);
   const limit = opts.limit ?? 6000;
 
+  // The cheapest a step can be, so the estimate never overshoots and a road is
+  // found. Raiders keep the old, quicker reckoning: they do not seek out roads.
+  const h = (q, r) => distance(q, r, to.q, to.r) * (opts.raider ? 1 : ROAD_EFFORT);
   best.set(startKey, 0);
-  open.push({ q: from.q, r: from.r, g: 0, f: distance(from.q, from.r, to.q, to.r) });
+  open.push({ q: from.q, r: from.r, g: 0, f: h(from.q, from.r) });
 
   let expanded = 0;
   while (open.size) {
@@ -110,20 +129,23 @@ export function findPath(map, from, to, opts = {}) {
       if (g >= (best.get(nKey) ?? Infinity)) continue;
       best.set(nKey, g);
       cameFrom.set(nKey, curKey);
-      open.push({ q: n.q, r: n.r, g, f: g + distance(n.q, n.r, to.q, to.r) });
+      open.push({ q: n.q, r: n.r, g, f: g + h(n.q, n.r) });
     }
   }
   return null;
 }
 
-/** Climbing costs more than walking, rowing more again, and roads less. */
+/**
+ * Climbing costs more than walking, rowing more again; roads less and woods
+ * more, by the same effort a step takes (walkEffort). Raiders keep to their
+ * old reckoning: a road is a little easier, a wood no harder.
+ */
 function stepCost(map, from, to, opts) {
-  const a = map.get(from.q, from.r);
   const b = map.get(to.q, to.r);
-  let c = 1 + Math.abs(map.surfaceAt(to.q, to.r) - map.surfaceAt(from.q, from.r)) * 0.4;
+  const base = opts.raider ? (b.terrain === 'path' ? 0.7 : 1) : walkEffort(b);
+  let c = base + Math.abs(map.surfaceAt(to.q, to.r) - map.surfaceAt(from.q, from.r)) * 0.4;
   if (isWater(b.terrain) && !isBridged(map, to)) c += opts.raider ? 3 : 1;
   if (b.feature?.wall) c += 14;     // only reachable with breakWalls
-  if (b.terrain === 'path') c -= 0.3;
   return c;
 }
 

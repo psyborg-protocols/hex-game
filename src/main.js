@@ -11,7 +11,7 @@ import { dropAt, lootText } from './game/drops.js';
 import { buildPlaytest, PLAYTEST_KEY } from './game/playtest.js';
 import { ensureDog, updateDog, commandDogGuard, commandDogFollow } from './game/dog.js';
 import { generateWorld } from './world/worldgen.js';
-import { findPath, isBridged } from './world/pathfinding.js';
+import { findPath, isBridged, walkEffort } from './world/pathfinding.js';
 import { Renderer } from './render/renderer.js';
 import { Camera, pixelScale } from './core/camera.js';
 import { Rng } from './core/rng.js';
@@ -220,6 +220,7 @@ async function boot() {
 
   let hover = null;
   let hoverWorld = null;
+  let hoverCliff = null;   // the cliff face under the pointer, with the foot you would work it from
   let follow = true;
   let preview = null;
   let placing = null;          // { recipeId, spots }
@@ -236,6 +237,7 @@ async function boot() {
   let currentShadeAlpha = isNight(state) ? 0.36 : 0;
   let dead = false;
   let night = null;      // a night being slept through, a turn at a time (sleepThrough)
+  let nearRivals = '';   // other players beside you, as the wheel last showed them
   const fx = createFx();
   const explorer = new Explorer(map, state);
   const pings = new Pings();
@@ -1746,6 +1748,17 @@ async function boot() {
         offers.push({ id: 'prospect', label: o.label, icon: 'icons/ore.svg', run: () => game.doProspect() });
       }
     }
+    // Other players beside you: trade, and in Competitive a fight.
+    if (game.mp?.active) {
+      for (const c of [{ q: player.q, r: player.r }, ...neighbors(player.q, player.r)]) {
+        for (const it of rivalActions(c)) {
+          offers.push({
+            id: `rival:${c.q},${c.r}:${it.label}`, label: it.label,
+            icon: it.bad ? 'icons/sword.svg' : 'icons/hud/hand.svg', run: it.run,
+          });
+        }
+      }
+    }
     // And the night.
     if (isNight(state)) {
       const sc = sleepContext(map, state, player);
@@ -1774,7 +1787,7 @@ async function boot() {
 
   player.onStep = () => {
     const col = map.get(player.q, player.r);
-    const step = walkOneStep(state, { cartOnRoad: col?.terrain === 'path' && isWorn(state, 'cart') });
+    const step = walkOneStep(state, { cartOnRoad: col?.terrain === 'path' && isWorn(state, 'cart'), effort: walkEffort(col) });
     if (step.exhausted && state.stepsWalked % 10 === 0) game.ui.notify('You are starving.', 3600, 'bad');
     if (col && (isWater(col.terrain) || isBridged(map, player)) && !state.stats.crossed) state.stats.crossed = 1;
     const mindRes = mindStep(world, state, player);
@@ -2236,6 +2249,7 @@ async function boot() {
       const at = n.on || n;      // a node on the water belongs to the water hex
       return { q: at.q, r: at.r, glow: n.kind === 'tree' };
     }
+    if (hoverCliff?.foot) return hoverCliff.foot;
     return hover;
   }
 
@@ -2282,6 +2296,44 @@ async function boot() {
       .filter(f => f && !isWater(f.terrain) && face.h - f.h >= 2)
       .sort((a, b) => distance(a.q, a.r, player.q, player.r) - distance(b.q, b.r, player.q, player.r));
     return feet.length ? { face, feet } : null;
+  }
+
+  /** Build a recipe on a spot, from where you stand. True if it went up. */
+  function buildAt(recipeId, spot) {
+    const result = build(world, state, player, recipeId, spot, game.craftingContext());
+    if (!result.ok) { game.ui.notify(result.message); return false; }
+    player.triggerAction('build', 0.45);
+    chime('copper', 0.06);
+    announceLevels(RECIPES[recipeId].skill, result.levels);
+    rebuildFeatures();
+    takeAction(1);
+    return true;
+  }
+
+  /**
+   * Right-click on the side of a cliff: mine it, and lean a ladder on it if
+   * you have all a ladder takes. A ladder you could not make is not offered.
+   */
+  function cliffActions(info) {
+    const items = [];
+    const mine = canMine();
+    items.push({
+      label: 'Mine', disabled: !mine, title: mine ? '' : "You'd need a hammer or a pickaxe for that.",
+      run: () => interactCliff(info),
+    });
+    if (checkRecipe(state, 'ladder', game.craftingContext()).ok) {
+      const foot = info.feet.find(f => placementSpots(world, state, f, 'ladder').some(s => s.q === info.face.q && s.r === info.face.r)
+        && (f.q === player.q && f.r === player.r || findPath(map, player, f, pathOpts())));
+      if (foot) items.push({ label: 'Build a Ladder', run: () => walkToAndDo(foot, 0, () => buildAt('ladder', info.face)) });
+    }
+    return items;
+  }
+
+  /** Of a cliff's feet, the one you are standing at, or else the nearest you can walk to. */
+  function nearestFoot(info) {
+    const here = info.feet.find(f => f.q === player.q && f.r === player.r);
+    if (here) return here;
+    return info.feet.find(f => findPath(map, player, f, pathOpts())) || info.feet[0] || null;
   }
 
   function walkToAndDo(col, maxDist, fn) {
@@ -2352,11 +2404,11 @@ async function boot() {
   }
 
   function interactCliff(info) {
-    if (!canMine()) {
-      game.ui.notify('If I had the right tool, I might be able to mine that...');
-      return;
-    }
     const runAtFoot = () => {
+      if (!canMine()) {
+        game.ui.notify('If I had the right tool, I might be able to mine that...');
+        return;
+      }
       const entry = harvestsHere(map, state, player).find(h => h.spec.id === 'mine_cliff');
       if (entry?.ok) game.doHarvest('mine_cliff');
       else game.ui.notify(entry?.reasons?.[0] || 'No cliff to mine from here.');
@@ -2447,18 +2499,20 @@ async function boot() {
    */
   function playerMenu(e) {
     if (dead || village || placing || night || working) return;
-    // With the action wheel as your controls, right-click is only for other players.
-    const menus = game.controls() === 'rightclick';
+    // With the action wheel as your controls, everything is on the wheel instead.
+    if (game.controls() !== 'rightclick') return;
     // Your own figure: what you can do as yourself.
     const w = worldAt(e);
-    if (menus && !player.moving && player.hitTest(w.x, w.y)) {
+    if (!player.moving && player.hitTest(w.x, w.y)) {
       const items = selfActions();
       if (items.length) game.ui.showMenu(e.clientX, e.clientY, items);
       return;
     }
     const hex = hexAt(e) || (() => { const t = hitNodeAt(e, null); return t && { q: t.q, r: t.r }; })();
     if (!hex) return;
-    const items = [...(game.mp?.active ? rivalActions(hex) : []), ...(menus ? hexActions(hex) : [])];
+    // The side of a cliff is its own place: what you can do to the wall.
+    const cliff = !hitNodeAt(e, hex) && cliffInfoAt(w, hex);
+    const items = cliff ? cliffActions(cliff) : [...(game.mp?.active ? rivalActions(hex) : []), ...hexActions(hex)];
     if (items.length) game.ui.showMenu(e.clientX, e.clientY, items);
   }
 
@@ -2608,9 +2662,14 @@ async function boot() {
       drag.y = e.clientY;
     }
     const hit = hexAt(e);
-    const moved = !hit !== !hover || (hit && hover && (hit.q !== hover.q || hit.r !== hover.r));
-    hover = hit;
     const ptrWorld = worldAt(e);
+    // On the side of a cliff, not its top: the place that matters is the foot
+    // you would stand at to work it, so that is what lights and what the route goes to.
+    const cliffHere = hit ? cliffInfoAt(ptrWorld, hit) : null;
+    const moved = !hit !== !hover || (hit && hover && (hit.q !== hover.q || hit.r !== hover.r))
+      || !!cliffHere !== !!hoverCliff;
+    hover = hit;
+    if (moved) hoverCliff = cliffHere ? { ...cliffHere, foot: nearestFoot(cliffHere) } : null;
     hoverWorld = hit ? ptrWorld : null;
     // A canopy can be under the pointer with no hex at all (over the sky past
     // the world's edge), so the node is asked for even when `hit` is null.
@@ -2629,7 +2688,8 @@ async function boot() {
       ))
     ));
     canvas.style.cursor = interactive ? 'pointer' : '';
-    if (moved && !placing) preview = hover && !player.moving && !dogSelected ? findPath(map, player, hover, pathOpts()) : null;
+    const aim = hoverCliff ? hoverCliff.foot : hover;
+    if (moved && !placing) preview = aim && !player.moving && !dogSelected ? findPath(map, player, aim, pathOpts()) : null;
   });
 
   canvas.addEventListener('pointerup', e => {
@@ -2659,16 +2719,7 @@ async function boot() {
       // A click anywhere but a highlight puts the thing away again. The lit
       // hexes are the whole instruction; there is no other mode to explain.
       if (!chosen) { placing = null; refreshContext(); return; }
-      const result = build(world, state, player, placing.recipeId, chosen, game.craftingContext());
-      if (!result.ok) game.ui.notify(result.message);
-      if (result.ok) {
-        player.triggerAction('build', 0.45);
-        chime('copper', 0.06);
-        announceLevels(RECIPES[placing.recipeId].skill, result.levels);
-        placing = null;
-        rebuildFeatures();
-        takeAction(1);
-      }
+      if (buildAt(placing.recipeId, chosen)) placing = null;
       return;
     }
 
@@ -2762,6 +2813,13 @@ async function boot() {
         return;
       }
 
+      // The side of a cliff, not its top: walk to its foot and mine it (or wish you could).
+      const cliff = cliffInfoAt(clickWorld, target);
+      if (cliff) {
+        interactCliff(cliff);
+        return;
+      }
+
       // Clicking a village, interactive station/hut, or unburned raider camp acts on arrival.
       if (clickedCol?.feature?.type === 'village') {
         walkToAndDo(clickedCol, 1, () => game.doTrade(clickedCol));
@@ -2794,12 +2852,6 @@ async function boot() {
         }
       }
 
-      // Clicking a steep cliff wall hints for a tool or walks to mine it.
-      const cliff = cliffInfoAt(clickWorld, target);
-      if (cliff) {
-        interactCliff(cliff);
-        return;
-      }
     }
 
     const route = findPath(map, player, goal, pathOpts());
@@ -2964,6 +3016,14 @@ async function boot() {
       camera.moveTo(p.x, p.y);
     }
     camera.update(dt);
+    // Someone else walked up to you, or away: the wheel's trade and fight change with it.
+    if (game.mp?.active) {
+      let near = '';
+      for (const p of game.mp.remotes.values()) {
+        if (distance(p.q, p.r, player.q, player.r) <= 1) near += `${p.id}@${p.q},${p.r};`;
+      }
+      if (near !== nearRivals) { nearRivals = near; refreshContext(); }
+    }
 
     renderer.render(map, camera, {
       hover: placing || village ? null : highlightFor(),

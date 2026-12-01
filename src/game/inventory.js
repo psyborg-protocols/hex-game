@@ -432,17 +432,20 @@ function eatAnything(state) {
   return id;
 }
 
-/** Steps per point of energy spent walking. */
+/** Ordinary steps per point of energy spent walking (a road takes half the work, a wood more). */
 export const STEPS_PER_ENERGY = 4;
 
 /**
  * A step's worth of hunger.
  * @returns {{exhausted?:boolean}} what happened, for the UI to say.
  */
-export function walkOneStep(state, { cartOnRoad = false } = {}) {
+export function walkOneStep(state, { cartOnRoad = false, effort = 1 } = {}) {
   state.stepsWalked++;
   if (isFree(state)) return {};
-  if (state.stepsWalked % (cartOnRoad ? STEPS_PER_ENERGY * 2 : STEPS_PER_ENERGY) !== 0) return {};
+  // The work of each step adds up; a whole point of it costs a point of energy.
+  state.walkEffort = (state.walkEffort || 0) + (cartOnRoad ? effort / 2 : effort) / STEPS_PER_ENERGY;
+  if (state.walkEffort < 1 - 1e-9) return {};
+  state.walkEffort -= 1;
   if (state.energy > 0 || canSpend(state, 1)) {
     state.energy = Math.max(0, state.energy - 1);
     topUp(state);

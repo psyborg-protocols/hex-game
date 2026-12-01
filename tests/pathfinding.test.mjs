@@ -6,7 +6,9 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { test, run, eq, ok } from './_harness.mjs';
-import { findPath, canStep, reachableWithin, MAX_CLIMB, MAX_DROP } from '../src/world/pathfinding.js';
+import { findPath, canStep, reachableWithin, MAX_CLIMB, MAX_DROP, walkEffort } from '../src/world/pathfinding.js';
+import { createState } from '../src/game/state.js';
+import { walkOneStep, STEPS_PER_ENERGY } from '../src/game/inventory.js';
 import { WorldMap } from '../src/world/mapformat.js';
 import { generateWorld } from '../src/world/worldgen.js';
 import { makeResolvers, isWater } from '../src/world/tileset.js';
@@ -222,6 +224,34 @@ test('every step a route returns is legal and adjacent', () => {
     }
   }
   ok(found > 0, 'no routes were found at all');
+});
+
+test('a road round is the shorter way, and a wood the longer', () => {
+  // Straight along r = 4 is six steps; a road one row up is longer but easier.
+  const map = plain(9, 9);
+  for (let q = 0; q <= 8; q++) map.place(q, 3, 'path', 0);
+  const route = findPath(map, at(1, 4), at(7, 4));
+  ok(route.some(s => s.r === 3), 'the route kept off the road');
+  // A wood across the straight way, with open ground beside it: go round.
+  const woods = plain(9, 9);
+  for (let q = 2; q <= 6; q++) woods.place(q, 4, 'oak_wood', 0);
+  const round = findPath(woods, at(0, 4), at(8, 4));
+  ok(round.filter(s => woods.get(s.q, s.r).terrain === 'oak_wood').length < 5, 'walked the whole wood');
+});
+
+test('a road step is half the work, a wood step half as much again', () => {
+  eq(walkEffort({ terrain: 'path' }), 0.5);
+  eq(walkEffort({ terrain: 'oak_wood' }), 1.5);
+  eq(walkEffort({ terrain: 'grass' }), 1);
+  const spent = effort => {
+    const s = createState();
+    s.energy = 20;
+    for (let i = 0; i < STEPS_PER_ENERGY * 4; i++) walkOneStep(s, { effort });
+    return 20 - s.energy;
+  };
+  eq(spent(1), 4);
+  eq(spent(0.5), 2);
+  eq(spent(1.5), 6);
 });
 
 run('pathfinding');
