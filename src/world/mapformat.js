@@ -58,6 +58,9 @@ export class WorldMap {
     this.spawn = { q: 0, r: 0 };
     this.bounds = null;           // cached {minQ,maxQ,minR,maxR}
     this.peak = null;             // cached tallest column
+    // Bumped whenever a column or a structure changes, so anything cached
+    // about the land's shape (what hides what, say) knows to start again.
+    this.shape = 0;
   }
 
   // ------------------------------------------------------------ columns
@@ -80,6 +83,7 @@ export class WorldMap {
     this.columns.set(columnKey(q, r), { q, r, ...column });
     this.bounds = null;
     this.peak = null;
+    this.shape++;
     return this.columns.get(columnKey(q, r));
   }
 
@@ -108,6 +112,7 @@ export class WorldMap {
   delete(q, r) {
     this.bounds = null;
     this.peak = null;
+    this.shape++;
     return this.columns.delete(columnKey(q, r));
   }
 
@@ -164,7 +169,7 @@ export class WorldMap {
 
   // ------------------------------------------------------------ structures
 
-  addStructure(s) { this.structures.push(s); this.decks = null; return s; }
+  addStructure(s) { this.structures.push(s); this.decks = null; this.shape++; return s; }
 
   /**
    * The bridge deck over this column, if one spans it.

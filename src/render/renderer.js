@@ -55,10 +55,13 @@ export class Renderer {
    */
   render(map, camera, opts = {}) {
     const { hover = null, entities = [], overlays = [], screenOverlays = [], dim = null, sway = null, props = null } = opts;
-    const b = this.bctx;
+    // At a zoom of one the buffer would only be copied across unchanged, so the
+    // frame is drawn straight onto the screen instead.
+    const direct = camera.scale === 1 && !camera.shiftX && !camera.shiftY;
+    const b = direct ? this.ctx : this.bctx;
 
     b.fillStyle = this.sky;
-    b.fillRect(0, 0, this.buffer.width, this.buffer.height);
+    b.fillRect(0, 0, b.canvas.width, b.canvas.height);
 
     const ox = camera.originX;
     const oy = camera.originY;
@@ -97,9 +100,11 @@ export class Renderer {
     b.restore();
 
     // One upscale of the finished frame.
-    this.ctx.drawImage(this.buffer,
-      0, 0, this.buffer.width, this.buffer.height,
-      -camera.shiftX, -camera.shiftY, this.buffer.width * camera.scale, this.buffer.height * camera.scale);
+    if (!direct) {
+      this.ctx.drawImage(this.buffer,
+        0, 0, this.buffer.width, this.buffer.height,
+        -camera.shiftX, -camera.shiftY, this.buffer.width * camera.scale, this.buffer.height * camera.scale);
+    }
 
     // Drawn at full resolution after the upscale: icons and text that would
     // turn to mush if they went through the 1x buffer.

@@ -108,12 +108,13 @@ test('logs feed a hearth a day each, up to ten days; a cold one needs five', () 
   eq(countItem(s, 'log'), 0);
 });
 
-test('nothing hidden, or lying about, on a road, a farm or a village', () => {
+test('nothing hidden, or lying about, on a road, a farm, a village or the water', () => {
   const map = generateWorld({ seed: 'roads', resolvers });
   const s = createState();
   let roads = 0;
   for (const col of map) {
-    const built = col.terrain === 'path' || col.terrain === 'farm' || col.feature?.type === 'village';
+    const built = col.terrain === 'path' || col.terrain === 'farm' || col.feature?.type === 'village'
+      || ['water', 'river', 'lake', 'stream'].includes(col.terrain);
     if (!built) continue;
     roads++;
     const at = `${col.q},${col.r}`;

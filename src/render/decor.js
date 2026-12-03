@@ -154,15 +154,29 @@ export function placeLitter(col) {
  * @param {string|null} treeMode  a lighting mode for the trees alone ('glow'
  *   when hovered); the litter keeps `dim`
  */
+/**
+ * What stands on a column, near to far, so a mushroom in front of a tree is
+ * drawn over its foot. Worked out once per column and kept while its ground
+ * and its trees are as they were: asked every frame for every hex on screen.
+ */
+const placedMemo = new WeakMap();
+function placedOn(col) {
+  const trees = col.feature?.type === 'trees' ? col.feature.remaining : 0;
+  const key = `${col.terrain}|${trees}`;
+  const hit = placedMemo.get(col);
+  if (hit && hit.key === key) return hit.placed;
+  const placed = [...placeTrees(col), ...placeLitter(col)];
+  placed.sort((a, b) => a.dy - b.dy);
+  placedMemo.set(col, { key, placed });
+  return placed;
+}
+
 export function drawColumnDecor(ctx, res, col, dim = false, sway = 0, treeMode = null) {
   const decor = res.decor;
   if (!decor) return;
 
-  const placed = [...placeTrees(col), ...placeLitter(col)];
+  const placed = placedOn(col);
   if (!placed.length) return;
-  // Near-to-far within the hex, litter and trunks alike, so a mushroom in front
-  // of a tree is drawn over its foot.
-  placed.sort((a, b) => a.dy - b.dy);
 
   // Lit with the tile they stand on. A tree at full brightness on a shadowed hex
   // reads as pasted on rather than growing there.

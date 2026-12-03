@@ -38,19 +38,55 @@ export function createFx() {
 }
 
 /**
- * A hex's nodes, remembered for half a second. Every visible column asks every
- * frame, and the answer changes only when something is taken (main.js bumps
- * `fx.version`) or regrows.
+ * A hex's nodes, remembered. Every visible column asks every frame, and the
+ * answer changes only when something on the ground changed (main.js bumps
+ * `fx.version`), the land did (map.shape), or the clock turned (regrowth, game
+ * moving on). It is also worked out again every few seconds, for what a friend
+ * picks up in a shared world. Every half second for every hex on screen was a
+ * hitch you could feel.
  */
 export function nodesFor(map, state, col, now, fx) {
-  const stamp = `${fx.version}|${Math.floor(now / 500)}`;
-  const k = `${col.q},${col.r}`;
+  const stamp = frameStamp(map, state, now, fx);
+  const k = hexKey(col.q, col.r);
   const hit = fx.cache.get(k);
   if (hit && hit.stamp === stamp) return hit.nodes;
-  if (fx.cache.size > 4000) fx.cache.clear();
+  if (fx.cache.size > 8000) fx.cache.clear();
   const nodes = nodesAt(map, state, col);
   fx.cache.set(k, { stamp, nodes });
   return nodes;
+}
+
+/** A number for a hex, so the per-frame lookups need no string. */
+const hexKey = (q, r) => (q + 4096) * 8192 + (r + 4096);
+
+/** The stamp the node cache is checked against, built once a frame, not once a hex. */
+function frameStamp(map, state, now, fx) {
+  const turn = Math.floor(state.clock ?? state.turn ?? 0);
+  const slow = Math.floor(now / 3000);
+  const s = fx.stampParts;
+  if (s && s.v === fx.version && s.shape === map.shape && s.turn === turn && s.slow === slow) return s.stamp;
+  fx.stampParts = { v: fx.version, shape: map.shape, turn, slow, stamp: (s?.stamp || 0) + 1 };
+  return fx.stampParts.stamp;
+}
+
+/** The fish rings drawn on a water hex: from its known banks, remembered like nodes. */
+function fishOn(map, state, col, now, fx) {
+  const stamp = frameStamp(map, state, now, fx);
+  const k = hexKey(col.q, col.r);
+  const cache = (fx.fishCache ||= new Map());
+  const hit = cache.get(k);
+  if (hit && hit.stamp === stamp) return hit.fish;
+  const fish = [];
+  for (const nb of neighbors(col.q, col.r)) {
+    if (!isKnown(state, nb.q, nb.r)) continue;
+    const bank = map.get(nb.q, nb.r);
+    if (!bank) continue;
+    for (const n of nodesFor(map, state, bank, now, fx)) {
+      if (n.on && n.on.q === col.q && n.on.r === col.r) fish.push(n);
+    }
+  }
+  cache.set(k, { stamp, fish });
+  return fish;
 }
 
 const sameNode = (a, b) => !!a && !!b && a.kind === b.kind && a.q === b.q && a.r === b.r && a.dx === b.dx && a.dy === b.dy;
@@ -336,7 +372,39 @@ function rim(ctx, x, y, w = 6) {
   ctx.restore();
 }
 
-function drawNode(ctx, res, sheet, n, x, y, t, motion, grow = 1) {
+/** Things that never move: drawn once for each look, then stamped. */
+const STILL = new Set(['stone', 'branch', 'berries', 'clay', 'herb']);
+const STAMP = 64, STAMP_X = 32, STAMP_Y = 40;
+const stamps = new WeakMap();   // sheet -> Map(key -> canvas)
+
+function drawNode(ctx, res, sheet, n, x, y, t, motion, grow = 1, frozen = false) {
+  // A whole map of rocks and bushes, each a handful of little rectangles, every
+  // frame, was most of what drawing the ground cost. The still ones are drawn
+  // once into a small canvas per kind, variant and lighting, and stamped.
+  // Zoomed right out, a swaying reed or a flint's glint is a pixel you cannot
+  // see move: those are stamped too, held still. Rabbits and bees still move.
+  const still = STILL.has(n.kind) || (n.kind === 'reeds' && !n.ready)
+    || (frozen && (n.kind === 'reeds' || n.kind === 'grain' || n.kind === 'flint'));
+  if (grow === 1 && still) {
+    let bySheet = stamps.get(sheet);
+    if (!bySheet) stamps.set(sheet, bySheet = new Map());
+    const key = `${n.kind}|${n.variant}|${n.ready ? 1 : 0}`;
+    let c = bySheet.get(key);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = c.height = STAMP;
+      const g = c.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      drawNodeLive(g, res, sheet, n, STAMP_X, STAMP_Y, 0, null);
+      bySheet.set(key, c);
+    }
+    ctx.drawImage(c, x - STAMP_X, y - STAMP_Y);
+    return;
+  }
+  drawNodeLive(ctx, res, sheet, n, x, y, t, motion, grow);
+}
+
+function drawNodeLive(ctx, res, sheet, n, x, y, t, motion, grow = 1) {
   switch (n.kind) {
     case 'stone': pebble(ctx, x, y + 1, n.variant); break;
     case 'branch': drawSprite(ctx, res.decor, 'log_0', x, y + 2, sheet); break;
@@ -364,31 +432,24 @@ function drawNode(ctx, res, sheet, n, x, y, t, motion, grow = 1) {
 export function drawColumnNodes(ctx, res, map, state, col, now, fx, mode = '') {
   if (!res.decor) return;
   const t = now / 1000;
-  const k = `${col.q},${col.r}`;
-  const born = fx.found.get(k);
-  const grow = born != null ? Math.min(1, (now - born) / GROW_MS) : 1;
 
   // Fish belong to a bank but are drawn on the water beside it.
   if (TERRAIN[col.terrain]?.water) {
-    for (const nb of neighbors(col.q, col.r)) {
-      if (!isKnown(state, nb.q, nb.r)) continue;
-      const bank = map.get(nb.q, nb.r);
-      if (!bank) continue;
-      for (const n of nodesFor(map, state, bank, now, fx)) {
-        if (!n.on || n.on.q !== col.q || n.on.r !== col.r) continue;
-        const { cx, cy } = tileCenter(col.q, col.r, col.h);
-        if (sameNode(fx.hover, n)) rim(ctx, cx, cy, 9);
-        fishRings(ctx, Math.round(cx), Math.round(cy), t);
-      }
+    for (const n of fishOn(map, state, col, now, fx)) {
+      const { cx, cy } = tileCenter(col.q, col.r, col.h);
+      if (sameNode(fx.hover, n)) rim(ctx, cx, cy, 9);
+      fishRings(ctx, Math.round(cx), Math.round(cy), t);
     }
     return;
   }
 
-  // Ground resources only appear on explored/known hexes.
-  if (!isKnown(state, col.q, col.r)) return;
-
+  // Most hexes have nothing on them: find that out first, from the cache.
   const nodes = nodesFor(map, state, col, now, fx);
   if (!nodes.length) return;
+  // Ground resources only appear on explored/known hexes.
+  if (!isKnown(state, col.q, col.r)) return;
+  const born = fx.found.get(`${col.q},${col.r}`);
+  const grow = born != null ? Math.min(1, (now - born) / GROW_MS) : 1;
   const { cx, cy } = tileCenter(col.q, col.r, col.h);
   if (col.feature?.type === 'field' && col.feature?.kind === 'herb' && col.feature.ripe) {
     herb(ctx, Math.round(cx - 5), Math.round(cy - 1));
@@ -413,16 +474,16 @@ export function drawColumnNodes(ctx, res, map, state, col, now, fx, mode = '') {
     if (hot && n.kind !== 'grain') rim(ctx, x, y + 1);
     if (grow < 1) {
       if (n.kind === 'grain') {
-        drawNode(ctx, res, sheet, n, x, y, t, motion, grow);
+        drawNode(ctx, res, sheet, n, x, y, t, motion, grow, fx.frozen);
       } else {
         const s = 0.25 + 0.75 * grow * (2 - grow);
         ctx.save();
         ctx.translate(x, y + 2); ctx.scale(s, s); ctx.translate(-x, -(y + 2));
-        drawNode(ctx, res, sheet, n, x, y, t, motion);
+        drawNode(ctx, res, sheet, n, x, y, t, motion, 1, fx.frozen);
         ctx.restore();
       }
     } else {
-      drawNode(ctx, res, sheet, n, x, y - (hot && n.kind !== 'grain' ? 1 : 0), t, motion);
+      drawNode(ctx, res, sheet, n, x, y - (hot && n.kind !== 'grain' ? 1 : 0), t, motion, 1, fx.frozen);
     }
   }
 }

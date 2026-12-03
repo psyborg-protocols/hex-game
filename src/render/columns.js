@@ -77,10 +77,21 @@ export function litImage(res, key, img, level, dim = false) {
   const mode = dim === true ? 'dim' : (dim || '');
   if ((b === 1 && !mode) || !img) return img;
 
+  // Asked thousands of times a frame, so found without building a string:
+  // sheet, then mode, then exposure (as whole hundredths).
+  const sheets = (res.litFast ||= new Map());
+  let modes = sheets.get(key);
+  if (!modes) sheets.set(key, modes = new Map());
+  let byLight = modes.get(mode);
+  if (!byLight) modes.set(mode, byLight = new Map());
+  const light = Math.round(b * 100);
+  const fast = byLight.get(light);
+  if (fast) return fast;
+
   const cache = (res.litCache ||= new Map());
   const id = `${key}|${b.toFixed(2)}${mode ? `|${mode}` : ''}`;
   const hit = cache.get(id);
-  if (hit) return hit;
+  if (hit) { byLight.set(light, hit); return hit; }
 
   const canvas = document.createElement('canvas');
   canvas.width = img.width;
@@ -100,6 +111,7 @@ export function litImage(res, key, img, level, dim = false) {
         : `brightness(${(b * 100).toFixed(0)}%)`;
   c.drawImage(img, 0, 0);
   cache.set(id, canvas);
+  byLight.set(light, canvas);
   return canvas;
 }
 
@@ -128,9 +140,61 @@ export function drawColumn(ctx, res, col, dim = false, sway = 0) {
   const sx = col.frame * GEOM.frameWidth;
   const x = frameOrigin(col.q, col.r, 0).x;
 
+  // The usual case: the whole stack, drawn once and stamped. Every column of
+  // the same tile, frame and height looks the same, lighting and all.
+  if (!sway && col.h > 0) {
+    const stack = stackImage(res, col, img, dim);
+    if (stack) {
+      ctx.drawImage(stack, x, frameOrigin(col.q, col.r, col.h).y);
+      return;
+    }
+  }
+
   for (let level = 0; level <= col.h; level++) {
     ctx.drawImage(litImage(res, col.sprite, img, level, dim),
       sx, 0, GEOM.frameWidth, GEOM.frameHeight,
       x + (level === col.h ? sway : 0), frameOrigin(col.q, col.r, level).y, GEOM.frameWidth, GEOM.frameHeight);
   }
+}
+
+/** How many stacks to keep before starting again: far more than a world uses. */
+const STACK_LIMIT = 4000;
+
+/**
+ * A whole column, every level of it, lit and stacked into one small canvas:
+ * drawn once for each tile, frame, height and mode, then stamped wherever that
+ * column stands. A tall hill is one draw a frame instead of one per level.
+ * The stack's top is the top level's frame; each level below sits a wall lower.
+ */
+const stackMemo = new WeakMap();   // column -> { sprite, frame, h, mode, stacks, canvas }
+function stackImage(res, col, img, dim) {
+  const mode = dim === true ? 'dim' : (dim || '');
+  // The column remembers its own stack, so most frames find it without a key.
+  const memo = stackMemo.get(col);
+  if (memo && memo.mode === mode && memo.sprite === col.sprite && memo.frame === col.frame
+    && memo.h === col.h && memo.stacks === res.stacks) return memo.canvas;
+  const canvas = stackFor(res, col, img, dim, mode);
+  stackMemo.set(col, { mode, sprite: col.sprite, frame: col.frame, h: col.h, stacks: res.stacks, canvas });
+  return canvas;
+}
+
+function stackFor(res, col, img, dim, mode) {
+  const stacks = (res.stacks ||= new Map());
+  const key = `${col.sprite}|${col.frame}|${col.h}|${mode}`;
+  let c = stacks.get(key);
+  if (c) return c;
+  if (stacks.size >= STACK_LIMIT) stacks.clear();
+  c = document.createElement('canvas');
+  c.width = GEOM.frameWidth;
+  c.height = GEOM.frameHeight + col.h * GEOM.wallHeight;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const sx = col.frame * GEOM.frameWidth;
+  for (let level = 0; level <= col.h; level++) {
+    g.drawImage(litImage(res, col.sprite, img, level, dim),
+      sx, 0, GEOM.frameWidth, GEOM.frameHeight,
+      0, (col.h - level) * GEOM.wallHeight, GEOM.frameWidth, GEOM.frameHeight);
+  }
+  stacks.set(key, c);
+  return c;
 }

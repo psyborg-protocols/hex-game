@@ -2221,10 +2221,26 @@ async function boot() {
   };
 
   /** Can you actually see this hex, or is taller ground standing in front of it? */
+  // Asked of every known hex each frame by the eye view, and the answer only
+  // changes when the land does: so it is worked out once per hex and kept until
+  // a column or a structure changes (map.shape), or a bridge goes up or down.
+  const seen = { map: new Map(), shape: -1, structures: null, count: -1 };
   const inView = (q, r) => {
-    const { cx, cy } = tileCenter(q, r, Math.max(0, map.surfaceAt(q, r)));
-    const hit = pickHex(cx, cy, (a, b) => map.surfaceAt(a, b), 3, map.peakHeight());
-    return !!hit && hit.q === q && hit.r === r;
+    if (seen.shape !== map.shape || seen.structures !== map.structures || seen.count !== map.structures.length) {
+      seen.map.clear();
+      seen.shape = map.shape;
+      seen.structures = map.structures;
+      seen.count = map.structures.length;
+    }
+    const k = (q + 4096) * 8192 + (r + 4096);
+    let v = seen.map.get(k);
+    if (v === undefined) {
+      const { cx, cy } = tileCenter(q, r, Math.max(0, map.surfaceAt(q, r)));
+      const hit = pickHex(cx, cy, (a, b) => map.surfaceAt(a, b), 3, map.peakHeight());
+      v = !!hit && hit.q === q && hit.r === r;
+      seen.map.set(k, v);
+    }
+    return v;
   };
 
   /**
@@ -3051,6 +3067,8 @@ async function boot() {
       if (near !== nearRivals) { nearRivals = near; refreshContext(); }
     }
 
+    // Zoomed right out, the little things on the ground hold still (see drawNode).
+    fx.frozen = camera.scale <= 1;
     renderer.render(map, camera, {
       hover: placing || village ? null : highlightFor(),
       // The exploring glow belongs to the hex you stand on, so it is drawn with

@@ -6,7 +6,8 @@
 // this tileset must be scaled by whole numbers with nearest-neighbour, or the hex
 // diagonals and the 1px wall highlight crawl.
 
-export const ZOOM_STEPS = [2, 3, 4, 5, 6];
+/** Whole-number zooms only. 1 is a world pixel to a screen pixel: most of the map at once. */
+export const ZOOM_STEPS = [1, 2, 3, 4, 5, 6];
 
 /**
  * Backing-store scale for the canvas — the device pixel ratio, floored.

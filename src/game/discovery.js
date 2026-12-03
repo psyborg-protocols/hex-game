@@ -81,8 +81,9 @@ function seedSalt(map) {
  */
 export function resourcesAt(map, col) {
   if (!col) return [];
-  // A road, a farm, a building: nothing hidden there to find, or it could never be gathered.
-  if (takenGround(col)) return [];
+  // A road, a farm, a building, the water itself: nothing hidden there to find,
+  // or it could never be gathered. (Clay and fish are found on the bank.)
+  if (takenGround(col) || isWaterCol(col)) return [];
   // Cached because the eye view asks for every known hex every frame. Keyed on
   // the terrain too, since felling a wood can change what grows there.
   const cache = (resourceCache.get(map) || resourceCache.set(map, new Map()).get(map));

@@ -277,10 +277,11 @@ export function drawScenicRings(ctx, map, state, view, inView = () => true) {
   for (const [k, tier] of Object.entries(explored)) {
     if (!tier) continue;
     const [q, r] = k.split(',').map(Number);
-    if (!inView(q, r)) continue;
     const h = Math.max(0, map.surfaceAt(q, r));
     const { cx, cy } = tileCenter(q, r, h);
+    // On screen first (cheap), then whether taller ground hides it (not).
     if (cx < view.left || cx > view.right || cy < view.top || cy > view.bottom) continue;
+    if (!inView(q, r)) continue;
     const done = isMeditated(state, q, r);
     traceTopFace(ctx, cx, cy);
     ctx.strokeStyle = done ? rgba(TIER_COLORS[tier], 0.45) : rgba([168, 232, 248], 0.92);
@@ -296,18 +297,57 @@ export function drawScenicRings(ctx, map, state, view, inView = () => true) {
 export function drawResourceIcons(ctx, camera, map, state, icons, now, inView = () => true) {
   const mind = state.mind;
   if (!mind) return;
-  const size = Math.round(camera.scale * 7);
+  // Never smaller than this, so they still read when you are zoomed right out.
+  const size = Math.max(11, Math.round(camera.scale * 7));
   const gap = Math.round(size * 0.1);
   const W = ctx.canvas.width, H = ctx.canvas.height;
   const pulse = 0.75 + 0.25 * Math.sin(now / 420);
+  const halo = haloSprite(size);
 
-  const marks = new Map();   // "q,r" -> [{ id, alpha }]
+  for (const mark of marksOf(map, state)) {
+    const p = camera.worldToScreen(mark.cx, mark.cy);
+    // On screen first (cheap), then whether taller ground hides it (not).
+    if (p.x < -size * 3 || p.y < -size * 3 || p.x > W + size * 3 || p.y > H + size * 3) continue;
+    if (!inView(mark.q, mark.r)) continue;
+
+    const list = mark.list;
+    const width = list.length * size + (list.length - 1) * gap;
+    let x = Math.round(p.x - width / 2);
+    const y = Math.round(p.y - size * 0.75);
+    for (const m of list) {
+      // A soft halo, so the icon reads as light on the map and not a sticker,
+      // over a dark disc that keeps it clear of the ground's own clutter. Both
+      // are drawn once per size and stamped here; the halo breathes by alpha.
+      ctx.globalAlpha = pulse * m.alpha;
+      ctx.drawImage(halo, x - size / 2, y - size / 2);
+      ctx.globalAlpha = m.alpha;
+      const badge = badgeSprite(icons[m.id], m.id, size);
+      if (badge) ctx.drawImage(badge, x, y);
+      ctx.globalAlpha = 1;
+      x += size + gap;
+    }
+  }
+}
+
+/**
+ * What the eye view marks, hex by hex, with where each mark sits in the world.
+ * Worked out again only when something it depends on changes: a hex becomes
+ * known, a vein is found or worked out, the land changes shape.
+ */
+let marksMemo = { key: '', marks: [] };
+function marksOf(map, state) {
+  const mind = state.mind;
+  let ore = 0;
+  for (const col of map) if (col.feature?.type === 'ore' && col.feature.known) ore += 1 + (col.feature.remaining > 0 ? 1000 : 0);
+  const key = `${Object.keys(mind.known).length}|${Object.keys(mind.oreSigns || {}).length}|${ore}|${map.shape}|${map.seed}`;
+  if (marksMemo.key === key) return marksMemo.marks;
+
+  const byHex = new Map();
   const push = (q, r, id, alpha = 1) => {
     const k = `${q},${r}`;
-    if (!marks.has(k)) marks.set(k, []);
-    marks.get(k).push({ id, alpha });
+    if (!byHex.has(k)) byHex.set(k, { q, r, list: [] });
+    byHex.get(k).list.push({ id, alpha });
   };
-
   for (const k of Object.keys(mind.known)) {
     const [q, r] = k.split(',').map(Number);
     for (const id of resourcesAt(map, map.get(q, r))) push(q, r, HIDDEN[id].icon);
@@ -320,38 +360,47 @@ export function drawResourceIcons(ctx, camera, map, state, icons, now, inView = 
     const [q, r] = k.split(',').map(Number);
     if (isKnown(state, q, r)) push(q, r, 'ore', 0.4);
   }
+  const marks = [...byHex.values()].map(m => {
+    const { cx, cy } = tileCenter(m.q, m.r, Math.max(0, map.surfaceAt(m.q, m.r)));
+    return { ...m, cx, cy };
+  });
+  marksMemo = { key, marks };
+  return marks;
+}
 
-  for (const [k, list] of marks) {
-    const [q, r] = k.split(',').map(Number);
-    if (!inView(q, r)) continue;
-    const h = Math.max(0, map.surfaceAt(q, r));
-    const { cx, cy } = tileCenter(q, r, h);
-    const p = camera.worldToScreen(cx, cy);
-    if (p.x < -size * 3 || p.y < -size * 3 || p.x > W + size * 3 || p.y > H + size * 3) continue;
+/** The halo behind an icon, at a size: drawn once, stamped every frame. */
+const halos = new Map();
+function haloSprite(size) {
+  let c = halos.get(size);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = c.height = size * 2;
+  const g2 = c.getContext('2d');
+  const g = g2.createRadialGradient(size, size, size * 0.3, size, size, size * 0.95);
+  g.addColorStop(0, 'rgba(255, 228, 150, 0.7)');
+  g.addColorStop(1, 'rgba(255, 228, 150, 0)');
+  g2.fillStyle = g;
+  g2.fillRect(0, 0, size * 2, size * 2);
+  halos.set(size, c);
+  return c;
+}
 
-    const width = list.length * size + (list.length - 1) * gap;
-    let x = Math.round(p.x - width / 2);
-    const y = Math.round(p.y - size * 0.75);
-    for (const m of list) {
-      const img = icons[m.id];
-      const mx = x + size / 2, my = y + size / 2;
-      // A soft halo, so the icon reads as light on the map and not a sticker,
-      // over a dark disc that keeps it clear of the ground's own clutter.
-      const g = ctx.createRadialGradient(mx, my, size * 0.3, mx, my, size * 0.95);
-      g.addColorStop(0, `rgba(255, 228, 150, ${0.7 * pulse * m.alpha})`);
-      g.addColorStop(1, 'rgba(255, 228, 150, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(mx - size, my - size, size * 2, size * 2);
-      ctx.beginPath();
-      ctx.arc(mx, my, size * 0.56, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(22, 18, 12, ${0.7 * m.alpha})`;
-      ctx.fill();
-      if (img?.complete && img.naturalWidth) {
-        ctx.globalAlpha = m.alpha;
-        ctx.drawImage(img, x, y, size, size);
-        ctx.globalAlpha = 1;
-      }
-      x += size + gap;
-    }
-  }
+/** The dark disc and the icon on it, at a size: drawn once the icon has loaded. */
+const badges = new Map();
+function badgeSprite(img, id, size) {
+  const k = `${id}|${size}`;
+  let c = badges.get(k);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  g.beginPath();
+  g.arc(size / 2, size / 2, size * 0.56, 0, Math.PI * 2);
+  g.fillStyle = 'rgba(22, 18, 12, 0.7)';
+  g.fill();
+  if (!(img?.complete && img.naturalWidth)) return c;   // not loaded yet: the disc alone, and try again
+  g.imageSmoothingEnabled = false;
+  g.drawImage(img, 0, 0, size, size);
+  badges.set(k, c);
+  return c;
 }
