@@ -15,7 +15,7 @@
 import { neighbors, distance } from '../world/hexgrid.js';
 import { ITEMS, STRUCTURE_HP, recordBuilt, forgetBuilt, isFree, worldClock } from './state.js';
 import { countItem, removeItem, lentCount } from './inventory.js';
-import { levelOf, learnWork } from './skills.js';
+import { levelOf, teach } from './skills.js';
 import { TUNING as T } from './tuning.js';
 
 const FIRES = new Set(['campfire', 'hearth', 'brick_furnace']);
@@ -146,7 +146,7 @@ function crackRock(map, state, col) {
     col.cracked.ore += n;
     if (vf.remaining <= 0 && vf.type === 'ore') delete rock.col.feature;
   }
-  learnWork(state, 'stoneworking', 'fire_setting', 5);
+  teach(state, 'stoneworking', 'fire_setting', 5);
   return { type: 'cracked', q: col.q, r: col.r, ore: col.cracked.ore };
 }
 

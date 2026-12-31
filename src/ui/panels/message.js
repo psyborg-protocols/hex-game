@@ -26,8 +26,8 @@ export const messagePanel = {
 
 /** The first screen. Friendly, offhand, and short; the world does the rest. */
 export const OPENING = `
-  <p class="lede">Well, here you are: a quiet valley, a cold campfire, a handful of berries and the
-    clothes on your back. The land is good, the villages are friendly enough once they know you,
+  <p class="lede">Well, here you are: a quiet valley, a cold campfire with a bone in the ashes, a
+    handful of berries and the clothes on your back. The land is good, the villages are friendly enough once they know you,
     and the river keeps the raiders on the far bank, mostly.</p>
   <ul class="opening">
     <li>Tap the land to walk.</li>

@@ -96,6 +96,9 @@ export function createState({ gold = 6, free = false } = {}) {
   // A few berries in your pocket, so the first minute is spent exploring rather
   // than starving.
   inventory[0] = { id: 'berries', qty: 5 };
+  // And what was left of somebody's supper, out of the ashes: half a knife, to
+  // whoever thinks of it.
+  inventory[4] = { id: 'bone', qty: 1 };        // the first slot that is not for food (FOOD_SLOTS)
   return {
     inventory,
     worn: createWorn(),

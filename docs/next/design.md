@@ -64,10 +64,10 @@ the player picks which.)
 
 | | Wood Crafting | Stoneworking | Homesteading | Forging | Mind |
 |---|---|---|---|---|---|
-| 0 | branches, reeds, **cord** | stones, flint | berries, a **fire**, roast | dig clay, a **pot** | look around you |
-| 1 | basket, rod, staff, spear, *stone axe* | *hammer*, *knife*, **blocks** | **Read the Land**, a field, a hide tent | **bricks** | first insight |
+| 0 | branches, reeds, **cord** | stones, flint | berries, a **fire**, roast, *bone knife* | dig clay, a **pot** | look around you |
+| 1 | basket, rod, staff, spear, *stone axe* | *hammer*, **whetstone**, **blocks** | **Read the Land**, a field, a hide tent | **bricks** | first insight |
 | 2 | planks, palisade, prop the mine | **stone furnace**, split planks with wedges | **hut**, **hearth**, bread, stew, boots | smelt, iron tongs, iron hammer | salve, dogs trust you, fire-setting |
-| 3 | **ladder**, bow, shield, green-wood tongs | wall, whetstone, mend the bridge, prop the mine | **brick furnace**, cake, broth, hide armour, coop, hive | iron axe, pickaxe, saw | **Read the Rock**, second insight |
+| 3 | **ladder**, bow, shield, green-wood tongs | wall, mend the bridge, prop the mine | **brick furnace**, cake, broth, hide armour, coop, hive | iron axe, pickaxe, saw | **Read the Rock**, second insight |
 | 4 | boat, watchtower, longer ladders | shrine | **house** | sword, mail | see a third further |
 | 5 | bridge, cart, any cliff | a block from every stone | the **feast** | an extra ingot every smelt | third insight |
 
@@ -95,7 +95,27 @@ end, and each pair is a different game:
 
 **Stone axe**: every stroke may break it. At first about 0 to 2 logs an axe, and two in five break
 on the first stroke; a master's lasts five or six. Iron never breaks. That is the wall between the
-stone days and the iron ones.
+stone days and the iron ones. **It comes apart two ways.** The binding gives, and you keep the head
+and the handle and want only cord; or the head flies off into the trees and you keep the handle.
+The head is a thing of its own, and carries the skill that went into it: tie it to a new handle and
+it is as good as it was. A practised axe loses its head less often (six in ten at first, one in ten
+in the end), and a head can be tied on by anyone, without the Way.
+
+**Bone knife**: the hunter's tool, bone and wood, ground to an edge on a stone you keep. It is the
+one tool you look after rather than replace. It never breaks, in the making or in use: after half a
+dozen jobs it goes **dull**, and a dull knife tears half of what it takes and is worth less in a
+fight. Any stone in the pack puts the edge back, for a moment's work, and is still a stone. Each
+time you do it you do it better, the edge lasts longer, and in the end you get one hide more off
+every big animal. Bone comes off anything you take, so a rabbit in a snare is a knife, and there is
+one bone in the ashes of the campfire you wake beside, for whoever thinks of the knife first.
+Grinding an edge is stonework as well as the hunter's: the knife is a way into Stoneworking for
+somebody with no hammer, which is what the knife-first game was short of.
+
+**Whetstone**: a finer stone (two stones and a flint, Stoneworking 1). An edge made on one lasts a
+third longer. **Iron will not take an edge without it**: an iron axe and a sword both want one to
+hand, and neither uses it up. Hammers and tongs have no edge and do not ask. The masons lend theirs
+for a couple of coins once they trust you, and the smiths have one standing at the forge, so nobody
+on the village road has to make one. Flint keeps its own work: fire, spears, the whetstone.
 
 ### Shortcuts (every skill has a way in from two others)
 | Into | From | How |
@@ -104,11 +124,13 @@ stone days and the iron ones.
 | Forging | Stone 2 | a stone furnace, with no bricks at all |
 | Forging | exploring | the cold smithy, and its iron tongs |
 | Stoneworking | Homesteading 2 + Mind 2 | fire-setting: a fire against rock cracks it, no hammer |
+| Stoneworking | knife | grinding an edge on a stone counts as a work in stone |
 | Stoneworking | Forging 2 | an iron hammer dresses blocks with no Hammer Way |
 | Wood Crafting | Stone 2 | wedges split planks with no axe |
 | Wood Crafting | Forging 3 | a saw: four planks a log; an iron axe needs no Way |
 | Homesteading | Forging 1 | bricks make the hearth |
 | Homesteading | knife | a tent is a home before a hut can be |
+| Wood Crafting | anyone's axe head | tie it on: a stone axe with no Axe Way |
 | Mind | Wood 3 | ladders reach the views that teach most |
 | Mind | Stone 4 | a shrine teaches a little every day |
 
@@ -129,6 +151,9 @@ Smaller (radius 22, about 1,500 hexes, was 2,100) and deeper.
 - **Old places** (five of seven): the old mine, the broken bridge, the cold smithy, the fallen
   watchtower, the standing stones, the lost garden, the bear's cave. One of a kind, each opened by
   a different mix, each giving what nothing else does.
+- **The mine and the cave are in the rock.** The world always sets them at the foot of a real
+  cliff that faces you, three levels of bare stone or more, and cuts one if it has to, never at the
+  price of a way up or a way through.
 - **Heights** come in three reaches (up to 3, 5, any), matched to ladders at Wood 3, 4 and 5.
 
 ## 5. Structures
@@ -188,7 +213,7 @@ Food still feeds you by itself. The first cooked dish you eat in a day also sets
 | **Bread** | grain | the long road: a third further each turn |
 | **Stew** | meat or fish, and beans or pumpkin; a pot | a fight: three more health, and three healed |
 | **Cake** | grain, with honey or eggs | a day's work: four things done in the time of three |
-| **Broth** | herbs, a pot | a night abroad: no bedtime, and foes see you late |
+| **Broth** | bones and herbs, a pot | a night abroad: no bedtime, and foes see you late |
 
 Tap a dish in the pack to keep it for tomorrow. There is no eat button otherwise.
 
@@ -202,10 +227,10 @@ has one thing found nowhere else in the world:
 |---|---|---|---|---|
 | Farmers | - | cart | oven, pot | **hens** |
 | Woodcutters | Axe | iron axe | saw | **yew bow** |
-| Masons | Hammer | pickaxe | hammer | **lime** (walls twice as strong) |
+| Masons | Hammer | pickaxe, **whetstone** | hammer | **lime** (walls twice as strong) |
 | Fishers | Knife | boat | ferry, fire | **net** |
 | Herbalists | Knife | pot | pot, fire, healing | **bees** |
-| Smiths | - | iron hammer | furnace, tongs | **bellows** (an ingot more) |
+| Smiths | - | iron hammer | furnace, tongs, whetstone | **bellows** (an ingot more) |
 
 What it costs: coin, which has to be earned; a village buys only what its purse holds each moon;
 hired tools go back; and the raids fall on villages that you now need.
@@ -258,7 +283,8 @@ A village's purse is small and fills at each new moon.
 - Cut: kiln and workbench (stations are Campfire, Hearth, Furnace), amulet, leather pack, rations,
   rally banner (smoke does it), herb seeds (sow the herb), the five chapters and their goals.
 - Merged: walking stick into the staff.
-- New: brick, spear, iron hammer, lime, honey, egg, beans, pumpkin, cake, broth, tent, house, coop,
+- The flint knife is a bone knife.
+- New: brick, spear, axe head, bone, iron hammer, lime, honey, egg, beans, pumpkin, cake, broth, tent, house, coop,
   hive, net, two furnaces, yew bow, bellows, hens, bees.
 
 ## 12. For Asher to overrule
@@ -271,3 +297,18 @@ A village's purse is small and fills at each new moon.
 6. Six animals, and one thing found only at each kind of village (hens at the farmers').
 7. The world is about a third smaller.
 8. Cloak: still only from villages, as you asked before.
+
+From your second round of notes:
+
+9. The knife is bone and wood, belongs to the hunter's skill (Homesteading), and goes dull instead of
+   breaking. With a stone in the pack it sharpens itself before a job, for half an hour, so it never
+   becomes a chore; without one you feel it.
+10. Two ways for an axe to break, and the head is an item. The handle is only a branch: a handle of its
+    own would be one more thing in the pack that does what a branch does.
+11. A whetstone for iron edges only, lent by the masons rather than sold, and never used up.
+12. The mine and the cave always have a cliff. Worlds already begun are changed to suit when they are
+    opened: rock is raised behind the mine if that shuts nobody in, or an unvisited mine is moved to
+    the nearest cliff.
+13. The art rules (docs/next/art.md): the colours and the light of your own sheets.
+14. One bone in the ashes at the start, and grinding an edge counts as stonework. Both are there so that
+    a knife-first game keeps up with an axe-first one.

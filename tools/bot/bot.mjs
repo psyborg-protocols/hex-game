@@ -246,7 +246,12 @@ export class Bot {
   /** A verb that keeps failing is not tried for ever. */
   did(res, key) {
     if (res?.ok) { delete this.tries[key]; return true; }
-    if (/room|full/i.test(res?.message || '') && !this.shedding) { this.shedding = true; this.makeRoom(3); this.shedding = false; }
+    if (/room|full/i.test(res?.message || '') && !this.shedding) {
+      // Room for this, so not by throwing this away, nor what it is made from.
+      const [how, what] = key.split(':');
+      const mine = new Set(how === 'h' ? Object.keys(HARVESTS[what]?.yields || {}) : [what, ...Object.keys(RECIPES[what]?.inputs || {})]);
+      this.shedding = true; this.makeRoom(3, mine); this.shedding = false;
+    }
     this.tries[key] = (this.tries[key] || 0) + 1;
     this.lastFail = `${key} ${res?.message}`;
     return false;
@@ -999,10 +1004,13 @@ export class Bot {
   }
   canCook() { return this.have('meat') + this.have('fish') > 0 || (this.lvl('homesteading') >= 2 && this.have('grain') >= 3 && this.s.built.some(b => ['hearth', 'brick_furnace'].includes(b.item))); }
   /** Put by at home what is not wanted today; anywhere else, leave the surplus lying. */
-  makeRoom(want = 2) {
+  makeRoom(want = 2, mine = new Set()) {
     const { s } = this;
     const home = this.larders().find(c => distance(c.q, c.r, this.p.q, this.p.r) <= 1);
     const iron = id => this.have(id) > 0;
+    // Nobody without a basket throws reeds away.
+    const bare = !s.worn.pack;
+    if (bare) for (const id of ['reed', 'cord']) mine = new Set([...mine, id]);
     const most = {
       reed: 4, branch: 8, stone: 6, clay: 6, flint: 2, berries: 10, cord: 4, herb: 4, grain: 14, beans: 6, log: 5, fish: 3, meat: 3, honey: 2, hide: 4, pumpkin: 2, meal: 8, bread: 8, bone: this.lvl('homesteading') >= 3 ? 3 : 2, axe_head: iron('iron_axe') ? 0 : 1, whetstone: 1,
       stone_axe: iron('iron_axe') ? 0 : 2, stone_hammer: iron('iron_hammer') ? 0 : 1, bone_knife: 1, staff: iron('spear') || iron('bow') ? 0 : 1, wood_tongs: iron('iron_tongs') ? 0 : 1,
@@ -1015,10 +1023,10 @@ export class Bot {
         if (home) stashAdd(home, r.id, r.qty);
       }
     };
-    for (const id in most) if (this.have(id) > most[id]) shed(id, most[id]);
+    for (const id in most) if (this.have(id) > most[id] && !mine.has(id)) shed(id, most[id]);
     // Still full: whole kinds of thing. At home, all that is not for today; abroad, what can be had anywhere.
-    const rest = home ? ['bone', 'axe_head', 'reed', 'clay', 'brick', 'block', 'plank', 'hide', 'ore', 'ingot', 'herb', 'log', 'saw', 'fishing_rod', 'pot', 'honey', 'beans', 'cord', 'stone'] : ['axe_head', 'fishing_rod', 'bone', 'reed', 'fish', 'pumpkin', 'beans', 'honey', 'berries', 'flint', 'clay'];
-    for (const id of rest) { if (freeSlots(s) >= (home ? 7 : want)) break; if (this.have(id)) shed(id, 0); }
+    const rest = home ? ['bone', 'axe_head', 'reed', 'clay', 'brick', 'block', 'plank', 'hide', 'ore', 'ingot', 'herb', 'log', 'saw', 'fishing_rod', 'pot', 'honey', 'beans', 'cord', 'stone'] : ['axe_head', 'fishing_rod', 'bone', 'reed', 'fish', 'pumpkin', 'beans', 'honey', 'berries', 'flint', 'clay', 'pot', 'brick', 'herb', 'ore', 'plank', 'block', 'hide', 'salve'];
+    for (const id of rest) { if (freeSlots(s) >= (home ? 7 : want)) break; if (this.have(id) && !mine.has(id)) shed(id, 0); }
   }
   wearBest() {
     const { s } = this;

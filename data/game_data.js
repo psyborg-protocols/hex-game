@@ -427,8 +427,8 @@ export const PLACES = {
   },
   old_bridge: {
     name: 'The Broken Bridge',
-    seen: 'A stone bridge, once. The piers still stand. The middle is in the river.',
-    ways: [{ skill: 'stoneworking', level: 3, inputs: { block: 5 }, word: 'lay the arch again' },
+    seen: 'A bridge, once. Both ends of it still stand. The middle is in the river.',
+    ways: [{ skill: 'stoneworking', level: 3, inputs: { block: 5 }, word: 'set the middle on piers of stone' },
       { skill: 'woodcrafting', level: 4, inputs: { plank: 6, cord: 2 }, word: 'deck it with planks' }],
     done: 'It holds. The far bank is a walk away, and so am I from them.',
   },

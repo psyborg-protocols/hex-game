@@ -68,6 +68,7 @@ export class Sim {
 
   /** Whatever a run of turns brought. Returns true if you should stop what you were at. */
   settle(turns) {
+    for (const t of this.state.taught?.splice(0) || []) this.learned(t.skill, t.levels);
     let halt = false;
     for (const t of turns) {
       this.emit({ type: 'turn', ...t, events: undefined });

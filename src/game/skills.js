@@ -63,6 +63,12 @@ export function learnWork(state, skill, id, xp) {
   return addXp(state, skill, xp * (T.repeat[Math.min(n, T.repeat.length - 1)]));
 }
 
+/** Work learnt in passing, inside some other act. The page hears of a level from it at the end of the act. */
+export function teach(state, skill, id, xp) {
+  const levels = learnWork(state, skill, id, xp);
+  if (levels.length) (state.taught ||= []).push({ skill, levels });
+}
+
 /** Plain gathering teaches a beginner, and hardly anyone after that. */
 export function learnGather(state, skill, xp) {
   return addXp(state, skill, xp * (T.gatherTeaches[levelOf(state, skill)] ?? 0));

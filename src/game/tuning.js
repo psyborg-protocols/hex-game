@@ -34,6 +34,7 @@ export const TUNING = {
   dullOpen: 3,            // what a dull knife does to something open (a keen one: ITEMS.bone_knife)
   knifeThrift: 5,         // from this grade, one hide more from anything bigger than a rabbit
   sharpenCost: 0.5,
+  edgeTeaches: 4,           // stonework learnt by grinding an edge, the first times
   whetstone: 0.75,        // breaking chances with a whetstone in the pack; a knife's edge lasts as much longer
   crackAt0: 0.45, crackPerLevel: 0.12,    // a pot or a batch of bricks spoiling in a fire
   greenTongsUses: 3,

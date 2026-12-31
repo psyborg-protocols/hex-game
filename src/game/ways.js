@@ -20,7 +20,7 @@
 
 import { WAYS } from '../../data/game_data.js';
 import { TUNING as T } from './tuning.js';
-import { levelOf } from './skills.js';
+import { levelOf, teach } from './skills.js';
 import { countItem, removeItem, addItem, lentCount, spend } from './inventory.js';
 import { isFree } from './state.js';
 
@@ -169,6 +169,8 @@ export function sharpen(state) {
   if (!tool || !grindstone(state)) return false;
   const gone = isDull(state);
   tool.used = 0;
+  // A bone edge is worked on stone, and you learn something of both.
+  if (gone) teach(state, 'stoneworking', 'edge', T.edgeTeaches);
   const way = state.ways?.knife;
   if (way && gone) { way.grade = Math.min(capOf(way), way.grade + 1); tool.g = Math.max(tool.g, way.grade); }
   return true;

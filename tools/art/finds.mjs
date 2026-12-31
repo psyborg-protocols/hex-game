@@ -29,18 +29,17 @@ export const beans = (ready = true) => {
 /** One good log, a while on the ground: moss along the top, the butt end to us. */
 export const fallen = () => {
   const p = small();
-  p.ground(1, 0, 9, 1);
+  p.ground(1, 0, 10, 1);
   p.rows(-10, -7, [
-    '.............bbb....',
-    '...vvu..bbbbbfgeb...',
-    '.bvuutvffgfffffebbb.',
-    'bfgrrrrffeffffebhihb',
-    'bfeffffeeeeffedbighi',
-    'bdeeeeeeddeeedcbhihb',
-    '.bccddddccccccbb.bb.',
-    '..bbbbbbbbbbbbb.....',
+    '...............bbb..',
+    '..vvu.bbbbbbbbbgfcb.',
+    'bvuutvfggfffgfgbbbb.',
+    'bfrrrgeffffffebhihhb',
+    'bfgfffffeffffebighib',
+    'bdefeeeedeeeedbhghhb',
+    'bcddcdddddcdddcbhhb.',
+    '.bbbbbbbbbbbbbbbbb..',
   ]);
-  p.px(9, -3, 'b').px(9, -4, 'h');
   return p;
 };
 

@@ -21,7 +21,7 @@ const { WorldMap } = await import('../src/world/mapformat.js');
 const LOADOUTS = {
   'bare hands': { items: {}, mind: 0, levels: 0 },
   'staff': { items: { staff: 1 }, mind: 1, levels: 3 },
-  'flint knife': { items: { bone_knife: 1, stone: 4 }, mind: 1, levels: 3 },
+  'bone knife': { items: { bone_knife: 1, stone: 4 }, mind: 1, levels: 3 },
   'spear': { items: { spear: 1, stone: 4 }, mind: 1, levels: 5 },
   'stone axe': { items: { stone_axe: 1, stone: 4 }, mind: 1, levels: 5 },
   'stone hammer': { items: { stone_hammer: 1, stone: 4 }, mind: 1, levels: 5 },

@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { test, run, eq, ok } from './_harness.mjs';
+import { neighbor } from '../src/world/hexgrid.js';
+import { FACE, walkFrom } from '../src/world/rockface.js';
 import { generateWorld, DEFAULTS } from '../src/world/worldgen.js';
 import { WorldMap } from '../src/world/mapformat.js';
 import { makeResolvers, TERRAIN, SHEET_NAMES, FRAMES_PER_SHEET, isWater } from '../src/world/tileset.js';
@@ -278,6 +280,22 @@ test('roads stay one tile wide instead of paving over whole areas', () => {
       ok(touching <= 3, `${SEEDS[i]}: road at ${p.q},${p.r} touches ${touching} other road tiles`);
     }
   }
+});
+
+test('the mine and the cave are at the foot of a cliff that faces us, and nobody is shut in for it', () => {
+  let n = 0;
+  for (let i = 0; i < 12; i++) {
+    const map = generateWorld({ seed: `cliff${i}` });
+    const there = walkFrom(map, map.spawn);
+    for (const c of map) if (['old_mine', 'bear_cave'].includes(c.feature?.place)) {
+      n++;
+      const back = neighbor(c.q, c.r, 0);
+      ok(map.heightAt(back.q, back.r) - c.h >= FACE, `${c.feature.place} in cliff${i} has ${map.heightAt(back.q, back.r) - c.h} levels of rock behind it`);
+      eq(map.get(back.q, back.r).terrain, 'stony', 'and it is bare stone');
+      ok(there.has(`${c.q},${c.r}`), `${c.feature.place} in cliff${i} can be walked to`);
+    }
+  }
+  ok(n >= 12, `only ${n} of them in twelve worlds`);
 });
 
 test('ore is finite, hidden, and in the rock', () => {

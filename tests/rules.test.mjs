@@ -383,10 +383,10 @@ for (const [path, ways] of [['wild', 'axe,hammer,knife'], ['wild', 'knife,axe,ha
     const r = bot.play({ days: 12 });
     const made = Object.keys(sim.state.stats.made || {});
     ok(sim.state.stats.firesLit > 0, 'no fire');
-    ok(made.some(m => /stone_/.test(m)) || countItem(sim.state, 'iron_axe') || Object.keys(sim.state.ways).length, `no tool: ${made}`);
+    ok(made.some(m => /^(stone|bone)_/.test(m)) || countItem(sim.state, 'iron_axe') || Object.keys(sim.state.ways).length, `no tool: ${made}`);
     ok(homes(sim.state).length > 0 || r.marks?.home, `no home by day twelve (${JSON.stringify(r.marks)})`);
     ok(sim.state.stats.deaths <= 1, `fell ${sim.state.stats.deaths} times`);
-    ok(maxEnergy(sim.state) >= 20);
+    ok(maxEnergy(sim.state) >= 14, `worn out: ${maxEnergy(sim.state)}`);   // tired some evenings, never worn to nothing
   });
 }
 

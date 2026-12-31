@@ -8,7 +8,7 @@ This branch is a **prototype of the next update**: the engine, the art and the v
 are the game's own, and the rules are new. It was made from the design notes of
 December 31. `docs/next/design.md` says what was decided and why (section 12 is the
 list of calls that are easiest to overrule), and `docs/next/results.md` what a few
-dozen simulated games made of it.
+dozen simulated games made of it. `docs/next/art.md` is how the new pictures are drawn.
 
 What is different, in short:
 
@@ -16,7 +16,8 @@ What is different, in short:
   places, heights that want a ladder, smoke over the river, and a journal of what
   you have seen and not yet understood.
 - **Three tools to work out for yourself** (axe, hammer, knife), one insight at a
-  time. The first ones break. Nobody has all three early.
+  time. The first axes break, and leave you the handle and sometimes the head; the bone
+  knife goes dull and any stone brings it back. Nobody has all three early.
 - **Every level wants breadth as well as time.** Making one thing over and over is
   not a trade.
 - **Fire anywhere:** three branches and a flint.
@@ -33,6 +34,7 @@ node tools/serve.js                        # then open http://localhost:8080
 node tests/all.mjs                         # 15 suites
 node tools/play.mjs 1 wild axe,hammer,knife 0/1 45 trace    # watch a game played by nobody
 sh tools/batch.sh 8 village axe,knife,hammer 65 | node tools/summary.mjs
+node tools/build_art.mjs                   # repaint decor/Works.png from tools/art
 node tools/bundle.mjs dist/index.html      # one page with everything in it (needs esbuild)
 ```
 

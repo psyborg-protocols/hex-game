@@ -6,14 +6,15 @@ when a law below is broken. The reasons are in `docs/next/design.md`.
 
 ```
 WOOD CRAFTING          STONEWORKING           HOMESTEADING             FORGING              MIND
-0 cord, STONE AXE      0 KNIFE, HAMMER        0 fire anywhere, roast   0 pot                0 look around you
-1 basket, rod, staff,  1 blocks               1 read the land, field,  1 bricks             1 an insight
-  spear                2 stone furnace,         tent                   2 smelt, tongs,      2 salve, a dog
-2 planks, palisade       stone hearth,        2 hut, hearth, bread,      iron hammer        3 read the rock,
-3 ladder, bow, shield    wedges                 stew, boots, hens,     3 axe, saw, pick       an insight
-4 boat, watchtower     3 wall, whetstone        bees                   4 sword, mail        4 see further
-5 bridge, cart         4 shrine               3 brick furnace, cake,   5 one more ingot     5 an insight
-                       5 nothing wasted         broth, hide armour
+0 cord, STONE AXE      0 HAMMER               0 fire anywhere, roast,  0 pot                0 look around you
+1 basket, rod, staff,  1 blocks, whetstone      BONE KNIFE             1 bricks             1 an insight
+  spear                2 stone furnace,       1 read the land, field,  2 smelt, tongs,      2 salve, a dog
+2 planks, palisade       stone hearth,          tent                     iron hammer        3 read the rock,
+3 ladder, bow, shield    wedges               2 hut, hearth, bread,    3 axe, saw, pick       an insight
+4 boat, watchtower     3 wall                   stew, boots, hens,     4 sword, mail        4 see further
+5 bridge, cart         4 shrine                 bees                   5 one more ingot     5 an insight
+                       5 nothing wasted       3 brick furnace, cake,
+                                                broth, hide armour
                                               4 house
                                               5 a feast
 ```
@@ -29,6 +30,9 @@ A level wants time **and** breadth: so many different things made (`WORKS_FOR`).
   cracks rock with fire: stone and ore with no hammer.
 - **Clay** (Forging) makes the bricks that make the hearth (Homesteading) that becomes
   the furnace (Forging again). Or blocks (Stoneworking) make one that cooks nothing.
+- **Bone** comes off anything Homesteading catches; a stone puts the edge on it and is kept.
+- **Iron wants a whetstone** to take an edge (axe, sword): Stoneworking 1, the masons' to lend,
+  or the smiths' own.
 - **Tongs make tongs.** In by green wood (Wood 3 and Home 2), by the pair under the bench
   in the cold smithy, or by the smiths.
 - A **house** wants the hut, the field, blocks, planks and a forged hammer at once.

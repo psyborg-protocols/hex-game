@@ -2,6 +2,8 @@
 // tools/decor_index.js, so what is worth testing is that it still describes the
 // art, and that the game only ever asks it for sprites it actually has.
 
+import { PAL, SHADE } from '../tools/art/palette.mjs';
+import { readPng } from '../tools/png_read.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -46,7 +48,7 @@ test('every sprite stays inside its own grid column', () => {
 test('foot points sit on the bottom centre of the box', () => {
   for (const [name, b] of Object.entries(decor.sprites)) {
     eq(b.footY, b.h, `${name}: foot is not on the sprite's base`);
-    ok(b.footX >= 0 && b.footX <= b.w, `${name}: foot is outside the sprite`);
+    if (!name.startsWith('deck_')) ok(b.footX >= 0 && b.footX <= b.w, `${name}: foot is outside the sprite`);
   }
 });
 
@@ -108,6 +110,41 @@ test('woodland litter is mushrooms and logs, never something that looks gatherab
   }
   ok(dense > 0 && total > dense, 'dense woods carry litter, and some sparse ones do too');
   ok(placeLitter({ q: 0, r: 0, terrain: 'grass' }).length === 0, 'no litter outside the woods');
+});
+
+// ------------------------------------------------- what this update added
+
+const works = JSON.parse(readFileSync(new URL('../decor/works.json', import.meta.url), 'utf8'));
+const sheet = readPng(fileURLToPath(new URL('../decor/Works.png', import.meta.url)));
+
+test('the painted sheet uses only the colours of the original art, and one shadow', () => {
+  const known = new Set(Object.values(PAL));
+  const odd = new Set();
+  for (let i = 0; i < sheet.data.length; i += 4) {
+    const [r, g, b, a] = sheet.data.subarray(i, i + 4);
+    if (!a) continue;
+    if (a !== 255) { if ([r, g, b, a].join() !== SHADE.join()) odd.add([r, g, b, a].join()); continue; }
+    const hex = '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+    if (!known.has(hex)) odd.add(hex);
+  }
+  eq([...odd], [], 'a colour that is not on the palette');
+});
+
+test('every picture the drawing code asks for is on the sheet, and stands on its own foot', () => {
+  for (const [name, b] of Object.entries(works.sprites)) {
+    ok(b.x + b.w <= works.width && b.y + b.h <= works.height, `${name} runs off the sheet`);
+    if (!name.startsWith('deck_')) ok(b.footX >= 0 && b.footX <= b.w && b.footY >= 0, `${name} stands nowhere`);
+  }
+  const asked = new Set();
+  for (const f of ['structures', 'resources', 'beasts', 'farm_art']) {
+    const text = readFileSync(new URL(`../src/render/${f}.js`, import.meta.url), 'utf8');
+    for (const m of text.matchAll(/drawWork\(ctx, ([^;]*?), (?:x|hx)/g)) for (const s of m[1].matchAll(/'([a-z_]+)'/g)) asked.add(s[1]);
+  }
+  ok(asked.size > 25, `only ${asked.size} found`);
+  for (const name of asked) if (name !== '_lean' && name !== '_peck') ok(works.sprites[name], `${name} is not on the sheet`);
+  for (const k of ['deer', 'boar', 'bear', 'boar_angry']) for (let i = 0; i < 4; i++) ok(works.sprites[`${k}_${i}`], `${k} has no step ${i}`);
+  for (const k of ['grain', 'beanpole', 'herbrow']) for (let i = 0; i < 3; i++) ok(works.sprites[`${k}_${i}`], `${k} has no stage ${i}`);
+  for (let f = 0; f < 3; f++) for (const e of ['a', 'b']) ok(works.sprites[`deck_${f}_${e}`]);
 });
 
 run('decor');

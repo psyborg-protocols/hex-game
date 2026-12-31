@@ -18,7 +18,7 @@
 import { RECIPES, WAYS } from '../../data/game_data.js';
 import { isBuilding, BUILD_REACH, builtNear, hasBuilt, itemName, isFree } from './state.js';
 import { countItem, hasRoomFor, addItem, removeItem, canSpend, spend, hasSeenItem, lentCount } from './inventory.js';
-import { learnWork, levelOf, skillName, knowsGreenWood } from './skills.js';
+import { learnWork, teach, levelOf, skillName, knowsGreenWood } from './skills.js';
 import { knowsWay, tryMake, useTool, wears, crackChance, isDull, grindstone, readyKnife, tieOn, KNIFE } from './ways.js';
 import { TUNING as T } from './tuning.js';
 
@@ -231,6 +231,7 @@ export function craft(state, recipeId, ctx = {}, extraCost = null, rng = ANY) {
     state.stats.made ||= {};
     for (const p of produced) state.stats.made[p.id] = (state.stats.made[p.id] || 0) + p.qty;
   }
+  if (recipe.way === 'knife') teach(state, 'stoneworking', 'edge', T.edgeTeaches);
   // Failing teaches too: a tool that broke as much as one that did not.
   const levelsGained = learnWork(state, recipe.skill, work, failed === 'cracked' ? recipe.xp / 2 : recipe.xp);
   return { ok: true, recipe, produced, failed, grade, broke, dulled, levelsGained, isBuild, toolPlan, effect: recipe.effect || null, fee: check.fee };

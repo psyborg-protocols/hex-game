@@ -98,46 +98,45 @@ export const tent_set = () => {
 
 export const coop = () => {
   const p = new Paint();
-  p.ground(1, 2, 12, 2);
-  for (const x of [-8, 7]) p.rows(x, -4, ['bgb', 'bfb', 'bfb', 'beb', 'aaa']);
+  p.ground(1, 1, 10, 2);
+  for (const x of [-7, 5]) p.rows(x, -3, ['bgb', 'bfb', 'beb', 'aaa']);
   // boards, a gap of dark under them
-  p.rect(-7, -3, 15, 2, 'o');
-  for (let i = 0; i < 6; i++) { const y = -13 + i * 2 - (i > 4 ? 1 : 0); p.h_(-8, y, 17, i % 2 ? 'f' : 'g').h_(-8, y + 1, 17, 'd'); p.h_(5, y, 4, 'e').h_(5, y + 1, 4, 'c'); }
-  for (const x of [-4, 3]) for (const y of [-12, -8, -5]) p.px(x, y, 'c');
-  p.h_(-8, -13, 17, 'c');
+  p.rect(-6, -3, 12, 1, 'o');
+  for (let i = 0; i < 4; i++) { const y = -11 + i * 2; p.h_(-7, y, 14, i % 2 ? 'f' : 'g').h_(-7, y + 1, 14, 'd'); p.h_(4, y, 3, 'e').h_(4, y + 1, 3, 'c'); }
+  p.h_(-7, -11, 14, 'c');
   // the pop-hole, and somebody at home
-  p.rows(-3, -11, ['.bbbb.', 'boooob', 'boooob', 'bonnob', 'bo%nob', 'boMnob', 'bbbbbb']);
-  p.rows(4, -10, ['bbbb', 'bXXb', 'bbbb', 'bXXb', 'bbbb']);
+  p.rows(-4, -10, ['.bbbb.', 'boooob', 'boonnb', 'bo%nob', 'boMnob', 'bbbbbb']);
+  p.rows(3, -9, ['bbbb', 'bXXb', 'bbbb']);
   // straw coming out of everything
-  p.rows(-9, -4, ['Q.', 'VQ', '.O']); p.rows(-4, -5, ['V.....QV', '.Q...O..']);
+  p.rows(-8, -4, ['Q.', 'VQ']); p.rows(1, -5, ['V.QV', '.Q..']);
   // the ramp
-  p.rows(-6, -3, ['..bggb', '..bcfb', '.bggb.', '.bcfb.', 'bggb..', 'bcfb..', 'bbbb..']);
-  roof(p, -10, -22, 21, 9, THATCH, { inset: 0.9 });
-  p.rows(-6, -23, ['||||||||||,,']); p.px(-9, -13, ':').px(-5, -13, ';').px(1, -13, ':').px(6, -13, ':').px(9, -13, '?');
+  p.rows(-6, -3, ['..bggb', '..bcfb', '.bggb.', 'bcfb..', 'bbbb..']);
+  roof(p, -9, -18, 18, 7, THATCH, { inset: 0.9 });
+  p.rows(-5, -19, ['||||||||,,']); p.px(-8, -11, ':').px(-4, -11, ';').px(2, -11, ':').px(6, -11, ':');
   p.outline(own);
   // a trough
-  p.rows(2, 3, ['bbbbbbbbb', 'bVQVQVQOb', 'aaaaaaaaa']);
+  p.rows(3, 2, ['bbbbbbbb', 'bVQVQVOb', 'aaaaaaaa']);
   return p;
 };
 
 export const hive = () => {
   const p = new Paint();
-  p.ground(1, 2, 9, 2);
+  p.ground(1, 1, 7, 1);
   // the stool it stands on
-  p.rows(-8, -3, ['bbbbbbbbbbbbbbbbb', 'bggggfgggggfffeeb', 'bcccccccccccccccb', '.bfb.........beb.', '.bfb.........beb.', '.bbb.........bbb.']);
+  p.rows(-7, -3, ['bbbbbbbbbbbbbbb', 'bggggfgggffffeb', '.bbbbbbbbbbbbb.', '.bfb.......beb.', '.bbb.......bbb.']);
   // straw rope, coiled round and round to a point
-  const w = [2, 3, 4, 5, 5, 6, 6, 6];
+  const w = [2, 3, 4, 5, 5, 5];
   w.forEach((n, i) => {
-    const y = -19 + i * 2;
+    const y = -15 + i * 2;
     for (let X = -n; X <= n; X++) { const u = (X + n) / (2 * n); p.px(X, y, u < 0.15 ? ',' : u < 0.42 ? '|' : u < 0.7 ? ',' : ';'); p.px(X, y + 1, (X + i) % 3 === 0 ? ':' : u < 0.7 ? ';' : ':'); }
   });
-  p.rows(-1, -21, [',|;', '?:?']);
-  p.rows(-2, -7, ['.???.', '?XXX?', '?XXX?']);
+  p.rows(-1, -17, [',|;', '?:?']);
+  p.rows(-1, -6, ['???', 'XXX', 'XXX']);
   p.outline((x, y, near) => (near.some(c => ':;,|?'.includes(c)) ? '?' : null));
   // what brought them
   const flower = (x, y, c) => p.rows(x, y, [`.${c}.`, `${c}N${c}`, `.${c}.`, '.r.', 'ur.']);
-  flower(-13, -3, 'n'); flower(8, -1, '^'); flower(-10, 1, '~'); flower(11, -4, 'n');
-  tuft(p, -12, 4, 0); tuft(p, 9, 5, 0);
+  flower(-12, -3, 'n'); flower(8, -2, '^'); flower(10, -5, 'n');
+  tuft(p, -10, 3, 0);
   return p;
 };
 

@@ -501,7 +501,7 @@ const DRAW = {
     const n = Math.min(3, opts.hens ?? 2);
     const hen = i => {
       const slow = t * 0.35 + i * 2.1, k = Math.sin(slow);
-      const at = [[13, -7], [-13, 3], [9, 7]][i];
+      const at = [[12, -5], [-12, 3], [9, 8]][i];
       const hx = x + at[0] + Math.round(k * 2), peck = Math.sin(t * 2.1 + i * 2.3) > 0.45;
       drawWork(ctx, `hen_${i % 2}${peck ? '_peck' : ''}`, hx, y + at[1], { flip: Math.cos(slow) < 0 });
     };
@@ -512,7 +512,7 @@ const DRAW = {
 
   hive(ctx, x, y, t = 0) {
     drawWork(ctx, 'hive', x, y);
-    bees(ctx, x, y - 9, t, 5, 11, 6);
+    bees(ctx, x, y - 8, t, 5, 10, 5);
   },
 
   net_set(ctx, x, y, t = 0) {
