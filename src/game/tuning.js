@@ -28,9 +28,13 @@ export const TUNING = {
   taughtGrade: 2, taughtCap: 4, ownCap: 8, boughtGrade: 4,
   failAt0: 0.5, failPerGrade: 0.13,       // the chance a tool you are working out breaks in your hands
   axeBreak: 0.40, axeBreakPer: 0.035, axeStrokes: 2, axeStrokesPer: 0.5,
+  axeHeadLost: 0.6, axeHeadLostPer: 0.06, // when it breaks, the chance the head is lost with it; less for a better one
   hammerBreak: 0.20, hammerBreakPer: 0.02,
-  knifeBreak: 0.14, knifeBreakPer: 0.015,
-  whetstone: 0.6,         // breaking chances with a whetstone in the pack
+  knifeEdge: 6, knifeEdgePer: 1.25,       // how many jobs an edge lasts before the knife is dull; more, the better you know it
+  dullOpen: 3,            // what a dull knife does to something open (a keen one: ITEMS.bone_knife)
+  knifeThrift: 5,         // from this grade, one hide more from anything bigger than a rabbit
+  sharpenCost: 0.5,
+  whetstone: 0.75,        // breaking chances with a whetstone in the pack; a knife's edge lasts as much longer
   crackAt0: 0.45, crackPerLevel: 0.12,    // a pot or a batch of bricks spoiling in a fire
   greenTongsUses: 3,
 

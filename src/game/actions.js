@@ -11,7 +11,7 @@ import { learnGather, levelOf } from './skills.js';
 import { itemName, ITEMS, isFree, worldClock, dayOf } from './state.js';
 import { harvestsHere } from './discovery.js';
 import { takeNode, snareCaught, snareSprung, SNARE_TURNS } from './nodes.js';
-import { useTool, wears } from './ways.js';
+import { useTool, wears, hidesFrom, readyKnife, KNIFE } from './ways.js';
 import { fieldWork, reap, weed } from './farm.js';
 import { isLitFire } from './fires.js';
 import { neighbors } from '../world/hexgrid.js';
@@ -28,6 +28,13 @@ const CACHES = [
   { gold: 5, items: { salve: 2 } }, { gold: 0, items: { beans: 5, pumpkin: 1 } }, { gold: 4, items: { block: 3 } },
   { gold: 0, items: { hide: 3 } }, { gold: 0, items: { ore: 3 } },
 ];
+
+/** How an axe goes, in the middle of a tree. */
+const BREAKS = {
+  head: 'The binding gives way before the tree does.',
+  handle: 'The head flies off before the tree comes down.',
+  gone: 'It breaks before the tree does.',
+};
 
 /** Smoke keeps bees quiet: a fire on the hex or beside it, or a cloak pulled close. */
 export const smoked = (map, state, at) => [at, ...neighbors(at.q, at.r)].some(c => isLitFire(state, map.get(c.q, c.r)));
@@ -99,20 +106,25 @@ export function harvest(world, state, at, id, rng) {
     for (const [item, range] of Object.entries(spec.yields)) give(item, roll(rng, range));
     for (const [tool, extra] of Object.entries(spec.bonus || {})) {
       if (countItem(state, tool) === 0) continue;
-      for (const [item, range] of Object.entries(extra)) give(item, roll(rng, range));
+      for (const [item, range] of Object.entries(extra)) {
+        const n = roll(rng, range);
+        if (item !== 'hide') { give(item, n); continue; }
+        if (n) { readyKnife(state); give(item, hidesFrom(state, n)); if (useTool(state, KNIFE, rng)?.dull) out.dulled = true; }
+      }
     }
   }
 
   // --- the tool that did it: a stone one may break, and give nothing -----
   const tool = spec.tool && toolFor(state, spec);
   if (tool && wears(tool) && !free) {
-    if (useTool(state, tool, rng, id === 'fish' ? 0 : 1)) {
-      out.broke.push(tool);
+    const wore = useTool(state, tool, rng, id === 'fish' ? 0 : 1);
+    if (wore?.broke) {
+      out.broke.push(wore);
       // An axe that breaks, breaks before the tree does.
       if (id === 'fell_tree') {
         for (const g of gained) removeItem(state, g.id, g.qty);
         spend(state, spec.energy);
-        return { ...out, gained: [], levels: learnGather(state, spec.skill, spec.xp / 2), message: 'The axe comes apart in your hands.' };
+        return { ...out, gained: [], levels: learnGather(state, spec.skill, spec.xp / 2), message: BREAKS[wore.left] || BREAKS.gone };
       }
     }
   }

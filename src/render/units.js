@@ -4,7 +4,7 @@
 // top-left key light idiom, with animated strides and distinct silhouettes.
 
 import { tileCenter } from '../world/hexgrid.js';
-import { hpBar } from './structures.js';
+import { hpBar, linePx } from './structures.js';
 import { drawBeast } from './beasts.js';
 
 const INK = '#1b1420';
@@ -120,9 +120,13 @@ export function drawFigure(ctx, x, y, kind, facing = 1, t = 0, flash = 0, ghost 
   }
 
   if (L.hood) {
-    px(ctx, INK, x - hr - 1, hy - hr - 1, hr * 2 + 2, 3);
-    px(ctx, L.cloak, x - hr, hy - hr, hr * 2, 2);
-    px(ctx, L.lit, x - hr, hy - hr, hr, 1);
+    // A hood drawn up: down both cheeks, a fold standing off the back of it.
+    px(ctx, INK, x - hr - 1, hy - hr - 1, hr * 2 + 2, 2);
+    px(ctx, INK, x - (f > 0 ? hr + 2 : -hr - 1), hy - hr, 1, 3);
+    px(ctx, fill, x - hr, hy - hr, hr * 2, 2);
+    px(ctx, lit, x - hr, hy - hr, hr, 1);
+    px(ctx, shade, f > 0 ? x - hr : x + hr - 1, hy - hr + 1, 1, hr * 2 - 1);
+    px(ctx, '#c8b65c', x - hr, hy + hr, hr * 2, 1);
   }
 
   // Eye
@@ -139,13 +143,19 @@ export function drawFigure(ctx, x, y, kind, facing = 1, t = 0, flash = 0, ghost 
   // Leading-side weapon
   const wx = x + f * (hw + 1);
   if (L.sling) {
-    // Going round over its head, a stone in it.
+    // Arm up, and the sling going round over its head with a stone in it.
     const a = t * 9 + x;
-    const sx = Math.round(Math.cos(a) * 5), sy = Math.round(Math.sin(a) * 2);
-    px(ctx, INK, wx, by - h - 4 + breathe, 1, 5);
-    px(ctx, '#e6d3a3', wx + Math.round(sx / 2), by - h - 5 + Math.round(sy / 2), 1, 1);
-    px(ctx, INK, wx + sx - 1, by - h - 6 + sy, 3, 2);
-    px(ctx, '#b8b3c4', wx + sx, by - h - 6 + sy, 1, 1);
+    const sx = f * 3 + Math.round(Math.cos(a) * 5), sy = Math.round(Math.sin(a) * 2);
+    const hx = x + f * hw, top = by - h - 4 + breathe;
+    px(ctx, INK, hx - 1, top, 3, 5);
+    px(ctx, flash > 0 ? '#ffffff' : L.lit, hx, top + 2, 1, 3);
+    px(ctx, L.skin, hx, top + 1, 1, 1);
+    linePx(ctx, '#ded07e', hx, top, hx + sx, top - 4 + sy);
+    px(ctx, INK, hx + sx - 1, top - 6 + sy, 3, 3);
+    px(ctx, '#b7bdd4', hx + sx, top - 5 + sy, 1, 1);
+    // The bag of stones at the hip.
+    px(ctx, INK, x - f * hw - 1, by - 4 + breathe, 3, 3);
+    px(ctx, '#a75f3d', x - f * hw, by - 3 + breathe, 1, 1);
   } else if (L.spear) {
     px(ctx, INK, wx, by - h - 5 + breathe, 2, h + 4);
     px(ctx, '#8e5a32', wx, by - h - 2 + breathe, 1, h);

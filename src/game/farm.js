@@ -25,8 +25,8 @@ import { TUNING as T } from './tuning.js';
 
 export { CROP_KINDS };
 export const SOIL_MOST = 4;
-/** Each crop and the sheet it is drawn from; grain is drawn over the bare earth (render/farm_art.js). */
-const SHEETS = { grain: 'Tiles_FarmingBase', beans: 'Tiles_FarmingTomatos', pumpkin: 'Tiles_FarmingPumpkins', herb: 'Tiles_FarmingCabbage' };
+/** Pumpkins have a sheet of their own; the rest are drawn over the bare earth (render/farm_art.js). */
+const SHEETS = { pumpkin: 'Tiles_FarmingPumpkins' };
 
 const GROUND = { meadow: 2, grass: 1, forest_floor: 1, pine_floor: 0, steppes: 0 };
 
@@ -42,7 +42,7 @@ export const fieldsOf = (map, state) => state.built.filter(b => b.item === 'fiel
 function draw(col, stage) {
   const f = col.feature;
   col.sprite = SHEETS[f.crop] || 'Tiles_FarmingBase';
-  col.frame = f.crop && f.crop !== 'grain' ? cropFrame(stage, Math.abs(col.q * 7 + col.r * 13) % 2) : Math.abs(col.q * 7 + col.r * 13) % 3;
+  col.frame = SHEETS[f.crop] ? cropFrame(stage, Math.abs(col.q * 7 + col.r * 13) % 2) : Math.abs(col.q * 7 + col.r * 13) % 3;
   f.stage = stage;
 }
 

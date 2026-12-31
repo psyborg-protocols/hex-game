@@ -10,6 +10,9 @@
 // goes on without: everything here fails quietly, and says so when it is asked.
 
 import { WorldMap } from '../world/mapformat.js';
+import { rockFace, cutFace, uncut, walkFrom } from '../world/rockface.js';
+import { distance } from '../world/hexgrid.js';
+import { isWater } from '../world/tileset.js';
 
 export const SAVE_VERSION = 3;
 /** Not the released game's key: the two can sit side by side in one browser. */
@@ -29,11 +32,44 @@ export function serialize(world, state, player) {
 
 export function deserialize(data) {
   if (!data || data.version !== SAVE_VERSION) throw new Error(`unreadable save (version ${data?.version ?? 'none'})`);
-  return { map: WorldMap.fromJSON(data.map), state: data.state, player: data.player, seed: data.seed };
+  const map = WorldMap.fromJSON(data.map);
+  settle(map, data.player);
+  return { map, state: data.state, player: data.player, seed: data.seed };
+}
+
+/**
+ * Worlds made before the mine and the cave went into the cliffs. Give each a rock
+ * face where it stands, if that shuts nobody in; or move it to one, if nobody has
+ * been there yet. A mine somebody has opened in the open stays where it is.
+ */
+function settle(map, player) {
+  for (const col of [...map]) {
+    const f = col.feature;
+    // Beans and herbs used to borrow the tomato and cabbage sheets.
+    if (f?.type === 'field' && ['beans', 'herb'].includes(f.crop) && col.sprite !== 'Tiles_FarmingBase') Object.assign(col, { sprite: 'Tiles_FarmingBase', frame: Math.abs(col.q * 7 + col.r * 13) % 3 });
+    if (f?.type !== 'place' || !['old_mine', 'bear_cave'].includes(f.place) || rockFace(map, col) >= 4) continue;
+    if (cutSafely(map, col, player) || f.done) continue;
+    const to = [...map].filter(c => (!c.feature || c.feature.type === 'trees') && !isWater(c.terrain) && c.terrain !== 'path' && distance(c.q, c.r, player.q, player.r) > 3 && rockFace(map, c) >= 4)
+      .sort((a, b) => distance(a.q, a.r, col.q, col.r) - distance(b.q, b.r, col.q, col.r)).slice(0, 30).find(c => cutSafely(map, c, player));
+    if (!to) continue;
+    delete col.feature;
+    map.get(to.q, to.r).feature = f;
+  }
+}
+function cutSafely(map, col, player) {
+  const before = walkFrom(map, player), here = `${col.q},${col.r}`;
+  if (!before.has(here)) return false;
+  const was = cutFace(map, col);
+  if (!was) return false;
+  const after = walkFrom(map, player), cut = new Set(was.map(o => `${o.q},${o.r}`));
+  if (!cut.has(`${player.q},${player.r}`) && [...before].every(k => after.has(k) || cut.has(k))) return true;
+  uncut(map, was);
+  return false;
 }
 
 export const inText = (world, state, player) => JSON.stringify(serialize(world, state, player));
-export const fromText = text => { try { return deserialize(JSON.parse(text)); } catch { return null; } };
+/** Games kept before the knife was bone still say flint; it is the same knife. */
+export const fromText = text => { try { return deserialize(JSON.parse(text.replaceAll('"stone_knife"', '"bone_knife"'))); } catch { return null; } };
 
 export function saveLocal(text) {
   try { localStorage.setItem(SAVE_KEY, text); return true; } catch { return false; }

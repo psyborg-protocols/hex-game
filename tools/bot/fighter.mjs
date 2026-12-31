@@ -26,8 +26,8 @@ export function chooseWeapon(sim) {
   const have = weaponsCarried(state);
   const armoured = foes.some(f => KINDS[f.kind].armour);
   const order = armoured
-    ? ['sword', 'pickaxe', 'iron_axe', 'iron_hammer', 'stone_axe', 'spear', 'stone_hammer', 'stone_knife', 'staff']
-    : ['sword', 'iron_axe', 'iron_hammer', 'spear', 'pickaxe', 'stone_axe', 'stone_hammer', 'stone_knife', 'staff'];
+    ? ['sword', 'pickaxe', 'iron_axe', 'iron_hammer', 'stone_axe', 'spear', 'stone_hammer', 'bone_knife', 'staff']
+    : ['sword', 'iron_axe', 'iron_hammer', 'spear', 'pickaxe', 'stone_axe', 'stone_hammer', 'bone_knife', 'staff'];
   const near = Math.min(...foes.map(f => distance(f.q, f.r, sim.player.q, sim.player.r)));
   const bow = ['yew_bow', 'bow'].find(b => have.includes(b));
   if (bow && near >= 2 && (state.fight?.reload || 0) === 0) { wield(state, bow); return; }

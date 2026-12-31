@@ -407,8 +407,8 @@ export function muster(world, state, at, n, days = 1) {
   return spots.length;
 }
 
-/** What a fallen foe leaves where it fell. */
-export function spoilsOf(unit, rng, knife = false) {
+/** What a fallen foe leaves where it fell. `hides` says how much of a skin your knife can take off whole. */
+export function spoilsOf(unit, rng, hides = () => 0) {
   const k = KINDS[unit.kind];
   const roll = (a, b) => a + Math.floor(rng.next() * (b - a + 1));
   const items = (unit.carry || []).filter(s => s?.qty > 0).map(s => ({ id: s.id, qty: s.qty }));
@@ -418,10 +418,10 @@ export function spoilsOf(unit, rng, knife = false) {
     case 'slinger': add('stone', roll(2, 4)); if (rng.next() < 0.3) add('flint', 1); break;
     case 'brute': add('ingot', 1); break;
     case 'warlord': add('ingot', 3); add('iron_mail', 1); break;
-    case 'deer': add('meat', roll(2, 3)); if (knife) add('hide', roll(2, 3)); break;
-    case 'boar': add('meat', roll(3, 4)); if (knife) add('hide', roll(1, 2)); break;
-    case 'bear': add('meat', 4); add('honey', 2); if (knife) add('hide', 4); break;
-    case 'wild_dog': if (knife) add('hide', 1); break;
+    case 'deer': add('meat', roll(2, 3)); add('bone', 2); add('hide', hides(roll(2, 3))); break;
+    case 'boar': add('meat', roll(3, 4)); add('bone', 2); add('hide', hides(roll(1, 2))); break;
+    case 'bear': add('meat', 4); add('bone', 3); add('honey', 2); add('hide', hides(4)); break;
+    case 'wild_dog': add('bone', 1); add('hide', hides(1)); break;
     default:
   }
   return { gold: k.gold ? roll(...k.gold) : 0, items };

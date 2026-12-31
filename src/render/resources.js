@@ -17,6 +17,7 @@ import { tileCenter, neighbors } from '../world/hexgrid.js';
 import { TERRAIN } from '../world/tileset.js';
 import { isKnown } from '../game/discovery.js';
 import { drawSprite } from './decor.js';
+import { drawWork, underLight } from './works.js';
 import { litImage } from './columns.js';
 import { nodesAt, rabbitMotion, beeOffset } from '../game/nodes.js';
 
@@ -296,82 +297,13 @@ function clay(ctx, x, y) {
   px(ctx, '#d39a70', x - 2, y - 3, 2, 1);
 }
 
-/** A bean vine up a couple of sticks. */
-function beans(ctx, x, y, ready) {
-  ctx.fillStyle = 'rgba(33, 24, 27, 0.18)';
-  ctx.fillRect(x - 4, y, 8, 1);
-  px(ctx, '#6b4a2b', x - 2, y - 8, 1, 8);
-  px(ctx, '#6b4a2b', x + 2, y - 7, 1, 7);
-  px(ctx, '#3f5a1c', x - 3, y - 5, 3, 3);
-  px(ctx, '#5c7d25', x - 2, y - 7, 3, 2);
-  px(ctx, '#3f5a1c', x + 1, y - 4, 3, 3);
-  px(ctx, '#7c9b34', x + 1, y - 6, 2, 1);
-  px(ctx, '#7c9b34', x - 2, y - 7, 1, 1);
-  if (!ready) return;
-  for (const [dx, dy] of [[-3, -3], [0, -5], [3, -3]]) { px(ctx, '#cfe07a', x + dx, y + dy, 1, 3); px(ctx, '#9cb84a', x + dx, y + dy + 2, 1, 1); }
-}
-
-/** A tree that came down by itself: one good log, for whoever finds it. */
-function fallen(ctx, x, y) {
-  ctx.fillStyle = 'rgba(33, 24, 27, 0.24)';
-  ctx.fillRect(x - 7, y, 15, 1);
-  px(ctx, '#3b2114', x - 7, y - 4, 14, 4);
-  px(ctx, '#6b4226', x - 6, y - 4, 12, 2);
-  px(ctx, '#8a5a34', x - 5, y - 4, 7, 1);
-  px(ctx, '#d3a672', x + 6, y - 4, 2, 4);
-  px(ctx, '#a87848', x + 6, y - 2, 1, 1);
-  px(ctx, '#5c7d25', x - 3, y - 5, 3, 1);
-  px(ctx, '#7c9b34', x + 1, y - 5, 2, 1);
-}
-
 /** A wild nest in a stump, and what lives in it. */
 function nest(ctx, x, y, ready, t) {
-  ctx.fillStyle = 'rgba(33, 24, 27, 0.22)';
-  ctx.fillRect(x - 4, y, 9, 1);
-  px(ctx, '#3b2114', x - 3, y - 6, 7, 6);
-  px(ctx, '#6b4226', x - 2, y - 6, 4, 6);
-  px(ctx, '#a87848', x - 3, y - 7, 7, 1);
-  px(ctx, '#1b1420', x, y - 4, 2, 2);
-  if (ready) { px(ctx, '#e8a33c', x, y - 2, 1, 2); px(ctx, '#f6cf6b', x, y - 2, 1, 1); }
+  drawWork(ctx, ready ? 'nest' : 'nest_bare', x, y);
   for (let i = 0; i < (ready ? 4 : 2); i++) {
     const a = t * (2.2 + i * 0.4) + i * 1.7;
-    px(ctx, i % 2 ? '#f2c14e' : '#2b1d14', x + Math.round(Math.cos(a) * 6), y - 6 + Math.round(Math.sin(a * 1.6) * 4), 1, 1);
+    px(ctx, i % 2 ? '#f2c14e' : '#482a20', x + Math.round(Math.cos(a) * 7), y - 7 + Math.round(Math.sin(a * 1.6) * 4), 1, 1);
   }
-}
-
-/** Something somebody buried, and did not come back for. */
-function cache(ctx, x, y) {
-  ctx.fillStyle = 'rgba(33, 24, 27, 0.24)';
-  ctx.fillRect(x - 5, y, 10, 1);
-  px(ctx, '#5a4632', x - 6, y - 1, 12, 2);
-  px(ctx, '#3b2114', x - 4, y - 6, 8, 5);
-  px(ctx, '#7a4e2c', x - 3, y - 5, 6, 3);
-  px(ctx, '#9b6a3e', x - 3, y - 6, 6, 1);
-  px(ctx, '#c9a227', x - 1, y - 4, 2, 2);
-  px(ctx, '#f0dc8a', x - 1, y - 4, 1, 1);
-}
-
-/** Rock the fire split: rubble, and iron in it sometimes. */
-function rubble(ctx, x, y, ore) {
-  pebble(ctx, x - 3, y + 1, 0);
-  pebble(ctx, x + 3, y, 1);
-  pebble(ctx, x, y - 2, 0);
-  px(ctx, '#3a2a28', x - 1, y - 2, 3, 1);
-  if (ore) { px(ctx, '#b8603a', x - 3, y - 2, 2, 1); px(ctx, '#e08a56', x + 2, y - 3, 1, 1); px(ctx, '#b8603a', x + 1, y - 1, 2, 1); }
-}
-
-/** A loop of cord on a bent stick; `sprung`, with somebody in it. */
-function snare(ctx, x, y, sprung) {
-  ctx.fillStyle = 'rgba(33, 24, 27, 0.18)';
-  ctx.fillRect(x - 3, y, 7, 1);
-  px(ctx, '#6b4a2b', x - 3, y - 7, 1, 7);
-  px(ctx, '#8a6238', x - 2, y - 8, 3, 1);
-  px(ctx, '#e6d3a3', x + 1, y - 7, 1, 3);
-  if (!sprung) { px(ctx, '#e6d3a3', x, y - 4, 1, 3); px(ctx, '#e6d3a3', x + 2, y - 4, 1, 3); px(ctx, '#e6d3a3', x, y - 1, 3, 1); return; }
-  px(ctx, '#a75f3d', x, y - 4, 3, 4);
-  px(ctx, '#d39a70', x + 1, y - 3, 1, 2);
-  px(ctx, '#f4e8d6', x, y - 1, 1, 1);
-  px(ctx, '#703b1f', x + 2, y - 6, 1, 2);
 }
 
 function rabbit(ctx, x, y, m) {
@@ -497,12 +429,12 @@ function drawNodeLive(ctx, res, sheet, n, x, y, t, motion, grow = 1) {
     case 'flint': flint(ctx, x, y, t); break;
     case 'clay': clay(ctx, x, y); break;
     case 'game': rabbit(ctx, x, y, motion); break;
-    case 'beans': beans(ctx, x, y, n.ready); break;
-    case 'fallen': fallen(ctx, x, y); break;
+    case 'beans': drawWork(ctx, n.ready ? 'beans' : 'beans_bare', x, y); break;
+    case 'fallen': drawWork(ctx, 'fallen', x, y); break;
     case 'bees': nest(ctx, x, y, n.ready, t); break;
-    case 'cache': cache(ctx, x, y); break;
-    case 'cracked': rubble(ctx, x, y, n.variant); break;
-    case 'snare': snare(ctx, x, y, n.variant); break;
+    case 'cache': drawWork(ctx, 'cache', x, y); break;
+    case 'cracked': drawWork(ctx, n.variant ? 'cracked_ore' : 'cracked', x, y); break;
+    case 'snare': drawWork(ctx, n.variant ? 'snare_sprung' : 'snare', x, y); break;
     default: break;
   }
 }
@@ -548,24 +480,26 @@ export function drawColumnNodes(ctx, res, map, state, col, now, fx, mode = '') {
   }
   items.sort((a, b) => a.sortY - b.sortY);
 
-  for (const { n, motion, dx, dy } of items) {
-    const x = Math.round(cx + dx), y = Math.round(cy + dy);
-    const hot = sameNode(fx.hover, n);
-    if (hot && n.kind !== 'grain') rim(ctx, x, y + 1);
-    if (grow < 1) {
-      if (n.kind === 'grain') {
-        drawNode(ctx, res, sheet, n, x, y, t, motion, grow, fx.frozen);
+  underLight(res, col.h, () => {
+    for (const { n, motion, dx, dy } of items) {
+      const x = Math.round(cx + dx), y = Math.round(cy + dy);
+      const hot = sameNode(fx.hover, n);
+      if (hot && n.kind !== 'grain') rim(ctx, x, y + 1);
+      if (grow < 1) {
+        if (n.kind === 'grain') {
+          drawNode(ctx, res, sheet, n, x, y, t, motion, grow, fx.frozen);
+        } else {
+          const s = 0.25 + 0.75 * grow * (2 - grow);
+          ctx.save();
+          ctx.translate(x, y + 2); ctx.scale(s, s); ctx.translate(-x, -(y + 2));
+          drawNode(ctx, res, sheet, n, x, y, t, motion, 1, fx.frozen);
+          ctx.restore();
+        }
       } else {
-        const s = 0.25 + 0.75 * grow * (2 - grow);
-        ctx.save();
-        ctx.translate(x, y + 2); ctx.scale(s, s); ctx.translate(-x, -(y + 2));
-        drawNode(ctx, res, sheet, n, x, y, t, motion, 1, fx.frozen);
-        ctx.restore();
+        drawNode(ctx, res, sheet, n, x, y - (hot && n.kind !== 'grain' ? 1 : 0), t, motion, 1, fx.frozen);
       }
-    } else {
-      drawNode(ctx, res, sheet, n, x, y - (hot && n.kind !== 'grain' ? 1 : 0), t, motion, 1, fx.frozen);
     }
-  }
+  }, mode);
 }
 
 /** Campfire at the starting clearing: cold stones & charred logs, or crackling flame once lit. */

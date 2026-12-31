@@ -13,6 +13,7 @@
 //   - Ore only exists in a world once Mind 4 (Lore) has revealed it, and each
 //     vein is finite (skill_map.md). Veins are placed here but stay hidden.
 
+import { rockFace, cutFace, uncut } from './rockface.js';
 import { Rng, SeededPerlin } from '../core/rng.js';
 import { distance, neighbors, neighbor } from './hexgrid.js';
 import { findPath, isOpenWater } from './pathfinding.js';
@@ -935,7 +936,6 @@ class Generator {
     const placed = [];
     const free = c => { const col = here(c); return col && !isWater(col.terrain) && col.terrain !== 'path' && (!col.feature || col.feature.type === 'trees')
       && from(c) >= 5 && placed.every(p => distance(p.q, p.r, c.q, c.r) >= 5) && !(this.villages || []).some(v => distance(v.q, v.r, c.q, c.r) < 3); };
-    const foot = c => neighbors(c.q, c.r).some(n => (here(n)?.h ?? -9) - here(c).h >= 2 && !isWater(here(n).terrain));
     const level = c => neighbors(c.q, c.r).filter(n => here(n) && !isWater(here(n).terrain) && Math.abs(here(n).h - here(c).h) <= 1).length;
     const cells = this.rng.shuffle([...this.cells]);
     const put = (id, c, extra = {}) => {
@@ -946,12 +946,18 @@ class Generator {
       placed.push({ q: c.q, r: c.r });
       return true;
     };
+    // The mine and the cave go into a cliff, so they need one: three levels of
+    // rock behind them, facing us, and shoulders either side of it if there are any.
+    const dug = (id, test, like = null) => {
+      const spots = cells.filter(c => on(c) && free(c) && test(c) && level(c) >= 2)
+        .map(c => ({ c, score: rockFace(map, c) + (like?.(c) ? 0.5 : 0) })).filter(s => s.score > 0).sort((a, b) => b.score - a.score);
+      return spots.slice(0, 40).some(({ c }) => this.faceOf(map, c) && put(id, c));
+    };
     const lay = {
       standing_stones: () => this.mesas[0] && put('standing_stones', this.mesas[0].seat),
       lost_garden: () => this.island && put('lost_garden', this.island),
-      old_mine: () => put('old_mine', cells.find(c => on(c) && free(c) && from(c) >= 7 && foot(c) && level(c) >= 2)),
-      bear_cave: () => put('bear_cave', cells.find(c => on(c) && free(c) && from(c) >= 8 && foot(c) && level(c) >= 2 && neighbors(c.q, c.r).some(n => here(n)?.feature?.type === 'trees'))
-        || cells.find(c => on(c) && free(c) && from(c) >= 8 && foot(c) && level(c) >= 2)),
+      old_mine: () => dug('old_mine', c => from(c) >= 7),
+      bear_cave: () => dug('bear_cave', c => from(c) >= 8, c => neighbors(c.q, c.r).some(n => here(n)?.feature?.type === 'trees')),
       cold_forge: () => put('cold_forge', cells.find(c => on(c) && free(c) && from(c) >= 6 && from(c) <= 16 && level(c) >= 4 && neighbors(c.q, c.r).filter(n => here(n)?.feature?.type === 'trees').length >= 2)
         || cells.find(c => on(c) && free(c) && from(c) >= 6 && level(c) >= 4)),
       old_tower: () => put('old_tower', cells.filter(c => on(c) && free(c) && here(c).h >= 3 && level(c) >= 2)
@@ -988,6 +994,21 @@ class Generator {
       if (lay[id]()) n++;
     }
     this.placed = n;
+  }
+
+  /**
+   * Cut a rock face into the ground behind `c`. False, and nothing touched, if
+   * that would open a way up or shut one that was there.
+   */
+  faceOf(map, c) {
+    const was = cutFace(map, c, this.maxHeight);
+    if (!was) return false;
+    for (const o of was) this.setH(o.q, o.r, map.heightAt(o.q, o.r));
+    const now = this.walkableOn(map);
+    if (now.size === this.walkable.size && [...now].every(k => this.walkable.has(k))) return true;
+    uncut(map, was);
+    for (const o of was) this.setH(o.q, o.r, o.h);
+    return false;
   }
 
   /** Is this world fit to live in? 1 if it is, less if it falls short. */

@@ -69,7 +69,7 @@ export const HARVESTS = {
     id: 'find_herb', name: 'Pick Herbs', skill: 'homesteading', xp: 0.6, energy: 0.5, regrows: 60,
     where: () => true,
     yields: { herb: [1, 2] },
-    bonus: { stone_knife: { herb: [0, 1] } },
+    bonus: { bone_knife: { herb: [0, 1] } },
     verb: 'Picking',
   },
   take_honey: {
@@ -110,7 +110,7 @@ export const HARVESTS = {
     id: 'cut_reeds', name: 'Cut Reeds', skill: 'woodcrafting', xp: 0.7, energy: 0.5, regrows: 48,
     where: waterside,
     yields: { reed: [2, 3] },
-    bonus: { stone_knife: { reed: [1, 1] } },
+    bonus: { bone_knife: { reed: [1, 1] } },
     verb: 'Cutting',
   },
   dig_clay: {
@@ -148,15 +148,15 @@ export const HARVESTS = {
     id: 'shoot_rabbit', name: 'Shoot the Rabbit', skill: 'homesteading', xp: 2, energy: 0.5,
     where: on(...OPEN, ...WOODED, ...FOREST),
     tool: ['bow', 'yew_bow'],
-    yields: { meat: [1, 1] },
-    bonus: { stone_knife: { hide: [0, 1] } },
+    yields: { meat: [1, 1], bone: [1, 1] },
+    bonus: { bone_knife: { hide: [0, 1] } },
     verb: 'Drawing',
   },
   check_snare: {
     id: 'check_snare', name: 'Check the Snare', skill: 'homesteading', xp: 2.5, energy: 0,
     where: () => true,
-    yields: { meat: [1, 2] },
-    bonus: { stone_knife: { hide: [1, 1] } },
+    yields: { meat: [1, 2], bone: [1, 1] },
+    bonus: { bone_knife: { hide: [1, 1] } },
     verb: 'Checking',
   },
   fish: {
@@ -232,7 +232,7 @@ export const regrowText = (id, again = false) => (REGROW_TEXT[id] || ['Nothing i
 /** A tool named the way you would say it. */
 const TOOL_WORDS = {
   stone_axe: 'an axe', iron_axe: 'an axe', stone_hammer: 'a hammer', iron_hammer: 'a hammer', pickaxe: 'a hammer or a pickaxe',
-  fishing_rod: 'a fishing rod', bow: 'a bow', cord: 'some cord', stone_knife: 'a knife',
+  fishing_rod: 'a fishing rod', bow: 'a bow', cord: 'some cord', bone_knife: 'a knife',
 };
 export const toolWords = tools => TOOL_WORDS[tools[0]] || `a ${tools[0].replace(/_/g, ' ')}`;
 const pickKey = (col, id) => `${col.q},${col.r}:${id}`;

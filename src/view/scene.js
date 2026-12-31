@@ -6,9 +6,10 @@
 
 import { BRIDGE_SHEET, bridgeFrame } from '../world/tileset.js';
 import { tileCenter, neighbors, distance, GEOM } from '../world/hexgrid.js';
-import { drawStructure, drawPlace, drawVillage, drawCamp, drawBridgeDeck, drawLadder, drawLadderTop, drawCrossing, hpBar } from '../render/structures.js';
+import { drawStructure, drawPlace, drawVillage, drawCamp, drawBridgeDeck, drawLadder, drawLadderTop, drawCrossing, drawBrokenBridge, hpBar } from '../render/structures.js';
 import { drawCampfire } from '../render/resources.js';
-import { drawGrain, drawWeeds, drawCrow } from '../render/farm_art.js';
+import { drawCrop, drawWeeds, drawCrow } from '../render/farm_art.js';
+import { drawWork, underLight } from '../render/works.js';
 import { drawUnit, drawDog, dogPos } from '../render/units.js';
 import { drawLootPile } from '../render/loot.js';
 import { fuelLeft } from '../game/fires.js';
@@ -47,17 +48,24 @@ export function buildFeatures(g) {
         break;
       case 'camp': at((ctx, x, y) => drawCamp(ctx, x, y, now(), f)); break;
       case 'crossing': at((ctx, x, y) => drawCrossing(ctx, x, y, col.q, col.r, now())); break;
-      case 'place': at((ctx, x, y) => drawPlace(ctx, x, y, f.place, now(), !!f.done)); break;
+      case 'place':
+        at((ctx, x, y) => underLight(g.res, col.h, () => drawPlace(ctx, x, y, f.place, now(), !!f.done)));
+        if (f.span && !f.done) f.span.tiles.forEach((s, i, all) => {
+          const { cx, cy } = tileCenter(s.q, s.r, f.span.h);
+          const drop = Math.max(0, f.span.h - Math.max(0, map.heightAt(s.q, s.r))) * GEOM.wallHeight;
+          add(s.q, s.r, ctx => underLight(g.res, f.span.h, () => drawBrokenBridge(ctx, f.span.edge, Math.round(cx), Math.round(cy), drop, { near: i === 0, far: i === all.length - 1 }, now())));
+        });
+        break;
       case 'ore':
-        if (f.known && f.remaining > 0) at((ctx, x, y) => drawVein(ctx, x, y, fx.hover?.kind === 'ore' && fx.hover.q === col.q && fx.hover.r === col.r));
+        if (f.known && f.remaining > 0) at((ctx, x, y) => underLight(g.res, col.h, () => drawVein(ctx, x, y, fx.hover?.kind === 'ore' && fx.hover.q === col.q && fx.hover.r === col.r)));
         break;
       case 'field':
-        at((ctx, x, y) => {
-          if (f.crop === 'grain') drawGrain(ctx, x, y, f.stage || 0, now());
+        at((ctx, x, y) => underLight(g.res, col.h, () => {
+          if (f.crop) drawCrop(ctx, x, y, f.crop, f.stage || 0, now());
           if (f.crop && !f.ripe && (f.weeded || 0) < 2 && f.weededOn !== dayOf(state).day) drawWeeds(ctx, x, y);
           if (f.crop && (f.taken || 0) > 0 && !dayOf(state).isNight) drawCrow(ctx, x - 5, y + 1, now());
           if (f.hp < f.maxHp) hpBar(ctx, x, y - 8, f.hp / f.maxHp, '#d9b45b');
-        });
+        }));
         break;
       case 'structure':
         if (f.item === 'ladder') break;             // drawn below, against the face it climbs
@@ -108,13 +116,11 @@ function drawVein(ctx, x, y, hot = false) {
     ctx.strokeStyle = '#fff5cf';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.ellipse(x, y - 1, 7, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y - 1, 11, 6, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
-  ctx.fillStyle = '#1b1420'; ctx.fillRect(x - 4, y - 4, 9, 6);
-  ctx.fillStyle = '#c9a227'; ctx.fillRect(x - 3, y - 3, 3, 2); ctx.fillRect(x + 1, y - 1, 3, 2);
-  ctx.fillStyle = '#f0dc8a'; ctx.fillRect(x - 3, y - 3, 1, 1);
+  drawWork(ctx, 'vein', x, y);
 }
 
 /** Raiders, militia and beasts still standing. A beast is seen where you know the ground, or are near it. */

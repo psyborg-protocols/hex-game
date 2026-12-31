@@ -14,7 +14,7 @@ import { TURNS_PER_DAY, dayOf, homes, recordBuilt } from '../src/game/state.js';
 import { fuelLeft } from '../src/game/fires.js';
 import { soilOf, yieldOf, reap, weed, newField } from '../src/game/farm.js';
 import { ladderReach, place } from '../src/game/build.js';
-import { crackChance, useTool, failChance, tryMake } from '../src/game/ways.js';
+import { crackChance, useTool, failChance, tryMake, isDull, edgeOf, hidesFrom, toolInHand } from '../src/game/ways.js';
 import { levelOf, learnWork, learnGather, wantsBreadth, xpToNext } from '../src/game/skills.js';
 import { serialize, deserialize } from '../src/game/save.js';
 import { offersHere } from '../src/game/offers.js';
@@ -105,6 +105,64 @@ test('a first axe brings down two trees, or one, or breaks before one; practice 
   const good = felled(8);
   ok(mean(good) >= mean(first) * 3, `practice is worth too little: ${mean(first)} then ${mean(good)}`);
   ok(Math.max(...good) < 40, 'even the best stone axe breaks in the end');
+});
+
+test('an axe comes apart two ways: the head is kept or it is gone, the handle is always yours, and a head stays as good as it was', () => {
+  const rng = new Rng('apart');
+  const kept = g => {
+    let heads = 0;
+    for (let i = 0; i < 300; i++) {
+      const sim = game({ stone_axe: 1 });
+      sim.state.grades = { stone_axe: [{ g, used: 0 }] };
+      let r = null;
+      while (!r) r = useTool(sim.state, 'stone_axe', rng);
+      eq(countItem(sim.state, 'branch'), 1, 'the handle');
+      eq(countItem(sim.state, 'axe_head'), r.left === 'head' ? 1 : 0);
+      if (r.left !== 'head') continue;
+      heads++;
+      if (heads > 3) continue;
+      eq(sim.canCraft('haft_axe').ok, false, 'it wants cord');
+      addItem(sim.state, 'cord', 1);
+      ok(sim.craft('haft_axe').ok);
+      eq(toolInHand(sim.state, 'stone_axe').g, g, 'the skill is in the head');
+      eq(countItem(sim.state, 'axe_head') + countItem(sim.state, 'branch') + countItem(sim.state, 'cord'), 0);
+    }
+    return heads / 300;
+  };
+  const poor = kept(0), good = kept(8);
+  ok(poor > 0.25 && poor < 0.55, `a first head is kept ${poor}`);
+  ok(good > 0.75, `a good head is kept ${good}`);
+});
+
+test('a knife never breaks: it goes dull, any stone brings it back, the stone is kept, and you get better at it', () => {
+  const sim = game({ bone: 1, branch: 1 });
+  sim.state.ways = { knife: { how: 'own', grade: 0 } };
+  eq(sim.canCraft('bone_knife').ok, false, 'grinding wants a stone');
+  addItem(sim.state, 'stone', 1);
+  ok(sim.craft('bone_knife').ok);
+  eq(countItem(sim.state, 'bone_knife'), 1, 'and it does not fail');
+  eq(countItem(sim.state, 'stone'), 1, 'the stone is kept');
+  const rng = new Rng('edge');
+  eq(hidesFrom(sim.state, 3), 3);
+  const first = edgeOf(sim.state);
+  let n = 0;
+  while (!useTool(sim.state, 'bone_knife', rng)?.dull) if (++n > 50) break;
+  ok(n < 10, `a first edge lasted ${n}`);
+  ok(isDull(sim.state));
+  eq([hidesFrom(sim.state, 1), hidesFrom(sim.state, 3), hidesFrom(sim.state, 4)], [0, 1, 2], 'a dull knife tears');
+  ok(offersHere(sim).some(o => o.kind === 'sharpen'), 'the row offers to sharpen it');
+  ok(sim.sharpen().ok);
+  ok(!isDull(sim.state) && countItem(sim.state, 'stone') === 1);
+  const early = edgeOf(sim.state);
+  sim.sharpen();
+  eq(edgeOf(sim.state), early, 'rubbing a sharp knife teaches nothing');
+  for (let i = 0; i < 9; i++) { while (!isDull(sim.state)) useTool(sim.state, 'bone_knife', rng); sim.sharpen(); }
+  ok(edgeOf(sim.state) >= first * 2, `practice is worth too little: ${first} then ${edgeOf(sim.state)}`);
+  eq(hidesFrom(sim.state, 3), 4, 'and wastes nothing in the end');
+  eq(hidesFrom(sim.state, 1), 1, 'though a rabbit is still a rabbit');
+  const keen = edgeOf(sim.state);
+  addItem(sim.state, 'whetstone', 1);
+  ok(edgeOf(sim.state) > keen, 'an edge made on a whetstone lasts longer');
 });
 
 test('making a tool you worked out yourself fails at first, and less each time', () => {

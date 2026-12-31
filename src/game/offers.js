@@ -22,6 +22,7 @@ import { warmHere } from './turns.js';
 import { sleepContext } from './sleep.js';
 import { abroad } from './raiders.js';
 import { canFeed } from './fight.js';
+import { isDull, grindstone, KNIFE } from './ways.js';
 import { isExplored } from './discovery.js';
 import { HARVESTS } from './harvests.js';
 import { CROP_KINDS } from './farm.js';
@@ -65,6 +66,10 @@ export function offersHere(sim) {
   }
   for (const d of sim.quarry()) add('hunt', d.how === 'shoot' ? 'Shoot the Deer' : 'Take the Deer', pic('meat'), { id: `hunt:${d.id}`, unit: d.id, q: d.q, r: d.r, important: true });
   for (const a of state.animals) if (a.hp > 0 && canFeed(state, player, a)) { add('feedDog', 'Hold Out Some Food', pic('meat'), { unit: a.id, q: a.q, r: a.r, important: true }); break; }
+
+  if (countItem(state, KNIFE) && isDull(state) && grindstone(state)) add('sharpen', 'Sharpen the Knife', pic(KNIFE));
+
+  if (sim.canCraft('haft_axe').ok) add('haft', 'Tie the Axe Head On', pic('axe_head'), { important: true });
 
   // A thing worked out in your head, waiting for you to say which.
   if (sim.insights()) add('insight', 'Work Something Out', 'icons/insight.svg', { important: true });

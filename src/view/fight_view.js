@@ -14,6 +14,7 @@ import { unitPos } from '../render/units.js';
 import { ITEMS, itemName } from '../game/state.js';
 import { weaponsCarried, weaponOf } from '../game/gear.js';
 import { countItem } from '../game/inventory.js';
+import { isDull, KNIFE } from '../game/ways.js';
 import { KINDS } from '../game/raiders.js';
 
 const RED = [222, 62, 74], AMBER = [240, 176, 74], PALE = [236, 230, 210], GREEN = [146, 206, 120];
@@ -137,7 +138,7 @@ export function drawForecast(ctx, cam, g) {
 // --------------------------------------------------------------- the bar
 
 const WEAPON_WORDS = {
-  stone_knife: 'Kills what is open', stone_axe: 'Hits hard. May break', stone_hammer: 'Staggers', iron_hammer: 'Staggers, hard', iron_axe: 'Hits hardest',
+  bone_knife: 'Kills what is open', stone_axe: 'Hits hard. May break', stone_hammer: 'Staggers', iron_hammer: 'Staggers, hard', iron_axe: 'Hits hardest',
   pickaxe: 'Through armour', staff: 'Pushes', spear: 'Reaches two', bow: 'From two to four', yew_bow: 'From two to six', sword: 'Answers a blow you guard',
 };
 
@@ -148,7 +149,7 @@ export function fightBar(sim, options, aim) {
   const hand = weaponOf(state);
   const all = weaponsCarried(state);
   if (all.length > 1 || (all.length && !hand.id)) {
-    for (const id of all) out.push({ id: `w:${id}`, group: 'weapon', weapon: id, icon: ITEMS[id].icon, title: `${itemName(id)}. ${WEAPON_WORDS[id] || ''}`, label: itemName(id), on: id === hand.id });
+    for (const id of all) out.push({ id: `w:${id}`, group: 'weapon', weapon: id, icon: ITEMS[id].icon, title: `${itemName(id)}. ${id === KNIFE && isDull(state) ? 'Dull. It wants a stone' : WEAPON_WORDS[id] || ''}`, dull: id === KNIFE && isDull(state), label: itemName(id), on: id === hand.id });
   }
   const guard = options.find(o => o.do === 'guard');
   const wait = options.find(o => o.do === 'wait');

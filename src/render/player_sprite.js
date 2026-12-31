@@ -19,7 +19,7 @@
 //
 // Equipped slots:
 //   head    : amulet | null
-//   hand    : staff | stone_knife | stone_axe | stone_hammer | iron_axe | pickaxe | bow | sword | null
+//   hand    : staff | bone_knife | stone_axe | stone_hammer | iron_axe | pickaxe | bow | sword | null
 //   offhand : shield | null
 //   body    : hide_armor | iron_mail | null
 //   feet    : boots | null
@@ -322,7 +322,7 @@ const ITEMS = {
   pickaxe: { grip: [2, 5], rows: ['DEwES', 'D.W.c', '..W..', '..W..', '..W..', '..W..', '..d..'] },
   stone_hammer: { grip: [1, 4], rows: ['XRr', 'XRr', '.t.', '.W.', '.W.', '.d.'] },
   iron_hammer: { grip: [1, 4], rows: ['DES', 'DES', '.t.', '.W.', '.W.', '.d.'] },
-  stone_knife: { grip: [0, 2], rows: ['r', 'R', 'd', 'd'] },
+  bone_knife: { grip: [0, 2], rows: ['r', 'R', 'd', 'd'] },
   spear: { grip: [1, 7], rows: ['.r.', 'rRX', '.R.', '.t.', '.w.', '.W.', '.W.', '.W.', '.W.', '.W.', '.W.', '.d.'] },
   yew_bow: { grip: [2, 5], rows: ['.g.', 't.r', 't.w', 't.w', 't.w', 't.g', 't.w', 't.w', 't.w', 't.r', '.g.'] },
   berry: { grip: [0, 0], rows: ['aA', 'aa'] },

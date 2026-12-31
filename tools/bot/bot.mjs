@@ -40,8 +40,8 @@ const HARV = {
   log: ['fell_tree', 'take_log'], branch: ['gather_branch'], reed: ['cut_reeds'], clay: ['dig_clay'],
   stone: ['gather_stone', 'gather_cracked', 'quarry'], flint: ['gather_flint'], fish: ['fish'], ore: ['mine_ore', 'gather_cracked'],
 };
-const YIELD = { berries: 3, grain: 2, beans: 1.5, herb: 1.5, honey: 2.5, log: 1, branch: 2.5, reed: 2.5, clay: 2.5, stone: 2.5, flint: 1.5, fish: 1.5, ore: 1 };
-const KEEP = { berries: 14, branch: 9, stone: 8, flint: 4, reed: 6, herb: 6, grain: 12, beans: 8, clay: 9, log: 6, honey: 3, fish: 4 };
+const YIELD = { berries: 3, grain: 2, beans: 1.5, herb: 1.5, honey: 2.5, log: 1, branch: 2.5, reed: 2.5, clay: 2.5, stone: 2.5, flint: 1.5, fish: 1.5, ore: 1, bone: 1 };
+const KEEP = { berries: 14, branch: 9, stone: 8, flint: 4, reed: 6, herb: 6, grain: 12, beans: 8, clay: 9, log: 6, honey: 3, fish: 4, bone: 3 };
 const FOODS = ['berries', 'pumpkin', 'egg', 'meal', 'bread', 'stew'];
 
 export class Bot {
@@ -253,8 +253,8 @@ export class Bot {
   }
 
   hunt(id, short, depth, trail) {
-    if (id === 'hide' && !countItem(this.s, 'stone_knife')) {
-      const k = this.get('stone_knife', 1, depth + 1, trail);
+    if (id === 'hide' && !countItem(this.s, 'bone_knife')) {
+      const k = this.get('bone_knife', 1, depth + 1, trail);
       return k.cost < INF ? { cost: k.cost + short * 5, run: k.run } : k;
     }
     // Anything in a snare already?
@@ -563,7 +563,7 @@ export class Bot {
       if (n > 0 && !out.some(x => x[0] === s.id)) out.push([s.id, n]);
     }
     // Loot you will never use: a third axe, a spare mail.
-    for (const id of ['iron_mail', 'stone_axe', 'stone_knife', 'stone_hammer', 'ingot']) if (this.have(id) > (id === 'ingot' ? 6 : 2)) out.push([id, 1]);
+    for (const id of ['iron_mail', 'stone_axe', 'bone_knife', 'stone_hammer', 'ingot']) if (this.have(id) > (id === 'ingot' ? 6 : 2)) out.push([id, 1]);
     return out;
   }
   dealAt(c) {
@@ -684,7 +684,7 @@ export class Bot {
     const w = weaponsCarried(s);
     const has = id => w.includes(id);
     let n = 1;
-    if (has('staff') || has('stone_knife')) n = 1.6;
+    if (has('staff') || has('bone_knife')) n = 1.6;
     if (has('stone_axe') || has('stone_hammer') || has('pickaxe')) n = 2.2;
     if (has('spear')) n = 2.8;
     if (has('iron_axe') || has('iron_hammer')) n = 3.4;
@@ -829,7 +829,7 @@ export class Bot {
     if (fieldsOf(this.map, s).length < 2 && this.lvl('homesteading') >= 1) add('field', () => this.sowField());
     if (tool) add('trust2', () => this.befriend(Math.min(4, 1 + Math.floor(this.day / 3))));
     add('way1', () => this.learn(this.wayOrder[0]));
-    for (const w of this.wayOrder) { const t = { axe: 'stone_axe', hammer: 'stone_hammer', knife: 'stone_knife' }[w]; if (s.ways[w] && !s.stats.made?.[t]) add(w, () => this.get(t, 1)); }
+    for (const w of this.wayOrder) { const t = { axe: 'stone_axe', hammer: 'stone_hammer', knife: 'bone_knife' }[w]; if (s.ways[w] && !s.stats.made?.[t]) add(w, () => this.get(t, 1)); }
     if (fed < 16) add('eat more', () => this.food());
     if (this.lvl('woodcrafting') >= 1 && s.ways.knife) add('spear', () => this.get('spear', 1));
     if (tool && this.s.gold < 24 && this.villages(true).some(c => jobs.canWork(s, c).ok)) add('work', () => this.earn());
@@ -862,7 +862,7 @@ export class Bot {
   roof() {
     const plans = [];
     if (this.lvl('homesteading') >= 2) plans.push(this.putUp('hut', 0, [], { best: c => this.homeWorth(c) }));
-    if (this.lvl('homesteading') >= 1 && (this.s.ways.knife || countItem(this.s, 'stone_knife'))) {
+    if (this.lvl('homesteading') >= 1 && (this.s.ways.knife || countItem(this.s, 'bone_knife'))) {
       const t = this.get('tent', 1);
       plans.push(t.run ? t : { cost: 1, run: () => { const c = this.sim.near(1, x => TERRAIN[x.terrain]?.walk && !x.feature && x.terrain !== 'path').find(x => this.sim.pitchTent(x).ok); if (c) this.mark('tent'); return this.did({ ok: !!c }, 'tent'); } });
     }
@@ -1004,8 +1004,8 @@ export class Bot {
     const home = this.larders().find(c => distance(c.q, c.r, this.p.q, this.p.r) <= 1);
     const iron = id => this.have(id) > 0;
     const most = {
-      reed: 4, branch: 8, stone: 6, clay: 6, flint: 2, berries: 10, cord: 4, herb: 4, grain: 14, beans: 6, log: 5, fish: 3, meat: 3, honey: 2, hide: 4, pumpkin: 2, meal: 8, bread: 8,
-      stone_axe: iron('iron_axe') ? 0 : 2, stone_hammer: iron('iron_hammer') ? 0 : 1, stone_knife: 1, staff: iron('spear') || iron('bow') ? 0 : 1, wood_tongs: iron('iron_tongs') ? 0 : 1,
+      reed: 4, branch: 8, stone: 6, clay: 6, flint: 2, berries: 10, cord: 4, herb: 4, grain: 14, beans: 6, log: 5, fish: 3, meat: 3, honey: 2, hide: 4, pumpkin: 2, meal: 8, bread: 8, bone: this.lvl('homesteading') >= 3 ? 3 : 2, axe_head: iron('iron_axe') ? 0 : 1, whetstone: 1,
+      stone_axe: iron('iron_axe') ? 0 : 2, stone_hammer: iron('iron_hammer') ? 0 : 1, bone_knife: 1, staff: iron('spear') || iron('bow') ? 0 : 1, wood_tongs: iron('iron_tongs') ? 0 : 1,
       basket: 0, fishing_rod: 1, egg: 6, pot: 1, iron_tongs: 1, iron_hammer: 1, iron_axe: 1, pickaxe: 1, spear: 1, bow: iron('yew_bow') ? 0 : 1, saw: 1, brick: 8, block: 6, plank: 6, salve: 4, cake: 2, ore: 6, ingot: 6,
     };
     const shed = (id, keep) => {
@@ -1017,7 +1017,7 @@ export class Bot {
     };
     for (const id in most) if (this.have(id) > most[id]) shed(id, most[id]);
     // Still full: whole kinds of thing. At home, all that is not for today; abroad, what can be had anywhere.
-    const rest = home ? ['reed', 'clay', 'brick', 'block', 'plank', 'hide', 'ore', 'ingot', 'herb', 'log', 'saw', 'fishing_rod', 'pot', 'honey', 'beans', 'cord', 'stone'] : ['fishing_rod', 'reed', 'fish', 'pumpkin', 'beans', 'honey', 'berries', 'flint', 'clay'];
+    const rest = home ? ['bone', 'axe_head', 'reed', 'clay', 'brick', 'block', 'plank', 'hide', 'ore', 'ingot', 'herb', 'log', 'saw', 'fishing_rod', 'pot', 'honey', 'beans', 'cord', 'stone'] : ['axe_head', 'fishing_rod', 'bone', 'reed', 'fish', 'pumpkin', 'beans', 'honey', 'berries', 'flint', 'clay'];
     for (const id of rest) { if (freeSlots(s) >= (home ? 7 : want)) break; if (this.have(id)) shed(id, 0); }
   }
   wearBest() {
@@ -1057,7 +1057,7 @@ export class Bot {
   watch() {
     const { s } = this;
     for (const b of s.built) { if (b.item === 'campfire') this.mark('first fire'); if (['hut', 'tent_set', 'cave', 'house'].includes(b.item)) this.mark('home'); if (['stone_furnace', 'brick_furnace'].includes(b.item)) this.mark('furnace'); if (b.item === 'field') this.mark('field'); if (b.item === 'house') this.mark('house'); if (b.item === 'ladder') this.mark('ladder'); if (b.item === 'coop') this.mark('coop'); }
-    for (const id of ['stone_axe', 'stone_hammer', 'stone_knife']) if (countItem(s, id)) this.mark('first tool');
+    for (const id of ['stone_axe', 'stone_hammer', 'bone_knife']) if (countItem(s, id)) this.mark('first tool');
     if (s.stats.made?.ingot) this.mark('ingot');
     if (countItem(s, 'iron_hammer') || countItem(s, 'iron_axe') || countItem(s, 'sword')) this.mark('iron');
     if (countItem(s, 'dog')) this.mark('dog');

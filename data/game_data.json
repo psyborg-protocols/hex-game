@@ -132,6 +132,14 @@
       "icon": "icons/clay.svg",
       "desc": "River clay. I could probably shape a pot out of this..."
     },
+    "bone": {
+      "id": "bone",
+      "name": "Bone",
+      "kind": "raw",
+      "stack": 20,
+      "icon": "icons/bone.svg",
+      "desc": "A long bone, picked clean. It would hold an edge, or make a hook."
+    },
     "hide": {
       "id": "hide",
       "name": "Hide",
@@ -189,6 +197,14 @@
       "icon": "icons/ingot.svg",
       "desc": "Iron. It took everything I know to get this."
     },
+    "axe_head": {
+      "id": "axe_head",
+      "name": "Axe Head",
+      "kind": "material",
+      "stack": 5,
+      "icon": "icons/axe_head.svg",
+      "desc": "The head is the hard part. Tied to a branch, it is an axe again."
+    },
     "lime": {
       "id": "lime",
       "name": "Lime",
@@ -240,7 +256,7 @@
     },
     "broth": {
       "id": "broth",
-      "name": "Herb Broth",
+      "name": "Bone Broth",
       "kind": "food",
       "stack": 10,
       "icon": "icons/broth.svg",
@@ -257,19 +273,19 @@
       "heal": 5,
       "desc": "For wounds. I will use it when I need it."
     },
-    "stone_knife": {
-      "id": "stone_knife",
-      "name": "Flint Knife",
+    "bone_knife": {
+      "id": "bone_knife",
+      "name": "Bone Knife",
       "kind": "tool",
       "stack": 1,
-      "icon": "icons/stone_knife.svg",
+      "icon": "icons/bone_knife.svg",
       "slot": "hand",
       "weapon": {
         "dmg": 1,
         "open": 5,
         "wears": true
       },
-      "desc": "A keen flint knife. It will take a hide off whole."
+      "desc": "Bone, ground thin and bound to a handle. It will take a hide off whole."
     },
     "stone_axe": {
       "id": "stone_axe",
@@ -551,7 +567,7 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/whetstone.svg",
-      "desc": "A keen edge lasts longer, and bites deeper."
+      "desc": "An iron edge starts on this. Any edge I have lasts longer for it."
     },
     "dog": {
       "id": "dog",
@@ -786,6 +802,7 @@
     "stone": 1,
     "flint": 2,
     "clay": 1,
+    "bone": 2,
     "hide": 4,
     "ore": 7,
     "cord": 1,
@@ -794,13 +811,14 @@
     "brick": 1,
     "ingot": 20,
     "lime": 6,
+    "axe_head": 5,
     "meal": 5,
     "bread": 3,
     "stew": 9,
     "cake": 7,
     "broth": 7,
     "salve": 9,
-    "stone_knife": 7,
+    "bone_knife": 7,
     "stone_axe": 9,
     "stone_hammer": 8,
     "fishing_rod": 6,
@@ -859,7 +877,7 @@
       },
       "xp": 3,
       "tools": [
-        "stone_knife"
+        "bone_knife"
       ]
     },
     "basket": {
@@ -882,8 +900,9 @@
       "skill": "woodcrafting",
       "level": 1,
       "inputs": {
-        "branch": 2,
-        "cord": 1
+        "branch": 1,
+        "cord": 1,
+        "bone": 1
       },
       "output": {
         "fishing_rod": 1
@@ -920,6 +939,21 @@
       "xp": 5,
       "way": "axe"
     },
+    "haft_axe": {
+      "id": "haft_axe",
+      "name": "Tie On an Axe Head",
+      "skill": "woodcrafting",
+      "level": 0,
+      "inputs": {
+        "axe_head": 1,
+        "branch": 1,
+        "cord": 1
+      },
+      "output": {
+        "stone_axe": 1
+      },
+      "xp": 1
+    },
     "spear": {
       "id": "spear",
       "name": "Spear",
@@ -935,7 +969,7 @@
       },
       "xp": 6,
       "tools": [
-        "stone_knife"
+        "bone_knife"
       ]
     },
     "split_planks": {
@@ -1020,7 +1054,7 @@
       "xp": 12,
       "tools": [
         [
-          "stone_knife",
+          "bone_knife",
           "iron_axe",
           "stone_axe"
         ]
@@ -1122,21 +1156,6 @@
         "cart": 1
       },
       "xp": 20
-    },
-    "stone_knife": {
-      "id": "stone_knife",
-      "name": "Flint Knife",
-      "skill": "stoneworking",
-      "level": 0,
-      "inputs": {
-        "flint": 2,
-        "branch": 1
-      },
-      "output": {
-        "stone_knife": 1
-      },
-      "xp": 5,
-      "way": "knife"
     },
     "stone_hammer": {
       "id": "stone_hammer",
@@ -1241,15 +1260,15 @@
       "id": "whetstone",
       "name": "Whetstone",
       "skill": "stoneworking",
-      "level": 3,
+      "level": 1,
       "inputs": {
-        "block": 1,
+        "stone": 2,
         "flint": 1
       },
       "output": {
         "whetstone": 1
       },
-      "xp": 12
+      "xp": 6
     },
     "shrine": {
       "id": "shrine",
@@ -1346,6 +1365,27 @@
         ]
       ]
     },
+    "bone_knife": {
+      "id": "bone_knife",
+      "name": "Bone Knife",
+      "skill": "homesteading",
+      "level": 0,
+      "inputs": {
+        "bone": 1,
+        "branch": 1
+      },
+      "output": {
+        "bone_knife": 1
+      },
+      "xp": 5,
+      "way": "knife",
+      "tools": [
+        [
+          "stone",
+          "whetstone"
+        ]
+      ]
+    },
     "field": {
       "id": "field",
       "name": "Sow a Field",
@@ -1374,7 +1414,7 @@
       },
       "xp": 10,
       "tools": [
-        "stone_knife"
+        "bone_knife"
       ]
     },
     "hut": {
@@ -1477,7 +1517,7 @@
       },
       "xp": 9,
       "tools": [
-        "stone_knife"
+        "bone_knife"
       ]
     },
     "brick_furnace": {
@@ -1526,11 +1566,12 @@
     },
     "broth": {
       "id": "broth",
-      "name": "Herb Broth",
+      "name": "Bone Broth",
       "skill": "homesteading",
       "level": 3,
       "inputs": {
-        "herb": 2
+        "herb": 1,
+        "bone": 1
       },
       "output": {
         "broth": 1
@@ -1559,7 +1600,7 @@
       },
       "xp": 12,
       "tools": [
-        "stone_knife"
+        "bone_knife"
       ]
     },
     "coop": {
@@ -1802,7 +1843,8 @@
         [
           "iron_hammer",
           "stone_hammer"
-        ]
+        ],
+        "whetstone"
       ]
     },
     "saw": {
@@ -1880,7 +1922,8 @@
           "stone_furnace"
         ],
         "iron_tongs",
-        "iron_hammer"
+        "iron_hammer",
+        "whetstone"
       ]
     },
     "iron_mail": {
@@ -1957,6 +2000,7 @@
         "Gather stone and flint."
       ],
       "1": [
+        "A whetstone: an iron edge wants one.",
         "Dress stone into blocks, with a hammer."
       ],
       "2": [
@@ -1964,7 +2008,7 @@
         "Split planks with wedges, without an axe."
       ],
       "3": [
-        "Stone walls. A whetstone.",
+        "Stone walls.",
         "Mend the old bridge. The footings of a house."
       ],
       "4": [
@@ -1977,7 +2021,8 @@
     },
     "homesteading": {
       "0": [
-        "Light a fire anywhere. Roast meat and fish."
+        "Light a fire anywhere. Roast meat and fish.",
+        "A bone knife, once you know the way of it."
       ],
       "1": [
         "Read the Land: your Mind now sees what the ground is hiding.",
@@ -1990,7 +2035,7 @@
       ],
       "3": [
         "Turn the hearth into a Brick Furnace.",
-        "Sweet cake, herb broth, hide armour."
+        "Sweet cake, bone broth, hide armour."
       ],
       "4": [
         "Make the hut a house, and someone comes to live there."
@@ -2011,10 +2056,10 @@
         "Smelt iron. Iron tongs, iron hammer."
       ],
       "3": [
-        "Iron axe, saw, pickaxe."
+        "Saw and pickaxe. An iron axe, with a whetstone to edge it."
       ],
       "4": [
-        "Sword and mail."
+        "Mail. A sword, with a whetstone."
       ],
       "5": [
         "One ingot more from every smelt."
@@ -2120,7 +2165,8 @@
         "stone_hammer"
       ],
       "hires": {
-        "pickaxe": 6
+        "pickaxe": 6,
+        "whetstone": 2
       },
       "teaches": "hammer",
       "spot": "the yard"
@@ -2152,7 +2198,7 @@
         "herb",
         "salve",
         "honey",
-        "stone_knife",
+        "bone_knife",
         "cloak",
         "skep"
       ],
@@ -2181,7 +2227,8 @@
       "only": "bellows",
       "amenities": [
         "stone_furnace",
-        "iron_tongs"
+        "iron_tongs",
+        "whetstone"
       ],
       "hires": {
         "iron_hammer": 4
@@ -2297,7 +2344,7 @@
             "bow": 1
           },
           "lend": [
-            "stone_knife"
+            "bone_knife"
           ]
         }
       }

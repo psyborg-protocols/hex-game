@@ -7,6 +7,7 @@
 
 import { loadTileset, isWater, variantFor } from './world/tileset.js';
 import { loadDecor, BAKED_SHEETS } from './render/decor.js';
+import { loadWorks } from './render/works.js';
 import { generateWorld } from './world/worldgen.js';
 import { findPath, isBridged } from './world/pathfinding.js';
 import { pickHex, pointInHex, tileCenter, traceTopFace, distance, neighbors, columnBaseY, GEOM } from './world/hexgrid.js';
@@ -83,7 +84,7 @@ let running = null;      // the game on screen: { stop() }
 const STAGE = typeof document !== 'undefined' ? document.getElementById('stage')?.outerHTML : '';
 
 async function loadAssets() {
-  const [tileset, decor] = await Promise.all([loadTileset(), loadDecor()]);
+  const [tileset, decor] = await Promise.all([loadTileset(), loadDecor(), loadWorks()]);
   const res = { images: tileset.images, decor, resolvers: tileset.resolvers, index: tileset.index };
   res.masks = makeMasks(res);
   return res;
@@ -257,6 +258,8 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       case 'surprise': return strikeFirst(unit, o.how);
       case 'hunt': return hunt(o);
       case 'feedDog': player.faceToward(o.q, o.r); player.triggerAction('forage', 0.55); return did(sim.feedDog(o.unit));
+      case 'haft': return timed('Binding it on', 800, 'build', () => game.doCraft('haft_axe'));
+      case 'sharpen': return timed('Sharpening', 700, 'build', () => did(sim.sharpen(), { tone: 'good' }));
       case 'insight': return game.ui.openPanel('insight');
       case 'trade': return game.doTrade(o.col, { open: 'market' });
       case 'visit': return game.doTrade(o.col);

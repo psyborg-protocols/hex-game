@@ -18,7 +18,7 @@ function gamble(state, recipe, check) {
   if (recipe.way) {
     const f = failChance(state, recipe.way);
     const g = state.ways?.[recipe.way]?.grade || 0;
-    return f > 0 ? `<span class="gamble">It may break in the making: ${percent(f)}. Each try, I get better.</span>` : `<span class="dim">${escapeHtml(gradeWords(g))}</span>`;
+    return f > 0 ? `<span class="gamble">It may break in the making: ${percent(f)}. Each try, I get better.</span>` : `<span class="dim">${escapeHtml(gradeWords(g, recipe.id))}</span>`;
   }
   if (recipe.cracks) {
     const at = check.toolPlan?.[0];

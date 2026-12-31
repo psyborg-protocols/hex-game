@@ -19,7 +19,7 @@ import { RECIPES, WAYS } from '../../data/game_data.js';
 import { isBuilding, BUILD_REACH, builtNear, hasBuilt, itemName, isFree } from './state.js';
 import { countItem, hasRoomFor, addItem, removeItem, canSpend, spend, hasSeenItem, lentCount } from './inventory.js';
 import { learnWork, levelOf, skillName, knowsGreenWood } from './skills.js';
-import { knowsWay, tryMake, useTool, wears, crackChance } from './ways.js';
+import { knowsWay, tryMake, useTool, wears, crackChance, isDull, grindstone, readyKnife, tieOn, KNIFE } from './ways.js';
 import { TUNING as T } from './tuning.js';
 
 const ANY = { next: Math.random };
@@ -144,6 +144,7 @@ export function checkRecipe(state, recipeId, ctx = {}, extraCost = null) {
     const fill = fillToolSlot(state, slot, ctx);
     if (fill) toolPlan.push(fill);
     else reasons.push(`Needs ${slot.map(itemName).join(' or ')}${slot.some(isBuilding) ? ' nearby' : ''}.`);
+    if (fill?.id === KNIFE && fill.via === 'carried' && isDull(state) && !grindstone(state)) reasons.push('The knife is dull. It wants a stone.');
   }
   for (const group of needGroups(recipe)) {
     if (!group.some(req => meetsRequirement(state, req))) reasons.push(`Needs ${group.map(describeRequirement).join(' or ')}.`);
@@ -182,10 +183,15 @@ export function craft(state, recipeId, ctx = {}, extraCost = null, rng = ANY) {
 
   // Tools wear, and green-wood tongs char.
   const broke = [];
+  let dulled = false;
   if (!free) {
     for (const t of toolPlan) {
       if (t.via !== 'carried') continue;
-      if (wears(t.id) && useTool(state, t.id, rng, recipe.id === 'cut_block' ? 1 : 0.5)) broke.push(t.id);
+      // A dull knife gets its edge back first: the stone is in the pack anyway.
+      if (t.id === KNIFE) readyKnife(state);
+      const wore = wears(t.id) && useTool(state, t.id, rng, recipe.id === 'cut_block' ? 1 : 0.5);
+      if (wore?.broke) broke.push(t.id);
+      if (wore?.dull) dulled = true;
       if (t.id === 'wood_tongs') {
         state.tongsUsed = (state.tongsUsed || 0) + 1;
         if (state.tongsUsed >= T.greenTongsUses) { state.tongsUsed = 0; removeItem(state, 'wood_tongs', 1); broke.push('wood_tongs'); }
@@ -205,6 +211,8 @@ export function craft(state, recipeId, ctx = {}, extraCost = null, rng = ANY) {
       // The stone is still a stone, or some of it is.
       for (const [id, qty] of Object.entries(inputs)) if (qty >= 2) addItem(state, id, Math.floor(qty / 2));
     }
+  } else if (recipe.id === 'haft_axe') {
+    tieOn(state);
   } else if (recipe.cracks) {
     const at = toolPlan[0];
     const where = at?.via === 'village' ? 'village' : at?.id || 'campfire';
@@ -225,7 +233,7 @@ export function craft(state, recipeId, ctx = {}, extraCost = null, rng = ANY) {
   }
   // Failing teaches too: a tool that broke as much as one that did not.
   const levelsGained = learnWork(state, recipe.skill, work, failed === 'cracked' ? recipe.xp / 2 : recipe.xp);
-  return { ok: true, recipe, produced, failed, grade, broke, levelsGained, isBuild, toolPlan, effect: recipe.effect || null, fee: check.fee };
+  return { ok: true, recipe, produced, failed, grade, broke, dulled, levelsGained, isBuild, toolPlan, effect: recipe.effect || null, fee: check.fee };
 }
 
 /** Recipes by skill, in level order, for the panel. */

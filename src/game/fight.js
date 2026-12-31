@@ -424,7 +424,10 @@ export function beat(world, state, player, a, rng) {
       if (w.stun && !target.steady) { target.intent = { kind: 'recover', cells: [], dazed: true }; target.steady = 2; events.push({ type: 'stun', id: target.id }); }
       if (w.push && !HEAVY.has(target.kind)) push(map, state, player, target, events);
     }
-    if (a.do === 'strike' && w.id && wears(w.id) && useTool(state, w.id, rng, 0.5)) events.push({ type: 'broke', item: w.id });
+    if (a.do === 'strike' && w.id && wears(w.id)) {
+      const wore = useTool(state, w.id, rng, 0.5);
+      if (wore) events.push(wore.dull ? { type: 'dulled', item: w.id } : { type: 'broke', item: w.id, left: wore.left });
+    }
   } else if (a.do === 'guard') guard = true;
 
   // --- those with you -----------------------------------------------------
@@ -638,7 +641,7 @@ function resolve(world, state, player, u, you, events, rng) {
 }
 
 /** Can a wild dog be won over from here? Mind 2, and something it would eat. */
-export const DOG_LIKES = ['meat', 'fish', 'meal'];
+export const DOG_LIKES = ['bone', 'meat', 'fish', 'meal'];
 export function canFeed(state, player, u) {
   return u?.kind === 'wild_dog' && levelOf(state, 'mind') >= 2 && distance(u.q, u.r, player.q, player.r) <= 3
     && !countItem(state, 'dog') && DOG_LIKES.some(id => countItem(state, id) > 0);

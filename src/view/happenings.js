@@ -9,6 +9,7 @@
 import { itemName, ITEMS, isNight } from '../game/state.js';
 import { lootText } from '../game/drops.js';
 import { skillName } from '../game/skills.js';
+import { countItem } from '../game/inventory.js';
 import { jobOf, milestoneLine } from '../game/jobs.js';
 import { chime } from '../ui/chime.js';
 import { FIND_WORDS } from '../game/thoughts.js';
@@ -78,7 +79,8 @@ export function happenings(g) {
         case 'shrine': levels('mind', e.levels); if (e.finds && !quiet) say('The shrine kept watch. There is more in the ground round it than I had seen.', { ms: 5200 }); break;
 
         // ------------------------------------------------------ your things
-        case 'broke': later(wait, () => { say(`The ${itemName(e.item).toLowerCase()} comes apart in my hands.`, { tone: 'bad', ms: 4600 }); chime('tick', 0.06); }); break;
+        case 'broke': later(wait, () => { say(e.left === 'head' ? 'The binding gives way. I still have the head, and the handle.' : e.left === 'handle' ? 'The head flies off, and I do not see where. I still have the handle.' : `The ${itemName(e.item).toLowerCase()} comes apart in my hands.`, { tone: 'bad', ms: 5200 }); chime('tick', 0.06); }); break;
+        case 'dulled': later(wait, () => say(countItem(state, 'stone') || countItem(state, 'whetstone') ? 'The knife has gone dull. I should put an edge on it.' : 'The knife has gone dull. Any stone would put the edge back.', { ms: 5200 })); break;
         case 'stung': float(me, `\u2212${e.dmg} stung!`, 'bad'); say('No smoke, and they knew it. Next time, a fire first.', { ms: 5200 }); break;
         case 'loot': {
           const text = lootText(e);

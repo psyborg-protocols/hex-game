@@ -10,7 +10,8 @@
 
 import { ITEMS } from './state.js';
 import { levelOf } from './skills.js';
-import { gradeWords, toolInHand, wears } from './ways.js';
+import { countItem } from './inventory.js';
+import { gradeWords, toolInHand, wears, isDull, KNIFE } from './ways.js';
 
 const done = (s, key) => (s?.stats?.[key] || 0) > 0;
 const made = (s, id) => (s?.stats?.made?.[id] || 0) > 0;
@@ -35,7 +36,8 @@ export function itemWords(state, id) {
   const say = WORDS[id];
   const line = say ? say(state) : (ITEMS[id]?.desc || '');
   const tool = state?.grades && wears(id) ? toolInHand(state, id) : null;
-  return tool ? `${line} ${gradeWords(tool.g)}` : line;
+  if (id === KNIFE && state?.inventory && countItem(state, KNIFE) && isDull(state)) return 'It has gone dull. It tears more than it cuts. Any stone will bring the edge back, and I keep the stone.';
+  return tool ? `${line} ${gradeWords(tool.g, id)}` : line;
 }
 
 // What is spoken of by the lump and not by the piece.

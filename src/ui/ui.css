@@ -1022,6 +1022,18 @@ button.well:hover, button.well:focus-visible {
   text-shadow: 1px 1px 0 #000;
   pointer-events: none;
 }
+/* A knife gone dull: the shine is off it, and there is a stone in the corner to say what it wants. */
+.well.dull img, .bar-button.dull img { filter: saturate(0.35) brightness(0.72); }
+.well.dull::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  width: 14px;
+  height: 14px;
+  background: url('../../icons/stone.svg') center / contain no-repeat;
+  image-rendering: pixelated;
+}
 /* Lent: a blue ribbon across the corner. */
 .well.lent::after {
   content: '';

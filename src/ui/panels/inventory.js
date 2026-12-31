@@ -19,6 +19,7 @@ import {
 } from '../../game/inventory.js';
 import { escapeHtml } from '../ui.js';
 import { itemWords } from '../../game/item_words.js';
+import { isDull, KNIFE } from '../../game/ways.js';
 import { sellPrice } from '../../game/economy.js';
 
 const SLOT_LABELS = Object.fromEntries(WORN_SLOTS.map(s => [s.id, s.label]));
@@ -148,7 +149,7 @@ export const packDock = {
     const wornRow = WORN_SLOTS.map(s => {
       const id = worn[s.id];
       return id
-        ? `<button type="button" class="well worn" data-worn-slot="${s.id}" data-item="${id}" aria-label="${escapeHtml(ITEMS[id]?.name || id)}, worn">${itemImg(id)}</button>`
+        ? `<button type="button" class="well worn${id === KNIFE && isDull(state) ? ' dull' : ''}" data-worn-slot="${s.id}" data-item="${id}" aria-label="${escapeHtml(ITEMS[id]?.name || id)}, worn">${itemImg(id)}</button>`
         : `<div class="well worn empty" title="${escapeHtml(SLOT_LABELS[s.id])}">${img(ITEMS[WORN_HINT[s.id]]?.icon, 'px hint')}</div>`;
     }).join('');
 
@@ -160,7 +161,7 @@ export const packDock = {
       // At a market, what each thing fetches, on a tag in its corner.
       const price = market && !lent ? sellPrice(market.feature, slot.id) : 0;
       const saved = ITEMS[slot.id]?.dish && state.keepDish === slot.id ? ' saved' : '';
-      return `<button type="button" class="well${food}${saved}${lent ? ' lent' : ''}${i >= cap ? ' over' : ''}${market ? ' selling' : ''}" data-pack-index="${i}" data-item="${slot.id}" aria-label="${escapeHtml(ITEMS[slot.id]?.name || slot.id)}${slot.qty > 1 ? `, ${slot.qty}` : ''}">
+      return `<button type="button" class="well${food}${saved}${lent ? ' lent' : ''}${slot.id === KNIFE && isDull(state) ? ' dull' : ''}${i >= cap ? ' over' : ''}${market ? ' selling' : ''}" data-pack-index="${i}" data-item="${slot.id}" aria-label="${escapeHtml(ITEMS[slot.id]?.name || slot.id)}${slot.qty > 1 ? `, ${slot.qty}` : ''}">
         ${itemImg(slot.id)}${slot.qty > 1 ? `<span class="qty">${slot.qty}</span>` : ''}${price ? `<span class="sell-tag">${price}</span>` : ''}</button>`;
     };
 

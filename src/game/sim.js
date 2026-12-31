@@ -29,6 +29,8 @@ import * as animals from './animals.js';
 import * as places from './places.js';
 import * as sleep from './sleep.js';
 import * as ways from './ways.js';
+import { KNIFE, hidesFrom, readyKnife, useTool, grindstone, isDull } from './ways.js';
+import { TUNING } from './tuning.js';
 import { note, answer } from './journal.js';
 import { addDrop, dropAt, pickUp } from './drops.js';
 import { spendMoveStep, spendAction, addTurnProgress, advanceTurn } from './turns.js';
@@ -206,6 +208,16 @@ export class Sim {
     this.passAction(1);
     return res;
   }
+  /** Put the edge back on the knife. The stone is still a stone. */
+  sharpen() {
+    if (this.state.fight) return no('Not now.');
+    const on = grindstone(this.state);
+    if (!countItem(this.state, KNIFE) || !on) return no('I need a stone to put an edge on it.');
+    spend(this.state, TUNING.sharpenCost);
+    ways.sharpen(this.state);
+    this.passAction(0.5);
+    return { ok: true, message: on === 'whetstone' ? 'A few strokes on the whetstone, and it bites again.' : 'I work the edge back on a stone.' };
+  }
   shake() {
     const res = actions.shakeTree(this.world, this.state, this.player);
     if (res.ok) this.passAction(0.5);
@@ -215,7 +227,8 @@ export class Sim {
   after(res) {
     if (res.changed?.length) this.emit({ type: 'art', columns: res.changed });
     if (res.column) this.emit({ type: 'built', q: res.column.q, r: res.column.r });
-    for (const id of res.broke || []) this.emit({ type: 'broke', item: id });
+    for (const b of res.broke || []) this.emit(b.broke ? { type: 'broke', item: b.broke, left: b.left } : { type: 'broke', item: b });
+    if (res.dulled) this.emit({ type: 'dulled', item: KNIFE });
     if (res.levels?.length) this.emit({ type: 'levels', skill: res.skill, levels: res.levels });
     if (res.stung) this.emit({ type: 'stung', dmg: res.stung });
   }
@@ -234,6 +247,7 @@ export class Sim {
     const res = craft(this.state, id, this.ctx(), null, this.rng);
     if (!res.ok) return { ...res, message: res.reasons[0] };
     for (const b of res.broke) this.emit({ type: 'broke', item: b });
+    if (res.dulled) this.emit({ type: 'dulled', item: KNIFE });
     this.learned(res.recipe.skill, res.levelsGained);
     if (res.effect === 'feast') this.feast();
     this.passAction(res.recipe.level >= 3 ? 2 : 1);
@@ -502,7 +516,7 @@ export class Sim {
       if (this.state.fight && !fight.foes(this.state).length) fight.endFight(this.state);
       addItem(this.state, 'dog', 1);
       this.emit({ type: 'tamed' });
-      note(this.state, 'dog', 'It took the meat out of my hand, and then it did not go away.', { done: true });
+      note(this.state, 'dog', `It took the ${itemName(food).toLowerCase()} out of my hand, and then it did not go away.`, { done: true });
     } else if (this.state.fight) { const r = fight.beat(this.world, this.state, this.player, { do: 'wait' }, this.rng); this.fought(r); }
     return { ok: true, won, message: won ? 'It eats, and looks at me, and stays.' : 'It takes it, and backs off with its teeth showing.' };
   }
@@ -552,7 +566,9 @@ export class Sim {
     const u = e.unit;
     if (u.faction === 'ally') return;
     if (u.faction === 'raider') this.state.stats.kills += 1;
-    const loot = raiders.spoilsOf(u, this.rng, countItem(this.state, 'stone_knife') > 0);
+    let skinned = false;
+    const loot = raiders.spoilsOf(u, this.rng, n => { readyKnife(this.state); const got = hidesFrom(this.state, n); skinned ||= got > 0; return got; });
+    if (skinned && useTool(this.state, KNIFE, this.rng)?.dull) this.emit({ type: 'dulled', item: KNIFE });
     const at = this.map.get(u.q, u.r) && !isWater(this.map.get(u.q, u.r).terrain) || isBridged(this.map, u) ? u : this.player;
     addDrop(this.state, at.q, at.r, loot);
     e.loot = loot;

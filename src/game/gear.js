@@ -9,9 +9,11 @@ import { ITEMS } from '../../data/game_data.js';
 import { BASE_MAX_HP, SKILLS, WORN_SLOTS } from './state.js';
 import { countItem, ensureWorn, dishToday } from './inventory.js';
 import { levelOf } from './skills.js';
+import { isDull, KNIFE } from './ways.js';
+import { TUNING as T } from './tuning.js';
 
 /** Weapons a whetstone can sharpen. */
-const EDGED = new Set(['stone_knife', 'stone_axe', 'iron_axe', 'pickaxe', 'sword', 'spear']);
+const EDGED = new Set(['bone_knife', 'stone_axe', 'iron_axe', 'pickaxe', 'sword', 'spear']);
 
 const FISTS = { id: null, name: 'Fists', dmg: 1, open: 2, reach: 1 };
 
@@ -19,6 +21,7 @@ const FISTS = { id: null, name: 'Fists', dmg: 1, open: 2, reach: 1 };
 export function weaponOf(state, id = ensureWorn(state).hand) {
   const w = id && ITEMS[id]?.weapon;
   if (!w) return FISTS;
+  if (id === KNIFE && isDull(state)) return { reach: 1, ...w, id, name: ITEMS[id].name, open: T.dullOpen, dull: true };
   const keen = EDGED.has(id) && countItem(state, 'whetstone') > 0 ? 1 : 0;
   return { reach: 1, ...w, id, name: ITEMS[id].name, open: (w.open ?? w.dmg + 1) + keen };
 }

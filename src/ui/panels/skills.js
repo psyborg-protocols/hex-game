@@ -18,7 +18,7 @@ function wanting(state, skill) {
 
 const waysKnown = state => Object.entries(state.ways || {}).map(([id, w]) => {
   const way = WAYS[id];
-  return `<li><img class="px" src="${way.icon}" alt=""> <b>${escapeHtml(way.name)}</b> <span class="dim">${w.how === 'own' ? 'worked out' : 'shown'}. ${escapeHtml(gradeWords(w.grade))}</span></li>`;
+  return `<li><img class="px" src="${way.icon}" alt=""> <b>${escapeHtml(way.name)}</b> <span class="dim">${w.how === 'own' ? 'worked out' : 'shown'}. ${escapeHtml(gradeWords(w.grade, way.makes))}</span></li>`;
 }).join('');
 
 export const skillsPanel = {

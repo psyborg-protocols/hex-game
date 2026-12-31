@@ -26,7 +26,8 @@ function sources(id) {
     for (const [t, y] of Object.entries(h.bonus || {})) if (id in y && !(id in h.yields)) out.push({ how: `harvest:${h.id}+${t}`, skill: h.skill, tool: t });
   }
   if (['stone', 'ore'].includes(id)) out.push({ how: 'crack rock with fire', skill: 'homesteading', tool: '' });
-  if (['meat', 'hide'].includes(id)) out.push({ how: 'hunt', skill: 'homesteading', tool: '' });
+  if (id === 'axe_head') out.push({ how: 'an axe that came apart', skill: 'woodcrafting', tool: 'stone_axe' });
+  if (['meat', 'hide', 'bone'].includes(id)) out.push({ how: 'hunt', skill: 'homesteading', tool: '' });
   for (const r of all) if (id in r.output) out.push({ how: `make:${r.id}`, skill: r.skill, level: r.level, tool: JSON.stringify([r.tools || [], r.inputs]) });
   for (const c of Object.values(CROPS)) if (c.item === id) out.push({ how: 'farm', skill: 'homesteading', tool: '' });
   for (const [k, v] of Object.entries(VILLAGE_KINDS)) if (v.sells.includes(id)) out.push({ how: `buy:${k}`, skill: 'gold', tool: k });
@@ -97,7 +98,7 @@ test('no two routes to a thing are the same route', () => {
 
 test('every gate has at least two keys, and they turn in different hands', () => {
   const kinds = id => new Set(sources(id).map(s => s.skill));
-  for (const id of ['cord', 'plank', 'block', 'hearth', 'ingot', 'ore', 'stone', 'hide', 'boat', 'pickaxe', 'iron_axe', 'iron_tongs', 'iron_hammer', 'saw', 'sword', 'stone_axe', 'stone_hammer', 'stone_knife', 'shield', 'clay']) {
+  for (const id of ['cord', 'plank', 'block', 'hearth', 'ingot', 'ore', 'stone', 'hide', 'boat', 'pickaxe', 'iron_axe', 'iron_tongs', 'iron_hammer', 'saw', 'sword', 'stone_axe', 'stone_hammer', 'bone_knife', 'shield', 'clay']) {
     ok(sources(id).length >= 2, `${id}: one way only (${sources(id).map(s => s.how)})`);
   }
   for (const id of ['hearth', 'plank', 'ore', 'stone', 'iron_tongs', 'boat']) ok(kinds(id).size >= 2, `${id}: every way leads through ${[...kinds(id)]}`);
@@ -139,6 +140,7 @@ function reach({ ways, village = false, places = [] }) {
     if (lv.homesteading >= 2 && have.has('campfire')) { have.add('ore'); have.add('stone'); }
     if (lv.homesteading >= 1) for (const c of Object.values(CROPS)) if (have.has(c.item)) work('homesteading', `sow:${c.id}`);
     if (have.has('tent')) have.add('tent_set');
+    if (have.has('stone_axe')) have.add('axe_head');
     for (const r of all) {
       if (r.way && !ways.includes(r.way)) continue;
       if (lv[r.skill] < r.level || !(r.tools || []).every(has) || !(r.needs || []).every(need) || (r.on && !have.has(r.on))) continue;
@@ -165,6 +167,16 @@ test('no first tool is a dead end: with any one of the three you can settle, and
     ok(have.has('ingot'), `${pair}: never iron (${JSON.stringify(lv)})`);
   }
   for (const pair of [['axe', 'hammer'], ['axe', 'knife']]) ok(reach({ ways: pair }).have.has('boat'), `${pair}: no boat`);
+});
+
+test('an iron edge wants a whetstone, and there are three ways to one, none of them behind the hammer', () => {
+  for (const id of ['iron_axe', 'sword']) ok(flat(RECIPES[id].tools).includes('whetstone'), `${id} has an edge`);
+  for (const id of ['iron_hammer', 'iron_tongs', 'pickaxe', 'saw', 'iron_mail']) ok(!flat(RECIPES[id].tools).includes('whetstone'), `${id} has none`);
+  ok(reach({ ways: [] }).have.has('whetstone'), 'you can rub one out yourself, knowing no Way at all');
+  const kinds = Object.values(VILLAGE_KINDS);
+  ok(kinds.some(v => v.hires?.whetstone), 'somebody lends one');
+  ok(kinds.some(v => v.amenities.includes('whetstone')), 'somebody has one standing at the forge');
+  ok(!kinds.some(v => v.sells.includes('whetstone')), 'nobody sells one');
 });
 
 test('the wild path reaches everything but what the villages keep for themselves', () => {

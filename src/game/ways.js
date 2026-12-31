@@ -12,11 +12,16 @@
 // master would have shown you. (That is the iterative mastery of the notes.)
 //
 // So nobody has all three early, and which you take first decides the game.
+//
+// The knife is the odd one out. The axe breaks on you; the knife you look after.
+// It never breaks, in the making or in use: it goes dull, and any stone in the
+// pack puts the edge back, and is still a stone afterwards. Each time you do it
+// you do it a little better, and the edge lasts longer.
 
 import { WAYS } from '../../data/game_data.js';
 import { TUNING as T } from './tuning.js';
 import { levelOf } from './skills.js';
-import { countItem, removeItem, lentCount } from './inventory.js';
+import { countItem, removeItem, addItem, lentCount, spend } from './inventory.js';
 import { isFree } from './state.js';
 
 export { WAYS };
@@ -50,7 +55,7 @@ const capOf = way => (way?.how === 'own' ? T.ownCap : T.taughtCap);
 /** The chance the next one breaks in the making. */
 export function failChance(state, wayId) {
   const w = state.ways?.[wayId];
-  if (!w || w.how === 'taught' || isFree(state)) return 0;
+  if (!w || wayId === 'knife' || w.how === 'taught' || isFree(state)) return 0;
   return Math.max(0, T.failAt0 - T.failPerGrade * w.grade);
 }
 
@@ -80,12 +85,13 @@ export function toolInHand(state, id) {
   return list[0] || null;
 }
 
+export const KNIFE = 'bone_knife';
+
 const WEARS = {
   stone_axe: [T.axeBreak, T.axeBreakPer],
   stone_hammer: [T.hammerBreak, T.hammerBreakPer],
-  stone_knife: [T.knifeBreak, T.knifeBreakPer],
 };
-export const wears = id => id in WEARS;
+export const wears = id => id in WEARS || id === KNIFE;
 
 /** The chance the next stroke breaks it. */
 export function breakChance(state, id) {
@@ -101,22 +107,96 @@ export function breakChance(state, id) {
  * A stroke with it. A tool that is not yours (lent, or hired) is a master's
  * tool, and holds.
  * @param share  how much of a stroke this was (a blow in a fight is half of one)
- * @returns {boolean} whether it broke
+ * @returns {null|{dull:true}|{broke:string, left:?string}} what came of it. A knife goes
+ *   dull. The others break; an axe leaves you its handle, and with luck its head.
  */
 export function useTool(state, id, rng, share = 1) {
-  if (isFree(state) || !WEARS[id] || !countItem(state, id)) return false;
-  if (lentCount(state, id) >= countItem(state, id)) return false;
+  if (isFree(state) || !wears(id) || !countItem(state, id)) return null;
+  if (lentCount(state, id) >= countItem(state, id)) return null;
   const tool = toolInHand(state, id);
+  if (id === KNIFE) {
+    const was = isDull(state);
+    tool.used += share;
+    return !was && isDull(state) ? { dull: true } : null;
+  }
   const broke = rng.next() < breakChance(state, id) * share;
   tool.used += share;
-  if (!broke) return false;
+  if (!broke) return null;
   gradesOf(state, id).shift();
   removeItem(state, id, 1);
+  return { broke: id, left: id === 'stone_axe' ? comesApart(state, tool.g, rng) : null };
+}
+
+// ---------------------------------------------------------------- the axe
+
+/**
+ * An axe comes apart one of two ways. The binding gives, and you have the head
+ * and the handle and want only cord; or the head flies off, and you have the
+ * handle. The head is where the skill went, so it keeps its grade.
+ */
+function comesApart(state, g, rng) {
+  addItem(state, 'branch', 1);
+  if (rng.next() < Math.max(0.1, T.axeHeadLost - T.axeHeadLostPer * g)) return 'handle';
+  if (!addItem(state, HEAD, 1)) return 'handle';
+  gradesOf(state, HEAD).push({ g, used: 0 });
+  return 'head';
+}
+export const HEAD = 'axe_head';
+
+/** The best head you have goes on a new handle, and is as good as it ever was. */
+export function tieOn(state) {
+  const heads = gradesOf(state, HEAD).sort((a, b) => b.g - a.g);
+  gradesOf(state, 'stone_axe').push({ g: heads.shift()?.g ?? T.boughtGrade, used: 0 });
+}
+
+// -------------------------------------------------------------- the knife
+
+/** How many jobs the edge on it lasts. */
+export const edgeOf = state => ((toolInHand(state, KNIFE)?.g ?? 0) * T.knifeEdgePer + T.knifeEdge) / (countItem(state, 'whetstone') ? T.whetstone : 1);
+
+/** A knife that has gone dull. A lent one is a master's, and holds its edge. */
+export function isDull(state) {
+  const tool = !isFree(state) && toolInHand(state, KNIFE);
+  return !!tool && lentCount(state, KNIFE) < countItem(state, KNIFE) && tool.used >= edgeOf(state);
+}
+
+/** Something to put an edge on it with. It is not used up. */
+export const grindstone = state => ['whetstone', 'stone'].find(id => countItem(state, id) > 0) || null;
+
+/** Put the edge back. You learn a little each time it has really gone. */
+export function sharpen(state) {
+  const tool = toolInHand(state, KNIFE);
+  if (!tool || !grindstone(state)) return false;
+  const gone = isDull(state);
+  tool.used = 0;
+  const way = state.ways?.knife;
+  if (way && gone) { way.grade = Math.min(capOf(way), way.grade + 1); tool.g = Math.max(tool.g, way.grade); }
   return true;
 }
 
+/** Before a job: with a stone in the pack a dull knife is seen to first, for a moment's work. */
+export function readyKnife(state) {
+  if (!countItem(state, KNIFE) || !isDull(state) || !sharpen(state)) return false;
+  spend(state, T.sharpenCost);
+  return true;
+}
+
+/** What your knife can take off a beast: 0 with none, less with a dull one, more once you know it well. */
+export function hidesFrom(state, whole) {
+  if (!countItem(state, KNIFE)) return 0;
+  if (isDull(state)) return Math.floor(whole / 2);
+  return whole + (whole > 1 && (toolInHand(state, KNIFE)?.g ?? 0) >= T.knifeThrift ? 1 : 0);
+}
+
 /** How good a tool is, in the Wanderer's words. */
-export function gradeWords(g) {
+export function gradeWords(g, id = '') {
+  if (id === KNIFE) {
+    if (g <= 0) return 'The edge will not last long.';
+    if (g <= 2) return 'It holds an edge better than it did.';
+    if (g <= 4) return 'A decent edge.';
+    if (g <= 7) return 'A good edge. Nothing is wasted.';
+    return 'It could shave a peach.';
+  }
   if (g <= 0) return 'It holds together, just about.';
   if (g <= 2) return 'Better than my first.';
   if (g <= 4) return 'A decent one.';
