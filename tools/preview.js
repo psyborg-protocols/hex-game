@@ -8,6 +8,8 @@ import { draw, SIZE } from './pcanvas.js';
 import { PART1 } from './pixel_art_1.js';
 import { PART2 } from './pixel_art_2.js';
 import { PART3 } from './pixel_art_3.js';
+import { PART4 } from './pixel_art_4.js';
+import { PART5 } from './pixel_art_5.js';
 
 const PAL = {
   k: '#1a1c2c', p: '#5d275d', r: '#b13e53', o: '#ef7d57', y: '#ffcd75',
@@ -53,7 +55,7 @@ export function png(w, h, buf) {
 }
 
 export function renderSheet(names, file, cols = 8, scale = 6, defs = null) {
-  const src = defs || { ...PART1, ...PART2, ...PART3 };
+  const src = defs || { ...PART1, ...PART2, ...PART3, ...PART4, ...PART5 };
   const pad = 6, label = 12;
   const cw = SIZE * scale + pad * 2, ch = SIZE * scale + pad * 2 + label;
   const rows = Math.ceil(names.length / cols);
@@ -91,7 +93,7 @@ export function renderSheet(names, file, cols = 8, scale = 6, defs = null) {
 const [, , out, colsA, scaleA, ...rest] = process.argv;
 // only act as a CLI when run directly, not when imported
 if (out && process.argv[1] && process.argv[1].replace(/\\/g,'/').split('/').pop() === 'preview.js') {
-  const src = { ...PART1, ...PART2, ...PART3 };
+  const src = { ...PART1, ...PART2, ...PART3, ...PART4, ...PART5 };
   const names = !rest.length || rest[0] === 'all' ? Object.keys(src) : rest;
   const r = renderSheet(names, out, Number(colsA) || 8, Number(scaleA) || 6);
   console.log(`${out} ${r.W}x${r.H} (${names.length} icons)`);

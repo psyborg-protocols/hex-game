@@ -296,6 +296,84 @@ function clay(ctx, x, y) {
   px(ctx, '#d39a70', x - 2, y - 3, 2, 1);
 }
 
+/** A bean vine up a couple of sticks. */
+function beans(ctx, x, y, ready) {
+  ctx.fillStyle = 'rgba(33, 24, 27, 0.18)';
+  ctx.fillRect(x - 4, y, 8, 1);
+  px(ctx, '#6b4a2b', x - 2, y - 8, 1, 8);
+  px(ctx, '#6b4a2b', x + 2, y - 7, 1, 7);
+  px(ctx, '#3f5a1c', x - 3, y - 5, 3, 3);
+  px(ctx, '#5c7d25', x - 2, y - 7, 3, 2);
+  px(ctx, '#3f5a1c', x + 1, y - 4, 3, 3);
+  px(ctx, '#7c9b34', x + 1, y - 6, 2, 1);
+  px(ctx, '#7c9b34', x - 2, y - 7, 1, 1);
+  if (!ready) return;
+  for (const [dx, dy] of [[-3, -3], [0, -5], [3, -3]]) { px(ctx, '#cfe07a', x + dx, y + dy, 1, 3); px(ctx, '#9cb84a', x + dx, y + dy + 2, 1, 1); }
+}
+
+/** A tree that came down by itself: one good log, for whoever finds it. */
+function fallen(ctx, x, y) {
+  ctx.fillStyle = 'rgba(33, 24, 27, 0.24)';
+  ctx.fillRect(x - 7, y, 15, 1);
+  px(ctx, '#3b2114', x - 7, y - 4, 14, 4);
+  px(ctx, '#6b4226', x - 6, y - 4, 12, 2);
+  px(ctx, '#8a5a34', x - 5, y - 4, 7, 1);
+  px(ctx, '#d3a672', x + 6, y - 4, 2, 4);
+  px(ctx, '#a87848', x + 6, y - 2, 1, 1);
+  px(ctx, '#5c7d25', x - 3, y - 5, 3, 1);
+  px(ctx, '#7c9b34', x + 1, y - 5, 2, 1);
+}
+
+/** A wild nest in a stump, and what lives in it. */
+function nest(ctx, x, y, ready, t) {
+  ctx.fillStyle = 'rgba(33, 24, 27, 0.22)';
+  ctx.fillRect(x - 4, y, 9, 1);
+  px(ctx, '#3b2114', x - 3, y - 6, 7, 6);
+  px(ctx, '#6b4226', x - 2, y - 6, 4, 6);
+  px(ctx, '#a87848', x - 3, y - 7, 7, 1);
+  px(ctx, '#1b1420', x, y - 4, 2, 2);
+  if (ready) { px(ctx, '#e8a33c', x, y - 2, 1, 2); px(ctx, '#f6cf6b', x, y - 2, 1, 1); }
+  for (let i = 0; i < (ready ? 4 : 2); i++) {
+    const a = t * (2.2 + i * 0.4) + i * 1.7;
+    px(ctx, i % 2 ? '#f2c14e' : '#2b1d14', x + Math.round(Math.cos(a) * 6), y - 6 + Math.round(Math.sin(a * 1.6) * 4), 1, 1);
+  }
+}
+
+/** Something somebody buried, and did not come back for. */
+function cache(ctx, x, y) {
+  ctx.fillStyle = 'rgba(33, 24, 27, 0.24)';
+  ctx.fillRect(x - 5, y, 10, 1);
+  px(ctx, '#5a4632', x - 6, y - 1, 12, 2);
+  px(ctx, '#3b2114', x - 4, y - 6, 8, 5);
+  px(ctx, '#7a4e2c', x - 3, y - 5, 6, 3);
+  px(ctx, '#9b6a3e', x - 3, y - 6, 6, 1);
+  px(ctx, '#c9a227', x - 1, y - 4, 2, 2);
+  px(ctx, '#f0dc8a', x - 1, y - 4, 1, 1);
+}
+
+/** Rock the fire split: rubble, and iron in it sometimes. */
+function rubble(ctx, x, y, ore) {
+  pebble(ctx, x - 3, y + 1, 0);
+  pebble(ctx, x + 3, y, 1);
+  pebble(ctx, x, y - 2, 0);
+  px(ctx, '#3a2a28', x - 1, y - 2, 3, 1);
+  if (ore) { px(ctx, '#b8603a', x - 3, y - 2, 2, 1); px(ctx, '#e08a56', x + 2, y - 3, 1, 1); px(ctx, '#b8603a', x + 1, y - 1, 2, 1); }
+}
+
+/** A loop of cord on a bent stick; `sprung`, with somebody in it. */
+function snare(ctx, x, y, sprung) {
+  ctx.fillStyle = 'rgba(33, 24, 27, 0.18)';
+  ctx.fillRect(x - 3, y, 7, 1);
+  px(ctx, '#6b4a2b', x - 3, y - 7, 1, 7);
+  px(ctx, '#8a6238', x - 2, y - 8, 3, 1);
+  px(ctx, '#e6d3a3', x + 1, y - 7, 1, 3);
+  if (!sprung) { px(ctx, '#e6d3a3', x, y - 4, 1, 3); px(ctx, '#e6d3a3', x + 2, y - 4, 1, 3); px(ctx, '#e6d3a3', x, y - 1, 3, 1); return; }
+  px(ctx, '#a75f3d', x, y - 4, 3, 4);
+  px(ctx, '#d39a70', x + 1, y - 3, 1, 2);
+  px(ctx, '#f4e8d6', x, y - 1, 1, 1);
+  px(ctx, '#703b1f', x + 2, y - 6, 1, 2);
+}
+
 function rabbit(ctx, x, y, m) {
   const f = m.facing || 1;
   const ry = y - m.hop;
@@ -373,7 +451,7 @@ function rim(ctx, x, y, w = 6) {
 }
 
 /** Things that never move: drawn once for each look, then stamped. */
-const STILL = new Set(['stone', 'branch', 'berries', 'clay', 'herb']);
+const STILL = new Set(['stone', 'branch', 'berries', 'clay', 'herb', 'beans', 'fallen', 'cache', 'cracked', 'snare']);
 const STAMP = 64, STAMP_X = 32, STAMP_Y = 40;
 const stamps = new WeakMap();   // sheet -> Map(key -> canvas)
 
@@ -419,6 +497,12 @@ function drawNodeLive(ctx, res, sheet, n, x, y, t, motion, grow = 1) {
     case 'flint': flint(ctx, x, y, t); break;
     case 'clay': clay(ctx, x, y); break;
     case 'game': rabbit(ctx, x, y, motion); break;
+    case 'beans': beans(ctx, x, y, n.ready); break;
+    case 'fallen': fallen(ctx, x, y); break;
+    case 'bees': nest(ctx, x, y, n.ready, t); break;
+    case 'cache': cache(ctx, x, y); break;
+    case 'cracked': rubble(ctx, x, y, n.variant); break;
+    case 'snare': snare(ctx, x, y, n.variant); break;
     default: break;
   }
 }
@@ -447,19 +531,15 @@ export function drawColumnNodes(ctx, res, map, state, col, now, fx, mode = '') {
   const nodes = nodesFor(map, state, col, now, fx);
   if (!nodes.length) return;
   // Ground resources only appear on explored/known hexes.
-  if (!isKnown(state, col.q, col.r)) return;
+  // (A field, a snare and split rock are your own doing, and show wherever they are.)
+  const known = isKnown(state, col.q, col.r);
   const born = fx.found.get(`${col.q},${col.r}`);
   const grow = born != null ? Math.min(1, (now - born) / GROW_MS) : 1;
   const { cx, cy } = tileCenter(col.q, col.r, col.h);
-  if (col.feature?.type === 'field' && col.feature?.kind === 'herb' && col.feature.ripe) {
-    herb(ctx, Math.round(cx - 5), Math.round(cy - 1));
-    herb(ctx, Math.round(cx + 5), Math.round(cy - 1));
-    herb(ctx, Math.round(cx), Math.round(cy + 3));
-  }
   const sheet = litImage(res, 'decor', res.decor.image, col.h, mode);
   const items = [];
   for (const n of nodes) {
-    if (n.on || n.kind === 'tree' || n.kind === 'field') continue;
+    if (n.on || n.kind === 'tree' || n.kind === 'field' || (!known && n.kind !== 'snare' && n.kind !== 'cracked')) continue;
     const motion = n.kind === 'game' ? rabbitMotion(col, n.variant, t) : null;
     const dx = motion ? motion.dx : n.dx;
     const dy = motion ? motion.dy : n.dy;

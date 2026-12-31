@@ -263,6 +263,7 @@ export class WorldMap {
       columns.push([columnKey(c.q, c.r), {
         h: c.h, terrain: c.terrain, sprite: c.sprite, frame: c.frame,
         ...(c.feature ? { feature: c.feature } : {}),
+        ...(c.cracked ? { cracked: c.cracked } : {}),       // rock a fire has split (fires.js)
       }]);
     }
     return {

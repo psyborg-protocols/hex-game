@@ -1,8 +1,9 @@
 // explorer.js
 // Exploring by standing still.
 //
-// There is no Explore button. Stop on a hex you have not explored and a ticker
-// starts running round its edge; when the hex is done, it pings. Better places
+// There is no Explore button. Stop on a hex you have not looked over today and a
+// ticker starts running round its edge (a second look, another day, only where it
+// might show you something); when the hex is done, it pings. Better places
 // take longer, and the glow tells you so as it goes: every hex runs a pale first
 // circuit, and a scenic one keeps going, turning copper, then silver, then gold,
 // for as many circuits as it has earned. You learn how good a place is by
@@ -10,7 +11,8 @@
 //
 // Pure timing, no drawing: render/discovery_fx.js draws `charge`.
 
-import { EXPLORE_SECONDS, MEDITATION_SECONDS, TIERS, exploreSeconds, scenicOf, isExplored, isMeditated } from './discovery.js';
+import { EXPLORE_SECONDS, MEDITATION_SECONDS, exploreSeconds, scenicOf, isExplored, isMeditated, lookDepth } from './discovery.js';
+import { dayOf } from './state.js';
 
 /** Where each circuit of the ticker starts and ends, in seconds. */
 export const PHASE_ENDS = [EXPLORE_SECONDS];
@@ -21,6 +23,14 @@ export const PHASE_ENDS = [EXPLORE_SECONDS];
  */
 export function phaseAt(t) {
   return { phase: 0, frac: Math.max(0, Math.min(1, t / EXPLORE_SECONDS)) };
+}
+
+/** Is there a look to be had here? Never looked, or not today and you see deeper now. */
+export function wantsLook(state, q, r) {
+  if (!isExplored(state, q, r)) return true;
+  const k = `${q},${r}`;
+  if (state.mind.lookedOn[k] === dayOf(state).day) return false;
+  return (state.mind.known[k] || 0) < Math.min(1, lookDepth(state) + 0.16);
 }
 
 export class Explorer {
@@ -39,7 +49,7 @@ export class Explorer {
    * @returns {{q,r,tier}|null} the hex, the moment it finishes exploring
    */
   update(dt, player, canDwell) {
-    if (!canDwell || player.moving || isExplored(this.state, player.q, player.r)) {
+    if (!canDwell || player.moving || !wantsLook(this.state, player.q, player.r)) {
       this.charge = null;
       return null;
     }

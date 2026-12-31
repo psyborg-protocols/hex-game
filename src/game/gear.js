@@ -1,97 +1,70 @@
 // gear.js
-// What you wear (plus passive keepsakes like whetstone and dog), turned into
-// numbers: attack and defence dice, reach, health, and move distance bonus.
+// What you wear and hold, turned into how you fight and how far you walk.
 //
-// Weapons do not stack — you fight with the weapon worn in your hand — and
-// armour slots stack across head, off-hand, and body.
+// Weapons do not stack and do not come in better and worse: each does a thing
+// the others cannot (ITEMS[id].weapon, read by fight.js). Armour takes a little
+// off every blow. Nothing here is a chance.
 
 import { ITEMS } from '../../data/game_data.js';
 import { BASE_MAX_HP, SKILLS, WORN_SLOTS } from './state.js';
-import { countItem, ensureWorn } from './inventory.js';
+import { countItem, ensureWorn, dishToday } from './inventory.js';
 import { levelOf } from './skills.js';
 
-const has = (state, id) => countItem(state, id) > 0;
-
 /** Weapons a whetstone can sharpen. */
-const EDGED = new Set(['stone_knife', 'stone_axe', 'iron_axe', 'pickaxe', 'sword']);
+const EDGED = new Set(['stone_knife', 'stone_axe', 'iron_axe', 'pickaxe', 'sword', 'spear']);
 
-/** The weapon worn in your hand slot, if it has an attack rating. */
-export function bestWeapon(state) {
-  const handId = ensureWorn(state).hand;
-  const item = handId && ITEMS[handId];
-  return item?.attack ? item : null;
+const FISTS = { id: null, name: 'Fists', dmg: 1, open: 2, reach: 1 };
+
+/** How the thing in your hand fights: fists, if it is not a weapon. */
+export function weaponOf(state, id = ensureWorn(state).hand) {
+  const w = id && ITEMS[id]?.weapon;
+  if (!w) return FISTS;
+  const keen = EDGED.has(id) && countItem(state, 'whetstone') > 0 ? 1 : 0;
+  return { reach: 1, ...w, id, name: ITEMS[id].name, open: (w.open ?? w.dmg + 1) + keen };
 }
 
-export const equippedWeapon = bestWeapon;
-
-export function attackDice(state) {
-  const w = bestWeapon(state);
-  let n = w ? w.attack : 1;   // fists
-  if (w && EDGED.has(w.id) && has(state, 'whetstone')) n += 1;
-  if (has(state, 'dog')) n += 1;
-  return n;
+/** Everything you carry that you could fight with, the one in hand first. */
+export function weaponsCarried(state) {
+  const hand = ensureWorn(state).hand;
+  const out = [];
+  const add = id => { if (id && ITEMS[id]?.weapon && !out.includes(id)) out.push(id); };
+  add(hand);
+  for (const s of state.inventory) if (s) add(s.id);
+  return out;
 }
 
-export function defenseDice(state) {
-  let n = 1;
-  const seen = new Set();
-  const worn = ensureWorn(state);
-  for (const s of WORN_SLOTS) {
-    const id = worn[s.id];
-    const item = id && ITEMS[id];
-    if (!item?.defense || seen.has(item.id)) continue;
-    seen.add(item.id);
-    n += item.defense;
-  }
-  return n;
-}
+export const armourOf = state => ITEMS[ensureWorn(state).body]?.armor || 0;
+export const hasShield = state => !!ITEMS[ensureWorn(state).offhand]?.guard;
+/** Good boots take a steeper step. */
+export const sureFooted = state => !!ITEMS[ensureWorn(state).feet]?.sure;
 
-/** Hexes you can strike from. A bow reaches two while worn in hand. */
-export function reach(state) {
-  return ensureWorn(state).hand === 'bow' ? 2 : 1;
-}
-
-/** Total max move distance bonus per turn from worn gear (e.g., boots, walking stick). */
+/** Further each turn from what you wear: boots, a staff in the hand. */
 export function moveBonus(state) {
-  let bonus = 0;
-  const seen = new Set();
   const worn = ensureWorn(state);
-  for (const s of WORN_SLOTS) {
-    const id = worn[s.id];
-    const item = id && ITEMS[id];
-    if (!item?.moveBonus || seen.has(item.id)) continue;
-    seen.add(item.id);
-    bonus += item.moveBonus;
-  }
-  return bonus;
+  return WORN_SLOTS.reduce((n, s) => n + (ITEMS[worn[s.id]]?.moveBonus || 0), 0);
 }
 
-/** Build a complete 6-slot equipment + tool snapshot (plus cloak and colour) for sprite rendering. */
+/** Health grows with all-round experience, and a stew puts some on for the day. */
+export function maxHp(state) {
+  const gained = SKILLS.reduce((n, s) => n + levelOf(state, s), 0);
+  return BASE_MAX_HP + Math.floor(gained / 2) + (dishToday(state)?.hp || 0);
+}
+
+/** What the figure on the map is wearing and holding. */
 export function playerGearSnapshot(state) {
   const worn = ensureWorn(state);
   const hand = worn.hand || null;
-  const chopTool = (hand === 'iron_axe' || hand === 'stone_axe')
-    ? hand
-    : (countItem(state, 'iron_axe') > 0 ? 'iron_axe' : (countItem(state, 'stone_axe') > 0 ? 'stone_axe' : null));
-  const mineTool = (hand === 'pickaxe' || hand === 'stone_hammer')
-    ? hand
-    : (countItem(state, 'pickaxe') > 0 ? 'pickaxe' : (countItem(state, 'stone_hammer') > 0 ? 'stone_hammer' : null));
+  const first = (...ids) => (ids.includes(hand) ? hand : ids.find(id => countItem(state, id) > 0) || null);
   return {
-    head: worn.head || null,
+    head: null,
     hand,
     offhand: worn.offhand || null,
     body: worn.body || null,
     feet: worn.feet || null,
     pack: worn.pack || null,
-    chopTool,
-    mineTool,
+    chopTool: first('iron_axe', 'stone_axe'),
+    mineTool: first('pickaxe', 'iron_hammer', 'stone_hammer'),
     cloak: !!state.cloak,
     color: state.playerColor || 'crimson',
   };
-}
-
-/** Health grows with all-round experience: +1 for every two levels gained. */
-export function maxHp(state) {
-  const gained = SKILLS.reduce((n, s) => n + levelOf(state, s) - 1, 0);
-  return BASE_MAX_HP + Math.floor(gained / 2);
 }

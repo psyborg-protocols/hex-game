@@ -9,6 +9,7 @@ import { PART1 } from './pixel_art_1.js';
 import { PART2 } from './pixel_art_2.js';
 import { PART3 } from './pixel_art_3.js';
 import { PART4 } from './pixel_art_4.js';
+import { PART5 } from './pixel_art_5.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -64,7 +65,7 @@ function abilitySvg(glyph, level, name) {
   // clear the bottom 2 rows, then draw pips
   rows[14] = Array(SIZE).fill('.');
   rows[15] = Array(SIZE).fill('.');
-  const pipColor = { stoneworking: 'x', woodworking: 'G', homesteading: 'o', metalworking: 'c', mind: 'n' }[name] || 'w';
+  const pipColor = { stoneworking: 'x', woodcrafting: 'G', homesteading: 'o', forging: 'c', mind: 'n' }[name] || 'w';
   // 1px pips with 1px gaps: 7 pips = 13px, fits.
   const start = Math.floor((SIZE - (2 * level - 1)) / 2);
   for (let i = 0; i < level; i++) {
@@ -77,14 +78,14 @@ function abilitySvg(glyph, level, name) {
 
 // Merge icon definitions; draw functions become validated grids.
 const all = {};
-for (const src of [PART1, PART2, PART3, PART4]) {
+for (const src of [PART1, PART2, PART3, PART4, PART5]) {
   for (const [name, val] of Object.entries(src)) {
     const grid = typeof val === 'function' ? draw(val) : val;
     if (!validate(`${name}`, grid)) { delete all[name]; continue; }
     all[name] = grid;
   }
 }
-const SKILL_NAMES = ['stoneworking', 'woodworking', 'homesteading', 'metalworking', 'mind'];
+const SKILL_NAMES = ['stoneworking', 'woodcrafting', 'homesteading', 'forging', 'mind'];
 const SKILL_GLYPHS = {};
 for (const name of SKILL_NAMES) {
   if (all[name]) { SKILL_GLYPHS[name] = all[name]; delete all[name]; }

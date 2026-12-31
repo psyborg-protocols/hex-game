@@ -1,6 +1,7 @@
 // panels/menu.js — saving, loading, and starting somewhere else.
 
-import { hasLocal, localSavedAt } from '../../game/save.js';
+import { localInfo } from '../../game/save.js';
+import { dayOf } from '../../game/state.js';
 import { escapeHtml } from '../ui.js';
 import { CLOAK_COLORS, cloakColor } from '../../render/player_sprite.js';
 
@@ -8,83 +9,65 @@ export const menuPanel = {
   title: () => 'Game',
 
   render(game) {
-    const when = localSavedAt();
+    const kept = localInfo();
     const controls = game.controls();
-    const skills = Object.entries(game.state.skills)
-      .map(([k, v]) => `${k} ${v.level}`).join(' &middot; ');
 
     return `
       <p>World <b>${escapeHtml(game.world.seed)}</b>
-        <span class="dim">&middot; ${game.map.size} columns</span></p>
-      <p class="dim">${skills}</p>
+        <span class="dim">&middot; day ${dayOf(game.state).day}</span></p>
 
       <button class="line" data-act="help"><span></span><span>How to play</span></button>
-      <button class="line" data-act="friends"><span></span><span>Play with friends</span>
-        <span class="dim">${game.mp?.active ? `${game.mp.roster.length} playing` : ''}</span></button>
 
       <h3>Your colour</h3>
       <div class="swatches" role="radiogroup" aria-label="Your colour">
         ${CLOAK_COLORS.map(c => {
           const on = cloakColor(game.state.playerColor).id === c.id;
-          const taken = !on && (game.mp?.takenColors() || []).includes(c.id);
-          return `<button type="button" class="swatch${on ? ' on' : ''}${taken ? ' taken' : ''}" role="radio" aria-checked="${on}"
-            data-color="${c.id}" ${taken ? 'disabled' : ''} title="${escapeHtml(c.name)}${taken ? ' (taken)' : ''}" aria-label="${escapeHtml(c.name)}${taken ? ', taken' : ''}"
+          return `<button type="button" class="swatch${on ? ' on' : ''}" role="radio" aria-checked="${on}"
+            data-color="${c.id}" title="${escapeHtml(c.name)}" aria-label="${escapeHtml(c.name)}"
             style="--sw-lit:${c.cloak.h};--sw-mid:${c.cloak.l};--sw-shade:${c.cloak.m};--sw-edge:${c.cloak.o};--sw-accent:${c.scarf.b}"></button>`;
         }).join('')}
       </div>
       <p class="dim">${game.state.cloak
         ? `Your cloak is dyed <b>${escapeHtml(cloakColor(game.state.playerColor).name)}</b>.`
-        : 'Dyes your cloak, once you have one. Farming and herbalist villages sell them.'}</p>
+        : 'Dyes your cloak, once you have one. Some villages sell them.'}</p>
 
       <h3>Controls</h3>
       <button class="line" data-controls="wheel" aria-pressed="${controls === 'wheel'}"><span></span><span>Action wheel</span>
         <span class="dim">${controls === 'wheel' ? 'on' : ''}</span></button>
-      <button class="line" data-controls="rightclick" aria-pressed="${controls === 'rightclick'}"><span></span><span>Right-click menus</span>
+      <button class="line" data-controls="rightclick" aria-pressed="${controls === 'rightclick'}"><span></span><span>${game.ui.touch ? 'Press-and-hold menus' : 'Right-click menus'}</span>
         <span class="dim">${controls === 'rightclick' ? 'on' : ''}</span></button>
       <p class="dim">${controls === 'wheel'
-        ? 'What you can do where you stand turns along the bottom of the screen; Space does the one in the middle.'
-        : 'Right-click (or hold) yourself, or any hex, for everything you can do there.'}</p>
+        ? 'What you can do where you stand turns along the bottom of the screen' + (game.ui.touch ? '. Slide it, and tap.' : '; Space does the one in the middle.')
+        : `${game.ui.touch ? 'Press and hold' : 'Right-click'} yourself, or any hex, for everything you can do there.`}</p>
 
       <h3>Save</h3>
-      <button class="line" data-act="save"><span></span><span>Save to this browser</span></button>
-      <button class="line" data-act="load" ${hasLocal() ? '' : 'disabled'}>
-        <span></span><span>Load saved game</span>
-        <span class="dim">${when ? escapeHtml(new Date(when).toLocaleString()) : 'none yet'}</span>
+      <p class="dim">${game.canKeep() ? `The game keeps itself ${game.keepsOnline() ? 'in this browser and beside this page on your Claude account' : 'in this browser'} as you go, and picks up where you left off.` : 'This browser will not let the page keep anything, so the game ends when you close it.'}</p>
+      <button class="line" data-act="save" ${game.canKeep() ? '' : 'disabled'}><span></span><span>Save now</span></button>
+      <button class="line" data-act="load" ${kept ? '' : 'disabled'}>
+        <span></span><span>Go back to the last save</span>
+        <span class="dim">${kept ? `day ${kept.day}, ${escapeHtml(new Date(kept.savedAt).toLocaleString())}` : 'none yet'}</span>
       </button>
-      <button class="line" data-act="export"><span></span><span>Download a save file</span></button>
-      <button class="line" data-act="import"><span></span><span>Open a save file</span></button>
-
-      <h3>Testing</h3>
-      <button class="line" data-act="free">
-        <span></span><span>Free resources</span>
-        <span class="dim">${game.state.free ? 'on' : 'off'}</span>
-      </button>
-      <p class="dim">Crafting, harvesting, building and trade stop costing
-        anything. Terrain, cliffs and the river still work normally. Saved with
-        the game; <code>?free=1</code> also turns it on.</p>
 
       <h3>New world</h3>
-      <p class="dim">Starting a new world does not touch your saved game.</p>
+      <p class="dim">The next save will be of the new world, over the old one.</p>
       <div class="trade-row">
         <span>Seed</span>
-        <input id="seed-input" value="${escapeHtml(game.world.seed)}">
-        <button data-act="new">Generate</button>
+        <input id="seed-input" value="" placeholder="any word, or leave it empty">
+        <button data-act="new">Begin again</button>
       </div>
 
-      <input type="file" id="save-file" accept=".json" hidden>`;
+      <h3>Testing</h3>
+      <button class="line" data-act="free"><span></span><span>Free resources</span><span class="dim">${game.state.free ? 'on' : 'off'}</span></button>
+      <p class="dim">Making, building and trade cost nothing, and every level is open. Terrain, cliffs, the river and raiders still work as they do.</p>`;
   },
 
   bind(game, body) {
-    const file = body.querySelector('#save-file');
     const actions = {
       save: () => game.doSave(),
       load: () => game.doLoad(),
-      export: () => game.doExport(),
-      import: () => file.click(),
       new: () => game.doNewWorld(body.querySelector('#seed-input').value.trim()),
       free: () => game.doToggleFree(),
       help: () => game.showHelp(),
-      friends: () => game.ui.openPanel('friends'),
     };
     for (const btn of body.querySelectorAll('[data-controls]')) {
       btn.addEventListener('click', () => game.doSetControls(btn.dataset.controls));
@@ -95,8 +78,5 @@ export const menuPanel = {
     for (const btn of body.querySelectorAll('[data-act]')) {
       btn.addEventListener('click', () => actions[btn.dataset.act]());
     }
-    file.addEventListener('change', e => {
-      if (e.target.files[0]) game.doImport(e.target.files[0]);
-    });
   },
 };

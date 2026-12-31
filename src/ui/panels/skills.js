@@ -1,59 +1,53 @@
-// panels/skills.js — five tracks, seven levels, and what each one opened up.
+// panels/skills.js — five skills, nought to five, and what each level opened.
 
 import { SKILLS, MAX_LEVEL } from '../../game/state.js';
-import { levelOf, progress, abilitiesAt, skillIcon, abilityIcon, xpToNext } from '../../game/skills.js';
+import { levelOf, progress, abilitiesAt, skillIcon, abilityIcon, skillName, worksIn, worksForNext, wantsBreadth } from '../../game/skills.js';
+import { WAYS, gradeWords } from '../../game/ways.js';
 import { escapeHtml } from '../ui.js';
-import { completedAchievements } from '../../game/mind.js';
 
-/**
- * What Mind has found so far. Only what is done is listed: the achievements are
- * meant to be stumbled on, so the panel never shows what is left.
- */
-function discoveries(state) {
-  const mind = state.mind || {};
-  const tiers = [0, 0, 0, 0];
-  for (const t of Object.values(mind.explored || {})) tiers[t]++;
-  const explored = tiers.reduce((a, b) => a + b, 0);
-  const done = completedAchievements(state);
-  const finds = [['copper', 'quiet', tiers[1]], ['silver', 'serene', tiers[2]], ['gold', 'sublime', tiers[3]]]
-    .filter(([, , n]) => n).map(([t, name, n]) => `<span class="find ${t}">${n} ${name}</span>`).join(' ');
-  return `<div class="discoveries">
-    <p class="dim">${explored} ${explored === 1 ? 'place' : 'places'} explored${finds ? ` &middot; ${finds}` : ''}</p>
-    ${done.length ? `<ul class="achievements">${done.map(a => `<li>${escapeHtml(a.name)}</li>`).join('')}</ul>` : ''}
-  </div>`;
+/** What stands between you and the next level: the work, and how many different things. */
+function wanting(state, skill) {
+  const level = levelOf(state, skill);
+  if (level >= MAX_LEVEL) return 'There is nothing left to learn but by doing.';
+  if (skill === 'mind') return 'Look about you. Sit where it is quiet. Get up high.';
+  const want = worksForNext(level, skill), have = worksIn(state, skill);
+  const short = wantsBreadth(state, skill);
+  if (short) return `My hands are ready. I need to make ${short === 1 ? 'one more thing' : `${short} more things`} I have not made before.`;
+  return want > have ? `${have} different things made, of the ${want} the next level wants.` : '';
 }
+
+const waysKnown = state => Object.entries(state.ways || {}).map(([id, w]) => {
+  const way = WAYS[id];
+  return `<li><img class="px" src="${way.icon}" alt=""> <b>${escapeHtml(way.name)}</b> <span class="dim">${w.how === 'own' ? 'worked out' : 'shown'}. ${escapeHtml(gradeWords(w.grade))}</span></li>`;
+}).join('');
 
 export const skillsPanel = {
   title: () => 'Skills',
 
   render(game) {
     const { state } = game;
-    return SKILLS.map(skill => {
+    const free = game.sim.insights();
+    const ways = waysKnown(state);
+    const head = `${free ? `<p class="insight-ready">${free === 1 ? 'Something has' : `${free} things have`} come clear to me. <button data-insight>Work it out</button></p>` : ''}
+      ${ways ? `<ul class="ways">${ways}</ul>` : ''}`;
+    return head + SKILLS.map(skill => {
       const level = levelOf(state, skill);
-      const pct = Math.round(progress(state, skill) * 100);
-      const xp = state.skills[skill].xp;
-
-      const levels = Array.from({ length: MAX_LEVEL }, (_, i) => i + 1).map(l => {
-        const known = l <= level;
-        const lines = abilitiesAt(skill, l)
-          .map(t => `<li>${escapeHtml(t)}</li>`).join('');
-        return `<div class="ability${known ? '' : ' locked'}">
-          <img src="${abilityIcon(skill, l)}" alt="" width="24" height="24">
-          <div><b>Level ${l}</b><ul>${lines}</ul></div>
-        </div>`;
+      const levels = Array.from({ length: MAX_LEVEL + 1 }, (_, l) => {
+        // What the next level opens is told; past that, only that there is more.
+        const shown = l <= level + 1;
+        const lines = shown ? abilitiesAt(skill, l).map(t => `<li>${escapeHtml(t)}</li>`).join('') : '<li>&hellip;</li>';
+        return `<div class="ability${l <= level ? '' : ' locked'}"><img src="${abilityIcon(skill, l)}" alt="" width="24" height="24"><div><b>${l}</b><ul>${lines}</ul></div></div>`;
       }).join('');
-
       return `<section class="skill-block">
-        <header>
-          <img src="${skillIcon(skill)}" alt="" width="28" height="28">
-          <h3>${skill}</h3>
-          <b>${level}</b>
-          <span class="dim">${level >= MAX_LEVEL ? 'mastered' : `${xp} / ${xpToNext(level)} xp`}</span>
-        </header>
-        <div class="xp-bar"><i style="width:${pct}%"></i></div>
-        ${skill === 'mind' ? discoveries(state) : ''}
+        <header><img src="${skillIcon(skill)}" alt="" width="28" height="28"><h3>${escapeHtml(skillName(skill))}</h3><b>${level}</b></header>
+        <div class="xp-bar"><i style="width:${Math.round(progress(state, skill) * 100)}%"></i></div>
+        <p class="dim wanting">${wanting(state, skill)}</p>
         <div class="abilities">${levels}</div>
       </section>`;
     }).join('');
+  },
+
+  bind(game, body) {
+    body.querySelector('[data-insight]')?.addEventListener('click', () => game.ui.openPanel('insight'));
   },
 };

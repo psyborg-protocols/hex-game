@@ -1,0 +1,273 @@
+# The next update: design
+
+Written before the code, from the Dec 31 notes. It rebuilds the rules (skills, items, recipes,
+world, resources, prices, both paths, combat) and keeps the engine, the art and the voice.
+Numbers live in `data/game_data.js`, `src/game/tuning.js` and `src/game/fight.js`; where this
+text and the data disagree, the data was changed by the simulated games (see `results.md`).
+
+## 1. The laws
+
+Every rule below is held by a test in `tests/laws.test.mjs`.
+
+1. **Every thing opens something.** No item without a use that nothing else has.
+2. **No two routes are the same.** Two ways to one end differ in cost, place, risk or what else they give.
+3. **No dead ends.** From any world the game can be won by at least one road, and every gate has two keys.
+4. **Both paths stand.** A player who never trades and one who lives in the villages both win.
+5. **No pump.** Nothing can be bought, worked and sold back at a profit in the villages alone.
+6. **A place matters.** Every structure is better in one place than another.
+
+## 2. How it pulls you on (instead of chapters)
+
+There is no goal list. The world shows you a thing before you can have it, and the thing that
+opens it belongs to another skill. One turn of the wheel:
+
+> Mind shows you a peak. Wood Crafting makes the ladder. The view from the top grows Mind, and
+> shows an old mine. Planks prop it. Its ore wants a furnace, which wants bricks or blocks...
+
+### Short (within a day)
+| You see | What opens it | It shows you |
+|---|---|---|
+| Reeds on a shore, a rabbit on the grass | cord (Wood 0) for a snare | meat, which wants a fire |
+| A cold camp, dusk coming | three branches and a flint | light keeps the dogs off, and is seen across the river |
+| A hill with a long view | nothing but the walk | finds below, smoke of a village, a cliff you cannot climb |
+| A log lying in the wood | nothing, but only one | an axe would mean a wood full of them |
+
+### Medium (a moon or two)
+| You see | Mix that opens it | It shows you |
+|---|---|---|
+| A bare height with stones standing on it | Wood 3 ladder | an insight: a tool-way you never learned, and the far bank |
+| A mouth in a cliff, its props rotted | Wood 2 planks, or Stone 3 blocks | ore, with no need to read the rock |
+| A cold smithy in the trees | clay and Forging 1, or blocks and Stone 2 | a furnace, and iron tongs nobody could make without tongs |
+| An island with something growing on it | a boat (Wood 4, or the fishers) | pumpkins and wild bees, for your own fields |
+| Boar in your grain | a fence (Wood 2), a fire, or a dog (Mind 2) | that a field is a place to hold |
+| Hens in one village and nowhere else | trust, coin, and grain to spare | eggs, dung for the field, and foxes' work for the dogs |
+| A broken bridge | Stone 3, or Wood 4 | the far bank, for you and for them |
+
+### Long (the whole game)
+- **Smoke across the river.** Three camps, seen from any height on the bank from the first day.
+- **A house.** Wants fields (Homesteading), blocks (Stone 3), planks (Wood 2) and a forged hammer
+  (Forging 2). It brings someone to live with you who keeps the fields while you are away.
+- **The crown.** The highest ground, out of reach of any but the best ladder; from there the whole
+  world lies open.
+- **Each trade's end**: a bridge, a shrine, a sword, a feast for every village that knows you.
+
+What you have seen and could not reach is kept in *What I have seen* (the journal): the
+Wanderer's own words, no boxes to tick.
+
+## 3. Skills
+
+Five skills, 0 to 5. A level wants work (xp) **and breadth**: enough *different* things made in
+that skill (2, 3, 5, 6 for levels 2 to 5). Any of them will do, so a scarce world never locks a
+level, but making cord forty times does not make a carpenter. Making the same thing again
+teaches less each time. (This is the answer to "should levels want particular items": yes, but
+the player picks which.)
+
+| | Wood Crafting | Stoneworking | Homesteading | Forging | Mind |
+|---|---|---|---|---|---|
+| 0 | branches, reeds, **cord** | stones, flint | berries, a **fire**, roast | dig clay, a **pot** | look around you |
+| 1 | basket, rod, staff, spear, *stone axe* | *hammer*, *knife*, **blocks** | **Read the Land**, a field, a hide tent | **bricks** | first insight |
+| 2 | planks, palisade, prop the mine | **stone furnace**, split planks with wedges | **hut**, **hearth**, bread, stew, boots | smelt, iron tongs, iron hammer | salve, dogs trust you, fire-setting |
+| 3 | **ladder**, bow, shield, green-wood tongs | wall, whetstone, mend the bridge, prop the mine | **brick furnace**, cake, broth, hide armour, coop, hive | iron axe, pickaxe, saw | **Read the Rock**, second insight |
+| 4 | boat, watchtower, longer ladders | shrine | **house** | sword, mail | see a third further |
+| 5 | bridge, cart, any cliff | a block from every stone | the **feast** | an extra ingot every smelt | third insight |
+
+### Read the Land
+The perk at Homesteading 1 (the notes ask for a name). Before it, a look at a hex finds about a
+third of what is there whatever your Mind. After it, every level of Mind finds a tenth more. Its
+sister, **Read the Rock** (Mind 3), does the same for ore.
+
+### Insight, and the three Ways
+An axe, a hammer and a knife are not recipes you have; they are **Ways** you know.
+- **Taught**: the woodcutters teach the axe, the masons the hammer, the herbalists and fishers the
+  knife, for coin, once they trust you. A taught tool never fails in the making and starts good,
+  but there is a ceiling to what you are shown.
+- **Worked out**: at Mind 1, 3 and 5 you have an insight, and choose which Way to work out. The
+  first ones break in your hands. Each one made is better, to a higher ceiling than the taught.
+- The standing stones give one insight more, to whoever gets up to them.
+
+So a wanderer who trades with nobody has one Way early, two by the middle and three only at the
+end, and each pair is a different game:
+| Way | Opens | Without it |
+|---|---|---|
+| Axe | logs, planks, hut, ladder, boat | logs only from deadfall and trade; tent, not hut |
+| Hammer | blocks, quarry, stone furnace, walls, slow ore | bricks instead; ore from the old mine or the coldest way, by fire |
+| Knife | hides from everything, tent, spear, boots, hide armour, bow | meat but no hides |
+
+**Stone axe**: every stroke may break it. At first about 0 to 2 logs an axe, and two in five break
+on the first stroke; a master's lasts five or six. Iron never breaks. That is the wall between the
+stone days and the iron ones.
+
+### Shortcuts (every skill has a way in from two others)
+| Into | From | How |
+|---|---|---|
+| Forging | Wood 3 + Homesteading 2 | green-wood tongs: smelt at any Forging level |
+| Forging | Stone 2 | a stone furnace, with no bricks at all |
+| Forging | exploring | the cold smithy, and its iron tongs |
+| Stoneworking | Homesteading 2 + Mind 2 | fire-setting: a fire against rock cracks it, no hammer |
+| Stoneworking | Forging 2 | an iron hammer dresses blocks with no Hammer Way |
+| Wood Crafting | Stone 2 | wedges split planks with no axe |
+| Wood Crafting | Forging 3 | a saw: four planks a log; an iron axe needs no Way |
+| Homesteading | Forging 1 | bricks make the hearth |
+| Homesteading | knife | a tent is a home before a hut can be |
+| Mind | Wood 3 | ladders reach the views that teach most |
+| Mind | Stone 4 | a shrine teaches a little every day |
+
+Circles kept on purpose: tongs make tongs, a hammer makes the iron hammer, a pickaxe digs the ore
+for a pickaxe, a house wants the forge and the forge wants a fed smith.
+
+## 4. The world
+
+Smaller (radius 22, about 1,500 hexes, was 2,100) and deeper.
+
+- **Finds.** Every hex has its own store of hidden things, up to a cap set by its ground, and each
+  is hidden more or less well. A first look finds the plain ones. Coming back on another day with
+  more Mind, or with luck, finds the rest. From high ground you look at everything below at half
+  strength, and it counts a quarter towards Mind.
+- **Each world is short of something.** Two kinds of find are scarce and one is plentiful, picked
+  by the seed; four of the six kinds of village exist; five of the seven old places. A world may
+  have no smith, no clay to speak of, no mine.
+- **Old places** (five of seven): the old mine, the broken bridge, the cold smithy, the fallen
+  watchtower, the standing stones, the lost garden, the bear's cave. One of a kind, each opened by
+  a different mix, each giving what nothing else does.
+- **Heights** come in three reaches (up to 3, 5, any), matched to ladders at Wood 3, 4 and 5.
+
+## 5. Structures
+
+| Structure | What it opens | Why the place matters | What it costs you | Ties |
+|---|---|---|---|---|
+| **Campfire** (anywhere) | roast, bricks, warmth, cracks rock beside it | against a cliff it quarries; near a camp the villages see the smoke | burns out in the night; raiders and hunters see the light | Home 0, Mind 2 |
+| **Hearth** | bread, stew, cake, broth; you wake here | the middle of a home | wood every day | Forging 1 or Stone 1 |
+| **Brick furnace** | smelting, and it still cooks | it *is* the hearth, so iron comes home | breaks easily when raided | Forging 1 + Home 3 |
+| **Stone furnace** | smelting | put it at the ore | twice the wood, cooks nothing | Stone 2 |
+| **Tent** | a home you can carry | wherever you are going | holds little, tears easily | knife |
+| **Hut** | a stash, a full night's rest, fields round it | near water and meadow | it is what raiders come for | Wood, axe |
+| **House** (from a hut) | a hand who keeps field, coop and fire; fields three hexes out | where the fields are | feeds two mouths; the first thing raiders want | Home 4, Stone 3, Forging 2 |
+| **Field** | bread, beans, pumpkins, herbs | soil, water, near home, near the coop | seed, days, and something always wants to eat it | see below |
+| **Coop** | an egg a day for each handful of grain; dung for the next field | beside a field | grain; wild dogs come for it | farmers only |
+| **Hive** | honey every other day; the fields round it set better | among fields and meadow | nothing, but boar love it | herbalists only |
+| **Net** | two fish every dawn | narrow water | it is swept away by a raid crossing there | fishers only |
+| **Palisade** | keeps out boar and raiders | a gap, a bridge, a pass, not a ring | two logs a hex, and it burns | Wood 2 |
+| **Stone wall** | the same, and you can stand on it: high ground where you want it | where you mean to fight | blocks | Stone 3 |
+| **Watchtower** | sees a raid a day sooner, shoots what comes near | high ground sees further | planks | Wood 4 |
+| **Shrine** | raiders will not come near; a little Mind each day; you wake there | the higher it stands, the further it keeps watch for finds | herbs and blocks | Stone 4 + Mind 2 |
+| **Ladder / bridge** | heights; the far bank | the raiders use bridges too | planks | Wood 3, 5 |
+
+### Fields
+Four crops, and which one you sow is the choice:
+| Crop | Days | Soil | For |
+|---|---|---|---|
+| Grain | 2 | takes one | bread, cakes, hens |
+| Beans | 2 | gives one back | stew |
+| Pumpkins | 3 | takes one | big, keep for ever, need no cooking; boar come from miles off |
+| Herbs | 2 | none, but only beside trees or water | salve, broth, shrine |
+
+Soil is what the ground gives: a meadow is good, grass fair, the rest poor; water beside it is one
+better. What you reap is the soil, plus a day's weeding if you gave it one, plus the hive, plus
+your skill. Grain after grain runs a field down; beans or the hens bring it back. So two or three
+fields worked in turn beat six left alone, and where the hut stands decides which hexes they are.
+
+## 6. Animals (each wants a different approach)
+
+| Animal | Where | How | Gives what nothing else does |
+|---|---|---|---|
+| Rabbit | any grass, everywhere | leave a snare and come back, or shoot | the easy first meat |
+| Deer | wood's edge | bolts if you come near over open ground; come through the trees, or shoot | two or three hides at once |
+| Boar | deep woods, your fields | charges in a line: step aside and it is open | the most meat; the danger to farms |
+| Wild dog | the woods at night | keeps off from fire; feed it (Mind 2) | a friend |
+| Bear | its cave | smoke it out with a fire at the mouth, or fight it | the cave (a home already made), honey, a great hide |
+| Hens | **one village only** | trust and coin | eggs |
+| Bees | wild in the woods; a skep from the herbalists | smoke, or be stung | honey |
+| Fish | water you know | rod, or the net | needs no hunting |
+
+## 7. Food (each dish for a different plan)
+
+Food still feeds you by itself. The first cooked dish you eat in a day also sets the day:
+| Dish | From | The day it gives you |
+|---|---|---|
+| Roast | any meat or fish, any fire | nothing more than a full belly |
+| **Bread** | grain | the long road: a third further each turn |
+| **Stew** | meat or fish, and beans or pumpkin; a pot | a fight: three more health, and three healed |
+| **Cake** | grain, with honey or eggs | a day's work: four things done in the time of three |
+| **Broth** | herbs, a pot | a night abroad: no bedtime, and foes see you late |
+
+Tap a dish in the pack to keep it for tomorrow. There is no eat button otherwise.
+
+## 8. The two paths
+
+**The village road.** A favour wins trust; then the stalls, work for wages, the masters' teaching,
+tools hired by the day, and what stands in the village: the farmers' oven, the smiths' forge, the
+woodcutters' saw, the masons' yard, the fishers' ferry, the herbalists' still. Each village also
+has one thing found nowhere else in the world:
+| Village | Teaches | Hires out | On the spot | Only here |
+|---|---|---|---|---|
+| Farmers | - | cart | oven, pot | **hens** |
+| Woodcutters | Axe | iron axe | saw | **yew bow** |
+| Masons | Hammer | pickaxe | hammer | **lime** (walls twice as strong) |
+| Fishers | Knife | boat | ferry, fire | **net** |
+| Herbalists | Knife | pot | pot, fire, healing | **bees** |
+| Smiths | - | iron hammer | furnace, tongs | **bellows** (an ingot more) |
+
+What it costs: coin, which has to be earned; a village buys only what its purse holds each moon;
+hired tools go back; and the raids fall on villages that you now need.
+
+**The wild road.** Nobody to buy from and nobody to lose. Everything is made, so everything breaks
+at first; you will not have all three Ways until late; and your home is the only thing they can
+come for. Its own strengths: a higher ceiling on every tool, the dog, fire-setting, the tent, the
+old places, and nothing owed.
+
+Both are open all the time and can be mixed; neither can do everything.
+
+## 9. Combat
+
+**What was wrong.** Fights ran themselves. You stood still, swung on a timer and rolled dice, so
+the gear you came with had decided it: a stone axe always beat one raider and nearly never three,
+a knife was no better than fists, the best iron in the game lost to the Warlord nine times in ten,
+and where you stood, how high, what you had eaten and what you knew changed nothing.
+
+**What it is now.** When a foe comes near, the world goes by **beats**, and nothing moves until
+you do.
+- Every foe shows what it is about to do: the hex it will strike, the line it will charge, the
+  stone in the air. You get one act: step, strike, guard, throw, shoot, wait. Then it all happens.
+- **No dice.** A blow on a hex you have left hits nothing, and whoever swung is **open** for a beat.
+- **The ground fights.** Higher ground hits one harder and is hit one softer. Trees stop arrows and
+  stones. A push off a ledge hurts by the drop; into water it takes a foe out of the fight a while.
+  Beasts will not come beside a fire. Walls are yours to stand behind, or on.
+- **Weapons differ in kind, not size.** Staff pushes. Knife kills what is open. Spear reaches two,
+  and stops what walks onto it. Hammer staggers. Stone axe hits hard and may break. Iron axe hits
+  hardest. Bow wants distance. Sword answers a blow it guards.
+- **Foes differ too.** Raiders come straight on. Slingers keep away and throw. Brutes wind up and
+  smash three hexes. The Warlord lunges, sweeps and calls. Boar charge. Dogs circle.
+- **Mind reads them.** Anyone can read a raider. A slinger wants Mind 1, a brute 2, the Warlord 3;
+  before that you know something is coming, not where.
+- Your other skills come with you: stew, salve, boots, a wall you built, a fire you lit, a dog, the
+  villages that saw your smoke.
+
+**The raids** come by the moon as before, smaller in number and dearer each. **The camps** grow the
+longer they are left.
+
+## 10. Prices
+
+Base price is worked out from labour, at about a coin for an act of work, with a craft adding at
+most half of what went into it. Villages sell their own goods under base and buy at half base
+(a third for what they make themselves), so nothing can be bought, worked and sold in a circle.
+A village's purse is small and fills at each new moon.
+
+## 11. Cut, merged, renamed
+
+- Woodworking is **Wood Crafting** (cord too). Metalworking is **Forging** (clay too).
+- Cut: kiln and workbench (stations are Campfire, Hearth, Furnace), amulet, leather pack, rations,
+  rally banner (smoke does it), herb seeds (sow the herb), the five chapters and their goals.
+- Merged: walking stick into the staff.
+- New: brick, spear, iron hammer, lime, honey, egg, beans, pumpkin, cake, broth, tent, house, coop,
+  hive, net, two furnaces, yew bow, bellows, hens, bees.
+
+## 12. For Asher to overrule
+
+1. The five chapters and on-screen goals are gone.
+2. Levels want breadth as well as xp.
+3. Three Ways (axe, hammer, knife), taught or worked out, rather than plain recipes.
+4. Combat is by beats, with no dice.
+5. Four dishes that set the day; four crops with soil.
+6. Six animals, and one thing found only at each kind of village (hens at the farmers').
+7. The world is about a third smaller.
+8. Cloak: still only from villages, as you asked before.

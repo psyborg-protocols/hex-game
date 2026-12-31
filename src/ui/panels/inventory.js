@@ -13,6 +13,7 @@
 // still the food slots (inventory.js), so nothing about the pack's data moves.
 
 import { ITEMS, WORN_SLOTS } from '../../game/state.js';
+import { DISHES } from '../../../data/game_data.js';
 import {
   capacity, ensureWorn, equipFromPack, unequipSlot, donFromPack, FOOD_SLOTS, lentBy,
 } from '../../game/inventory.js';
@@ -24,7 +25,7 @@ const SLOT_LABELS = Object.fromEntries(WORN_SLOTS.map(s => [s.id, s.label]));
 
 /** A faint picture in an empty worn slot, of the kind of thing that goes there. */
 const WORN_HINT = {
-  head: 'amulet', hand: 'stone_axe', offhand: 'shield', body: 'hide_armor', feet: 'boots', pack: 'basket',
+  hand: 'stone_axe', offhand: 'shield', body: 'hide_armor', feet: 'boots', pack: 'basket',
 };
 
 const img = (src, cls = 'px') => `<img class="${cls}" src="${src}" alt="" draggable="false">`;
@@ -34,10 +35,11 @@ const itemImg = id => img(ITEMS[id]?.icon || 'icons/stone.svg');
 function statsOf(item) {
   const s = [];
   const stat = (src, v) => `<span class="tip-stat">${img(src)}${v}</span>`;
+  const w = item.weapon;
   if (item.food) s.push(stat('icons/hud/energy.svg', `+${item.food}`));
   if (item.heal) s.push(stat('icons/hud/heart.svg', `+${item.heal}`));
-  if (item.attack) s.push(stat('icons/sword.svg', item.attack + (item.range ? ` · reach ${item.range}` : '')));
-  if (item.defense) s.push(stat('icons/shield.svg', `+${item.defense}`));
+  if (w) s.push(stat('icons/sword.svg', `${w.dmg}${w.open ? `, ${w.open} when open` : ''}${w.ranged ? `, ${w.ranged[0]} to ${w.ranged[1]} hexes` : w.reach ? `, reaches ${w.reach}` : ''}`));
+  if (item.armor) s.push(stat('icons/hide_armor.svg', `\u2212${item.armor}`));
   if (item.moveBonus) s.push(stat('icons/boots.svg', `+${item.moveBonus}`));
   if (item.slots) s.push(stat('icons/basket.svg', `+${item.slots}`));
   return s.join('');
@@ -51,6 +53,7 @@ function tipFor(state, id) {
   return `<b>${escapeHtml(item.name)}</b>
     ${statsOf(item) ? `<div class="tip-stats">${statsOf(item)}</div>` : ''}
     <p>${escapeHtml(itemWords(state, id))}</p>
+    ${item.dish ? `<p class="tip-dish">${escapeHtml(DISHES[item.dish].name)}, if it is the first dish of the day.${state.keepDish === id ? ' <b>Put by for the morning.</b>' : ' Tap to put it by.'}</p>` : ''}
     ${lender ? `<p class="tip-lent">Lent by ${escapeHtml(lender)}</p>` : ''}`;
 }
 
@@ -129,7 +132,7 @@ function onMenu(el, open) {
 
 /** What the pack looks like now, so it is only drawn again when that changes. */
 export function packSignature(state) {
-  return JSON.stringify([state.inventory, ensureWorn(state), capacity(state), state.cloak ? 1 : 0, state.jobs?.errand?.lent]);
+  return JSON.stringify([state.gold, state.keepDish, state.inventory, ensureWorn(state), capacity(state), state.cloak ? 1 : 0, state.jobs?.errand?.lent]);
 }
 
 export const packDock = {
@@ -156,7 +159,8 @@ export const packDock = {
       const lent = lentBy(state, slot.id);
       // At a market, what each thing fetches, on a tag in its corner.
       const price = market && !lent ? sellPrice(market.feature, slot.id) : 0;
-      return `<button type="button" class="well${food}${lent ? ' lent' : ''}${i >= cap ? ' over' : ''}${market ? ' selling' : ''}" data-pack-index="${i}" data-item="${slot.id}" aria-label="${escapeHtml(ITEMS[slot.id]?.name || slot.id)}${slot.qty > 1 ? `, ${slot.qty}` : ''}">
+      const saved = ITEMS[slot.id]?.dish && state.keepDish === slot.id ? ' saved' : '';
+      return `<button type="button" class="well${food}${saved}${lent ? ' lent' : ''}${i >= cap ? ' over' : ''}${market ? ' selling' : ''}" data-pack-index="${i}" data-item="${slot.id}" aria-label="${escapeHtml(ITEMS[slot.id]?.name || slot.id)}${slot.qty > 1 ? `, ${slot.qty}` : ''}">
         ${itemImg(slot.id)}${slot.qty > 1 ? `<span class="qty">${slot.qty}</span>` : ''}${price ? `<span class="sell-tag">${price}</span>` : ''}</button>`;
     };
 
@@ -169,6 +173,7 @@ export const packDock = {
     const food = Array.from({ length: FOOD_SLOTS }, (_, i) => well(i)).join('');
 
     return `<div class="pack-frame">
+        <div class="pack-purse" aria-label="${state.gold || 0} gold">${img('icons/gold.svg')}<b>${state.gold || 0}</b></div>
         <div class="pack-worn">${wornRow}</div>
         <div class="pack-grid">${main.join('')}</div>
         <div class="pack-food">${food}</div>
@@ -218,8 +223,10 @@ export const packDock = {
           game.ui.refreshPack(true);
           return;
         }
+        if (item?.dish) game.doKeepDish(slot.id);
+        if (item?.placeable) { hide(); game.ui.togglePack(false); game.beginPitch(); return; }
         // Nothing to put on: a tap says what it is.
-        if (e.pointerType !== 'mouse') show(b, slot.id);
+        if (game.ui.touch) show(el.querySelector(`[data-pack-index="${idx}"]`) || b, slot.id);
       });
     }
     for (const b of el.querySelectorAll('[data-worn-slot]')) {

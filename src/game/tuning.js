@@ -1,0 +1,46 @@
+// tuning.js
+// The numbers the simulated games (tools/play.mjs) are allowed to move. What a
+// thing *is* lives in data/game_data.js; how quick, how likely and how much is here.
+
+export const TUNING = {
+  // ------------------------------------------------------------- learning
+  xpCurve: [10, 28, 55, 95, 150],       // to reach 1, 2, 3, 4, 5
+  mindCurve: [12, 32, 64, 105, 160],
+  repeat: [1, 0.75, 0.55, 0.4, 0.3, 0.2],   // what the nth making of one thing teaches
+  gatherTeaches: [1, 1, 0.5, 0.25, 0.15, 0.1],  // what plain gathering teaches at each level
+
+  // ---------------------------------------------------------------- finds
+  look: 0.35,             // the share of a hex's hidden finds a first look shows
+  readLand: 0.05,         // Read the Land itself...
+  lookPerMind: 0.10,      // ...and each level of Mind after it
+  lookMost: 0.95,
+  again: 0.08,            // what coming back on another day adds
+  highGround: 0.5,        // a look from a height is worth this much of one on the spot
+  scarce: 0.35,           // the two scarce kinds of find in a world
+  plenty: 1.6,            // and the plentiful one
+
+  // ----------------------------------------------------------------- Mind
+  mindPerHex: 0.3,        // standing on a hex and looking
+  mindFromHeight: 0.06,   // each hex first seen from a height
+  mindPerFind: 0.3,       // each hidden thing found by hand
+
+  // ----------------------------------------------------------------- tools
+  taughtGrade: 2, taughtCap: 4, ownCap: 8, boughtGrade: 4,
+  failAt0: 0.5, failPerGrade: 0.13,       // the chance a tool you are working out breaks in your hands
+  axeBreak: 0.40, axeBreakPer: 0.035, axeStrokes: 2, axeStrokesPer: 0.5,
+  hammerBreak: 0.20, hammerBreakPer: 0.02,
+  knifeBreak: 0.14, knifeBreakPer: 0.015,
+  whetstone: 0.6,         // breaking chances with a whetstone in the pack
+  crackAt0: 0.45, crackPerLevel: 0.12,    // a pot or a batch of bricks spoiling in a fire
+  greenTongsUses: 3,
+
+  // ---------------------------------------------------------------- fires
+  campfireTurns: 14, logTurns: 24, branchTurns: 6, hearthMost: 240,
+  restTurns: 2,           // turns by a fire that mend one heart
+  crackRockTurns: 4, crackedStone: 4, crackedOre: 2,
+  lightSeen: 7,           // how far off a fire at night is seen
+
+  // --------------------------------------------------------------- raids
+  raidBase: 1, raidPerMoon: 1, raidMost: 8, campGrowsEvery: 2,
+  foeHexesPerTurn: 5,
+};

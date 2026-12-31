@@ -5,6 +5,7 @@
 
 import { tileCenter } from '../world/hexgrid.js';
 import { hpBar } from './structures.js';
+import { drawBeast } from './beasts.js';
 
 const INK = '#1b1420';
 const ease = t => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
@@ -30,6 +31,7 @@ export function unitPos(map, u) {
 
 const LOOK = {
   raider:  { cloak: '#6e2e30', lit: '#9e4747', shade: '#471b1d', skin: '#d8b08c', horns: true, shield: true, size: 1 },
+  slinger: { cloak: '#5b4a2c', lit: '#86703f', shade: '#3a2f1b', skin: '#d8b08c', hood: true, sling: true, size: 0.95 },
   brute:   { cloak: '#4d2c24', lit: '#7a483a', shade: '#2f1914', skin: '#c99c78', horns: true, bigAxe: true, size: 1.25 },
   warlord: { cloak: '#2c1820', lit: '#8c2a3a', shade: '#190c11', skin: '#c99c78', horns: true, crown: true, cape: true, size: 1.4 },
   militia: { cloak: '#2f5d8a', lit: '#568ec4', shade: '#1f3e5e', skin: '#e8c9a0', helm: true, shield: true, spear: true, size: 1 },
@@ -117,6 +119,12 @@ export function drawFigure(ctx, x, y, kind, facing = 1, t = 0, flash = 0, ghost 
     px(ctx, '#c4963e', x - hr, hy - hr - 1, hr * 2, 1);
   }
 
+  if (L.hood) {
+    px(ctx, INK, x - hr - 1, hy - hr - 1, hr * 2 + 2, 3);
+    px(ctx, L.cloak, x - hr, hy - hr, hr * 2, 2);
+    px(ctx, L.lit, x - hr, hy - hr, hr, 1);
+  }
+
   // Eye
   px(ctx, L.crown ? '#f06070' : INK, x + (f > 0 ? 1 : -1), hy, 1, 1);
 
@@ -130,7 +138,15 @@ export function drawFigure(ctx, x, y, kind, facing = 1, t = 0, flash = 0, ghost 
 
   // Leading-side weapon
   const wx = x + f * (hw + 1);
-  if (L.spear) {
+  if (L.sling) {
+    // Going round over its head, a stone in it.
+    const a = t * 9 + x;
+    const sx = Math.round(Math.cos(a) * 5), sy = Math.round(Math.sin(a) * 2);
+    px(ctx, INK, wx, by - h - 4 + breathe, 1, 5);
+    px(ctx, '#e6d3a3', wx + Math.round(sx / 2), by - h - 5 + Math.round(sy / 2), 1, 1);
+    px(ctx, INK, wx + sx - 1, by - h - 6 + sy, 3, 2);
+    px(ctx, '#b8b3c4', wx + sx, by - h - 6 + sy, 1, 1);
+  } else if (L.spear) {
     px(ctx, INK, wx, by - h - 5 + breathe, 2, h + 4);
     px(ctx, '#8e5a32', wx, by - h - 2 + breathe, 1, h);
     px(ctx, '#d4dde6', wx, by - h - 5 + breathe, 1, 3);
@@ -147,23 +163,21 @@ export function drawFigure(ctx, x, y, kind, facing = 1, t = 0, flash = 0, ghost 
   }
 }
 
+/** Which way it is about to go is drawn by main.js; this is only the thing itself. */
 export function drawUnit(ctx, map, u, now, ghost = false) {
   const { x, y } = unitPos(map, u);
   const flash = u.hitAt && now - u.hitAt < 140 ? 1 : 0;
-  drawFigure(
-    ctx,
-    Math.round(x),
-    Math.round(y),
-    u.kind,
-    u.facing || 1,
-    now / 1000,
-    flash,
-    ghost,
-    !!u.leg,
-    u.leg ? u.leg.t : 0,
-  );
-  if (u.hp < u.maxHp) {
-    hpBar(ctx, Math.round(x), Math.round(y) - 20 * (u.kind === 'warlord' ? 1.2 : 1), u.hp / u.maxHp, u.faction === 'raider' ? '#d1596d' : '#7ad15a');
+  const t = now / 1000;
+  if (u.kind === 'wild_dog') {
+    drawDog(ctx, x, y, { facing: u.facing || 1, t, stance: u.leg ? 'move' : 'idle', moving: !!u.leg, legT: u.leg?.t || 0, wild: true, hostile: !!u.engaged });
+  } else if (['deer', 'boar', 'bear'].includes(u.kind)) {
+    drawBeast(ctx, x, y, u.kind, { facing: u.facing || 1, t, moving: !!u.leg, legT: u.leg?.t || 0, alert: !!u.engaged || !!u.angry, flash });
+  } else {
+    drawFigure(ctx, Math.round(x), Math.round(y), u.kind, u.facing || 1, t, flash, ghost, !!u.leg, u.leg ? u.leg.t : 0);
+  }
+  if (u.hp < u.maxHp || u.engaged) {
+    const tall = { warlord: 24, brute: 22, bear: 23, deer: 27, boar: 15, wild_dog: 15 }[u.kind] || 20;
+    hpBar(ctx, Math.round(x), Math.round(y) - tall, u.hp / u.maxHp, u.faction === 'ally' ? '#7ad15a' : '#d1596d');
   }
 }
 

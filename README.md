@@ -1,97 +1,76 @@
-# Hex Quest
+# Hex Quest: the next update (prototype)
 
-*A fork of Hex World.* A 2.5D hex survival, crafting and strategy game. Raiders hold
-the far bank of the river; you start with a handful of berries. Build a homestead,
-win the trust of the villages, hold off the war bands, then cross over and burn
-their camps.
+A 2.5D hex survival, crafting and strategy game. You wake beside a dead campfire
+with a handful of berries. Learn a tool, settle, farm, trade or do without, and
+one day cross the river and burn the raiders' camps.
 
-Same principles as the original: true scarcity, redundancy, non-linear
-progression, maximum interdependence. The fork adds what turns it into a game you
-play to the end:
+This branch is a **prototype of the next update**: the engine, the art and the voice
+are the game's own, and the rules are new. It was made from the design notes of
+December 31. `docs/next/design.md` says what was decided and why (section 12 is the
+list of calls that are easiest to overrule), and `docs/next/results.md` what a few
+dozen simulated games made of it.
 
-- **Five chapters** with goals always on screen, so there is always a next thing.
-- **56 items instead of 93**, each with a job. Click anything in your pack to see
-  what it makes and what it lets you do. A test fails if any item has no job.
-- **Raiders, by the moon.** A moon is three days. Two of them and a morning are
-  fair: nothing comes, so you can explore and build. On the last afternoon the
-  omens show the raid and the way it will take; at dusk it comes, in waves, over
-  the river crossings, and at dawn it goes home. Walls, watchtowers and shrines
-  are your strategy; dice decide fights (attack hits on 4+, defence blocks on
-  5+). Burn every camp to win.
-- **Villages ask one favour** before they trade, lend you their station (hearth,
-  workbench or forge) and show you the land. Each kind sells different things;
-  not every world has every kind.
-- **Real clock.** Seven-minute days and nights, fields that ripen, berries that regrow.
-- **Fixed:** bridges now span water and boats now cross it (both used to do
-  nothing, so the far bank was unreachable). Starving now has consequences.
-  Villages buy anything. Food is eaten from your pack as you need it, ready food
-  before raw. One berry bush no longer feeds you forever.
+What is different, in short:
 
-See `skill_map.md` for the progression and the laws the tests hold it to.
+- **No chapters and no goals on screen.** What you see pulls you on: seven old
+  places, heights that want a ladder, smoke over the river, and a journal of what
+  you have seen and not yet understood.
+- **Three tools to work out for yourself** (axe, hammer, knife), one insight at a
+  time. The first ones break. Nobody has all three early.
+- **Every level wants breadth as well as time.** Making one thing over and over is
+  not a trade.
+- **Fire anywhere:** three branches and a flint.
+- **A farm that matters:** soil, four crops, weeds, hens, bees, and a house with
+  somebody in it.
+- **Fights without dice.** They show what they are about to do; you move, and then it
+  happens. Where you stand decides it, and what you carry decides how.
+- **A smaller, deeper world,** where the same hex has more to show later.
 
 Plain ES modules and canvas 2D. No build step, no dependencies.
 
 ```
-node tools/serve.js          # then open http://localhost:8080
-node tests/all.mjs           # 12 suites
+node tools/serve.js                        # then open http://localhost:8080
+node tests/all.mjs                         # 15 suites
+node tools/play.mjs 1 wild axe,hammer,knife 0/1 45 trace    # watch a game played by nobody
+sh tools/batch.sh 8 village axe,knife,hammer 65 | node tools/summary.mjs
+node tools/bundle.mjs dist/index.html      # one page with everything in it (needs esbuild)
 ```
 
-In the browser console, `game.advance(seconds)` runs the world forward by hand.
+In the browser console `game.g.sim` is the whole of the rules: the page, the tests and
+the simulated player all play through it.
 
-`http://localhost:8080/?seed=alpha` generates a named world;
-`?load=1` restores the saved game; `?nosave=1` stops a tab autosaving over it
-(there is one save slot, and every open tab writes to it); `?free=1` turns on free-resource mode for
-testing; `/editor.html` is the map editor.
+**Not carried over from the released game:** playing with friends (`src/net`), the
+chapters, saving to a file, and the map editor, whose play-test link was tied to the
+old rules. They are untouched on `main`.
 
 ## Layout
 
 ```
-index.html            the game
-editor.html/.css/.js  the map editor
-
+index.html            the page
 src/
-  main.js             bootstrap, frame loop, and the wiring between world and UI
-  core/
-    camera.js         pan, integer zoom, follow, and the device-pixel rule
-    rng.js            seeded noise and hashes (carried over from the old game)
-  world/
-    hexgrid.js        THE lattice — flat-top, odd-q. Everything imports this.
-    tileset.js        terrain vocabulary and the autotile resolvers
-    mapformat.js      one map format, read and written by game and editor
-    worldgen.js       seeded worlds: elevation, mountains, river, woods, villages
-    pathfinding.js    A* with the climb/drop rules, ladders and bridges
-  render/
-    renderer.js       1x buffer, one integer upscale, back-to-front draw order
-    columns.js        stacks drawn as cliffs (see "Cliffs" below)
-    decor.js          trees and props stood on tiles (see docs/decor.md)
-    structures.js     placeholder art for buildings
-  game/
-    state.js  inventory.js  skills.js  crafting.js  economy.js
-    harvests.js  context.js  actions.js  player.js  save.js
-    gear.js       attack/defence dice, reach, health
-    combat.js     the dice
-    raiders.js    camps, the raid clock, unit AI, towers, militia
-    journey.js    the five chapters and their goals
-  render/units.js   raiders, militia, the dog
-  ui/
-    ui.js  panels/{inventory,crafting,build,skills,trade,stash,message,menu}.js
-
-data/                 the economy: 56 items, 49 recipes, 5 skills x 5 levels
-new_tiles/            27 tile sheets + index.json (lattice + autotile tables)
-decor/                40-sprite prop sheet + index.json (trees, rocks, crops)
-icons/                93 item icons, 5 skill glyphs, 35 ability icons
-tools/                the art pipeline, and serve.js
-tests/                node test suites, no framework
-docs/ research/       how the art was made, and the design research behind it
+  main.js             the game on screen: input, the frame loop, the wiring
+  core/               camera, seeded noise
+  world/              the lattice, terrain, the map format, worldgen, pathfinding
+  render/             columns, resources, structures, beasts, figures, villages
+  game/               THE RULES. No drawing and no DOM in here.
+    sim.js            one door in: everything a player can do, and what came of it
+    fight.js          the fight, a beat at a time      raiders.js  animals.js
+    skills.js ways.js crafting.js build.js fires.js farm.js economy.js jobs.js
+    discovery.js mind.js places.js journal.js thoughts.js     what pulls you on
+    offers.js         what can be done from where you stand
+    tuning.js         every number worth turning
+  view/               what the rules look like: movers, scene, fight, village, words
+  ui/                 panels and the row along the bottom
+data/game_data.js     items, recipes, skills, crops, villages, old places
+tests/                laws.test.mjs holds the design; rules and fight hold the play
+tools/bot/            the simulated player
 ```
-
-`skill_map.md` is the design spine — read it before changing the economy.
 
 ## How it works
 
 **The lattice.** `src/world/hexgrid.js` is the single source of truth: flat-top
 hexes in odd-q offset coordinates, `stepX 26`, `stepY 24`, odd columns pushed
-down 12. Game and editor both import it, so they cannot drift.
+down 12. Everything imports it, so nothing can drift.
 `tests/hexgrid.test.mjs` proves the plane tiles with zero gaps and zero overlaps.
 
 **Cliffs.** A tile frame is a flat-top hexagon in rows 16-39 extruded straight
@@ -99,8 +78,7 @@ down by its 8px wall — every tile already carries its own side section. So
 `columns.js` just stacks whole frames, each lifted by exactly that wall height:
 each copy covers the face of the one below and leaves only its side showing, so
 an *h*-high column draws one surface over *h* bands of wall. On stone those bands
-read as bedding planes, on grass as a cut earth bank. Nothing is synthesised, and
-the game and the editor draw a column with the same function.
+read as bedding planes, on grass as a cut earth bank. Nothing is synthesised.
 
 **Height lighting.** Ground darkens below `LIGHT_BASE` and lightens above it,
 5% a level. Applied per *level* rather than per column, which is what gives a
@@ -127,18 +105,10 @@ round the numbers, no checklist of instructions (`src/ui/ui.js` states the rule
 at the top). What the game has to say it says once, quietly, as near the thing
 as it can: a place's name rises from the hex you found it on; what you gathered
 rises from your head; anything else is one plain line bottom-left that fades.
-The corners hold two thin bars and the moon, and the one thing to reach for
-next. Each opens when you point at it (or tap it) to give the numbers, the
-skills, the chapter and how to do each goal. They speak first only when it
-matters: a bar pulses when it runs low, a goal's hint surfaces if you have been
-stuck on it for over a minute, a menu button keeps its name beside it until you
+The corners hold two thin bars and the moon. Each opens when you point at it (or tap it) to give the numbers, and
+the skills. They speak first only when it
+matters: a bar pulses when it runs low, a menu button keeps its name beside it until you
 have opened it once, and a raid night darkens the edges of the screen.
-
-**The economy.** `data/game_data.js` is the source of truth. Recipes carry
-`tools` (a list of slots, each one item or an any-of) and `needs` (world gates:
-`skill:x:n` or `built:item`). A tool slot naming something with a `build` recipe
-means "stand at one", not "carry one". `checkRecipe` returns its reasons rather
-than a boolean — with this many gates, a list that only says no is unplayable.
 
 **Lakes and reeds.** Lakes sit at the level of the ground they are in, not at
 the bottom of the world, and the ring of ground round each is eased to within a
@@ -152,24 +122,6 @@ output of none, so the world supplies them. `src/game/harvests.js` binds every
 harvest to terrain and is the one place that decides what a hex is worth walking
 to. Harvests spend the world: woods fell to bare floor, cliffs mine down until
 they can be climbed, veins run out.
-
-**The knowledge gate.** Ore exists in the map from generation but is invisible
-and unusable until Mind 3 (Lore) reveals it, a few hexes at a time, and each vein
-is finite. A world short of ore is short of iron. The counterweights are a smith
-village (if the world has one) that sells ore and ingots, and brutes, who
-sometimes carry an ingot.
-
-**Mind and exploring.** Mind is not earned at a bench: its recipes still
-unlock by level but pay no xp. It comes from going places, in spurts:
-scenic finds, first arrivals at villages, first trades, and hidden
-achievements for roads walked, distance from civilisation, hexes explored and
-special places (`src/game/mind.js`). Berries, herbs, flint, clay and fish are
-hidden, and only on some of the ground that could hold them. Stand still on a
-hex for a couple of seconds to explore it. A ticker runs round its edge, and a
-scenic hex keeps going through copper, silver and gold circuits, so better places
-take longer (`src/game/discovery.js`, `src/game/explorer.js`). A first trade at
-a village reveals the land around it. E (or the eye button) dims everything
-you have not explored and shows what you have found.
 
 **The river.** It divides the board and is meant to. The far bank, where the
 raider camps are, waits on a boat (woodworking 4, or bought from fishers) or a
@@ -196,7 +148,7 @@ low is ever walled off, and something high always is.
 
 ## Free-resource mode
 
-A testing switch: `?free=1`, or the toggle under **Game → Testing**. It turns
+A testing switch: the toggle under **Game → Testing**. It turns
 off every *cost* — materials, tools, skill levels, `needs` gates, energy, gold,
 rental fees — and not one *rule*. Harvests still only work on the terrain they
 belong to, buildings still need legal ground, cliffs still have to be climbed,
@@ -232,11 +184,12 @@ No framework — `tests/_harness.mjs` is thirty lines.
 | `autotile` | all 64 masks land on real art; path coverage matches what `docs/new_tiles.md` measured |
 | `decor` | the prop index still describes the sheet, and the game only asks for sprites it has |
 | `lighting` | the height curve is monotonic, clamped, and centred where the ground actually is |
-| `worldgen` | determinism, the low country is all walkable, the high ground stays gated, peaks reach 20 |
+| `worldgen` | determinism, a walkable low country, a height for each length of ladder, peaks reach 20 |
 | `pathfinding` | climb 1 / drop 2, ladders, bridges, and every returned step is legal |
-| `economy` | the graph is consistent, every item has a job, the redundancy pairs and the tongs cycle exist, and everything is reachable from an empty pack |
-| `raids` | camps and guards, the moon (fair days, omens, the raid night, dawn), crossings, walls, towers, shrines, burning camps, the death penalty |
-| `world` | harvesting, felling, mining, prospecting and building change the map correctly |
+| `laws` | the design notes as law: every item has a source and a use, no two routes alike, two keys to every gate, no first tool a dead end, nothing sold back at a profit |
+| `fight` | no dice, the number on a hex is what it costs, each weapon does its own thing, looking beats swinging |
+| `rules` | fires, first tools, skills, the farm, villages, raids, what the row offers, and twelve days on each path |
+| `keep_online` | the second copy of a kept game, when the page has somewhere to put one |
 | `save` | a save restores the world you left, not the world the seed would generate |
 | `freemode` | the testing switch lifts every cost and not one rule |
 
@@ -260,9 +213,8 @@ tiles are drawn.
 
 ## Known gaps
 
-- **Path junction art.** 12 of 15 four-connection pieces and all six
-  five-connection ones do not exist. Roads are grown as a tree to avoid them;
-  unsupported masks fall back to the nearest supported one, preferring to drop a
-  connection rather than invent one.
-- **Non-contiguous shorelines** have no art either, and get the same treatment.
-- **No character or building sprites**, as above.
+- No friends: `src/net` belongs to the released rules and was left out.
+- No saving to a file. The game keeps itself in the browser, and beside the page when it
+  is published on claude.ai.
+- The new pictures (old places, beasts, crops, a few icons) are drawn in code in the
+  game's palette, like the rest of the placeholder art.

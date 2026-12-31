@@ -6,12 +6,12 @@
 // everything stacked in it. The pack stays open beside the market so you sell
 // by clicking what you carry.
 
-import { ITEMS, itemName, isNight } from '../game/state.js';
-import { stockOf, stockLeft, isRaided, villageKey } from '../game/economy.js';
+import { ITEMS, itemName, isNight, isFree } from '../game/state.js';
+import { stockOf, stockLeft, isRaided, villageKey, purseOf, kindOf } from '../game/economy.js';
 import { sleepContext } from '../game/sleep.js';
 import { jobOf, staffPrice, freeBedTonight } from '../game/jobs.js';
 import { itemWords } from '../game/item_words.js';
-import { VILLAGE_HINTS, workBlock, errandBlock } from './panels/trade.js';
+import { VILLAGE_HINTS, workBlock, errandBlock, servicesBlock, bindServices } from './panels/trade.js';
 import { escapeHtml } from './ui.js';
 
 const img = (src, cls = 'px') => `<img class="${cls}" src="${src}" alt="" draggable="false">`;
@@ -27,7 +27,7 @@ function bedRow(game, col) {
   const { state } = game;
   const free = freeBedTonight(state, villageKey(col.q, col.r));
   const sc = sleepContext(game.world.map, state, game.player);
-  const cost = state.free ? 0 : sc.cost;
+  const cost = isFree(state) ? 0 : sc.cost;
   const night = isNight(state);
   const can = night && (state.gold >= cost) && !isRaided(state, col.q, col.r);
   return `<div class="card-row">
@@ -54,19 +54,37 @@ export const VILLAGE_CARDS = {
         const afford = state.free || state.gold >= price;
         const left = stockLeft(state, col, id);
         const gone = left <= 0;
-        return `<button type="button" class="ware${afford ? '' : ' dear'}${gone ? ' gone' : ''}" data-buy="${id}" ${gone ? 'disabled' : ''}
-            title="${escapeHtml(`${itemName(id)}: ${gone ? 'none left' : itemWords(state, id)}`)}">
+        const only = kindOf(col.feature).only === id;
+        return `<button type="button" class="ware${afford ? '' : ' dear'}${gone ? ' gone' : ''}${only ? ' only' : ''}" data-buy="${id}" ${gone ? 'disabled' : ''}
+            title="${escapeHtml(`${itemName(id)}: ${gone ? 'none left' : itemWords(state, id)}${only ? ' Sold nowhere else.' : ''}`)}">
           <span class="well">${img(ITEMS[id]?.icon)}${Number.isFinite(left) ? `<span class="qty">${left}</span>` : ''}</span>
           <span class="tag${price < listed ? ' staff' : ''}">${img('icons/gold.svg')}${price}</span>
         </button>`;
       }).join('');
+      const purse = purseOf(state, col).left;
       return `<div class="purse">${coin(state.gold)}</div>
         <div class="wares">${goods}</div>
-        <p class="card-hint">Sell from your pack.</p>
+        <p class="card-say ware-say" data-ware-say hidden></p>
+        <p class="card-hint">Sell from your pack. ${purse > 0 ? `They have ${coin(purse)} left to spend until the new moon.` : 'They have no coin left until the new moon.'}</p>
         ${discount ? '<p class="card-hint staff">Journeyman’s discount</p>' : ''}`;
     },
     bind(game, el, col) {
-      for (const b of el.querySelectorAll('[data-buy]')) b.addEventListener('click', () => game.doBuy(col, b.dataset.buy));
+      // On a phone there is nothing to point with: the first tap says what it is, the second buys it.
+      for (const b of el.querySelectorAll('[data-buy]')) {
+        b.addEventListener('click', () => {
+          const id = b.dataset.buy;
+          if (game.ui.touch && game.ui.lastWare !== id) {
+            game.ui.lastWare = id;
+            for (const x of el.querySelectorAll('.ware.sel')) x.classList.remove('sel');
+            b.classList.add('sel');
+            const say = el.querySelector('[data-ware-say]');
+            say.textContent = `${b.title} Tap again to buy.`;
+            say.hidden = false;
+            return;
+          }
+          game.doBuy(col, id);
+        });
+      }
     },
     /** While the market is open, the pack sells what you click. */
     sells: true,
@@ -78,21 +96,23 @@ export const VILLAGE_CARDS = {
     render(game, col) {
       const job = jobOf(col.feature);
       const bed = job?.bed ? bedRow(game, col) : '';
-      return `${workBlock(game, col)}${errandBlock(game, col)}${bed}`;
+      return `${errandBlock(game, col)}${workBlock(game, col)}${bed}${servicesBlock(game, col)}`;
     },
     bind(game, el, col) {
       el.querySelector('[data-work]')?.addEventListener('click', () => { game.ui.closeVillageCard(); game.doWork(col); });
       el.querySelector('[data-hand-in]')?.addEventListener('click', () => game.doHandIn(col));
       el.querySelector('[data-bed]')?.addEventListener('click', () => game.doVillageBed());
+      bindServices(game, el, col);
     },
   },
 
-  /** The inn: a bed for the night. */
+  /** The inn: a bed for the night, and, where there is no workshop, whatever else they do for you. */
   inn: {
     title: () => 'Inn',
-    render: (game, col) => bedRow(game, col),
-    bind(game, el) {
+    render: (game, col) => `${bedRow(game, col)}${jobOf(col.feature) ? '' : servicesBlock(game, col)}`,
+    bind(game, el, col) {
       el.querySelector('[data-bed]')?.addEventListener('click', () => game.doVillageBed());
+      bindServices(game, el, col);
     },
   },
 

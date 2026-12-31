@@ -1,0 +1,684 @@
+// sim.js
+// The whole game with nobody looking at it.
+//
+// Every rule can be reached from here, and nothing here touches a screen: the
+// browser (main.js) and the headless player (tools/play.mjs) both play through
+// this one object, so what the simulated games prove is what you play. A verb
+// returns { ok, message, ... }; whatever happened besides is queued as events,
+// taken with drain().
+
+import { Rng } from '../core/rng.js';
+import { neighbors, distance } from '../world/hexgrid.js';
+import { findPath, canStep, walkEffort, isBridged } from '../world/pathfinding.js';
+import { isWater } from '../world/tileset.js';
+import { createState, worldClock, dayOf, isFree, homes, TURNS_PER_DAY, itemName, ITEMS } from './state.js';
+import { countItem, removeItem, addItem, walkOneStep, spend, canSpend, maxEnergy, lentCount } from './inventory.js';
+import { maxHp, weaponOf } from './gear.js';
+import { levelOf, learnGather, learnWork } from './skills.js';
+import * as actions from './actions.js';
+import * as farm from './farm.js';
+import { checkRecipe, craft } from './crafting.js';
+import { harvestsHere, scenicOf, isMeditated } from './discovery.js';
+import { HIDDEN } from './discovery.js';
+import * as mind from './mind.js';
+import * as eco from './economy.js';
+import * as jobs from './jobs.js';
+import * as raiders from './raiders.js';
+import * as fight from './fight.js';
+import * as animals from './animals.js';
+import * as places from './places.js';
+import * as sleep from './sleep.js';
+import * as ways from './ways.js';
+import { note, answer } from './journal.js';
+import { addDrop, dropAt, pickUp } from './drops.js';
+import { spendMoveStep, spendAction, addTurnProgress, advanceTurn } from './turns.js';
+import { wantsLook } from './explorer.js';
+
+const no = message => ({ ok: false, message });
+
+export class Sim {
+  constructor({ map, seed = map.seed, state = null, player = null, rng = null, free = false }) {
+    this.world = { map, seed };
+    this.map = map;
+    this.rng = rng || new Rng(`${seed}:play:${Math.random()}`);
+    this.state = state || createState({ free });
+    this.player = player || { q: map.spawn.q, r: map.spawn.r };
+    this.events = [];
+    this.shift = null;
+    if (!state) {
+      raiders.garrisonCamps(map, this.state);
+      animals.populate(map, this.state, new Rng(`${seed}:beasts`));
+    }
+  }
+
+  emit(e) { this.events.push(e); }
+  drain() { const e = this.events; this.events = []; return e; }
+  get at() { return this.player; }
+  col(at = this.player) { return this.map.get(at.q, at.r); }
+  near(n, test) { return [...actions.neighborsWithin(this.map, this.player, n)].filter(test); }
+
+  // ------------------------------------------------------------------ time
+
+  turnCtx() {
+    const { world, state, player } = this;
+    return { rng: this.rng, stop: u => distance(u.q, u.r, player.q, player.r) <= fight.noticeRange(world, state, player, u) };
+  }
+
+  /** Whatever a run of turns brought. Returns true if you should stop what you were at. */
+  settle(turns) {
+    let halt = false;
+    for (const t of turns) {
+      this.emit({ type: 'turn', ...t, events: undefined });
+      for (const e of t.events) this.happened(e);
+      if (t.passOut) { this.emit({ type: 'passOut' }); halt = true; }
+      if (t.warn || t.fatigued) halt = true;
+    }
+    if (this.state.hp <= 0 && !this.fallen) { this.fall(); return true; }
+    return this.watch() || halt;
+  }
+
+  /** An event of the world's, on its way to whoever is looking. */
+  happened(e) {
+    const { state } = this;
+    if (e.type === 'fell') this.felled(e);
+    if (e.type === 'omen') note(state, `moon:${state.raid.moon}`, 'Fires, all along the far bank. They are coming tonight.');
+    if (e.type === 'held') answer(state, `moon:${e.moon}`, e.lost ? 'They came. I am still here.' : 'They came, and took nothing.');
+    if (e.type === 'dawn') answer(state, `moon:${e.moon}`, e.lost ? 'They burned what they could, and went home with the dawn.' : 'They went home with nothing.');
+    if (e.type === 'smokedOut') this.emit({ type: 'place', ...e.place });
+    this.emit(e);
+  }
+
+  /** Has anything seen you? Then it is a fight. */
+  watch() {
+    const { world, state, player } = this;
+    const seen = fight.noticing(world, state, player);
+    if (!seen.length) return !!state.fight;
+    for (const e of fight.engage(world, state, player, seen)) this.emit(e);
+    return true;
+  }
+
+  passMove(share = 1) { return this.settle(spendMoveStep(this.world, this.state, this.player, this.turnCtx(), share)); }
+  passAction(cost = 1) { return this.settle(spendAction(this.world, this.state, this.player, cost, this.turnCtx())); }
+  /** Wait a turn, or several, until something happens. */
+  wait(n = 1) {
+    for (let i = 0; i < n; i++) if (this.settle(addTurnProgress(this.world, this.state, this.player, 1, { ...this.turnCtx(), resting: true }))) return { ok: true, stopped: true };
+    return { ok: true };
+  }
+
+  // -------------------------------------------------------------- walking
+
+  walkOpts() { return { boat: countItem(this.state, 'boat') > 0 }; }
+  path(to, limit = 6000) { return findPath(this.map, this.player, to, { ...this.walkOpts(), limit }); }
+  canStep(to) { return canStep(this.map, this.player, to, this.walkOpts()); }
+
+  /**
+   * You have come to a hex (the browser walks the figure there; the bot just
+   * says so). Returns true if you should stop walking.
+   */
+  arrive(q, r) {
+    const { state, map, world, player } = this;
+    player.q = q; player.r = r;
+    const col = map.get(q, r);
+    const onRoad = col?.terrain === 'path';
+    if (col && (isWater(col.terrain) || isBridged(map, player))) state.stats.crossed = 1;
+    const { exhausted } = walkOneStep(state, { cartOnRoad: onRoad && state.worn.pack === 'cart', effort: walkEffort(col) });
+    const m = mind.onStep(world, state, player);
+    if (m.moments.length || m.levels.length) this.emit({ type: 'mind', ...m });
+    const before = this.events.length;
+    animals.startle(world, state, player, this.events);
+    let halt = this.events.length > before && this.events.some((e, i) => i >= before && e.type === 'bolted');
+    for (const e of places.notice(world, state, player)) this.emit({ type: 'seen', entry: e });
+    const pile = dropAt(state, q, r);
+    if (pile) { const got = pickUp(state, pile.id); if (got && (got.got.length || got.gold)) this.emit({ type: 'loot', ...got, q, r }); }
+    halt = this.passMove(onRoad ? 0.75 : 1) || halt;
+    if (exhausted && !state.toldTired) { this.emit({ type: 'exhausted' }); state.toldTired = worldClock(state); }
+    if (!exhausted) state.toldTired = 0;
+    return halt || !!state.fight;
+  }
+
+  /** What was left lying where you stand, because your pack was full. */
+  pickUpHere() {
+    const pile = dropAt(this.state, this.player.q, this.player.r);
+    const got = pile && pickUp(this.state, pile.id);
+    if (!got) return no('');
+    if (!got.got.length && !got.gold) return no('Your pack is full.');
+    this.emit({ type: 'loot', ...got, q: this.player.q, r: this.player.r });
+    return { ok: true };
+  }
+
+  /** Walk a way, a hex at a time. For the headless player. */
+  walkTo(to, { limit = 6000, near = 0 } = {}) {
+    if (distance(this.player.q, this.player.r, to.q, to.r) <= near) return { ok: true };
+    const p = this.path(to, limit);
+    if (!p) return no('I see no way there.');
+    for (const c of p.slice(1, near ? p.length - near : undefined)) {
+      if (this.state.fight) return { ok: false, stopped: true };
+      if (!this.canStep(c)) return { ok: false, stopped: true };
+      if (this.arrive(c.q, c.r)) return { ok: this.player.q === to.q && this.player.r === to.r, stopped: true };
+    }
+    return { ok: true };
+  }
+
+  // -------------------------------------------------------------- looking
+
+  canLook() { return wantsLook(this.state, this.player.q, this.player.r); }
+  /** You have stood still long enough to look the place over. */
+  look() {
+    const res = mind.onExplored(this.world, this.state, this.player);
+    if (res.found) this.emit({ type: 'explored', q: this.player.q, r: this.player.r, ...res });
+    for (const e of places.notice(this.world, this.state, this.player)) this.emit({ type: 'seen', entry: e });
+    return { ok: !!res.found, ...res };
+  }
+  scenicHere() {
+    const s = scenicOf(this.map, this.col());
+    return s.tier && !isMeditated(this.state, this.player.q, this.player.r) ? s : null;
+  }
+  /** Sit, and let it settle. */
+  sit() {
+    const res = mind.onMeditated(this.world, this.state, this.player);
+    if (!res.meditated) return no('');
+    this.emit({ type: 'mind', ...res });
+    this.passAction(1);
+    return { ok: true, ...res };
+  }
+  /** Is there rock underfoot you could read, and have not today? */
+  canProspect() {
+    const { q, r } = this.player;
+    return levelOf(this.state, 'mind') >= 3 && ['stony', 'steppes'].includes(this.col()?.terrain) && canSpend(this.state, 1)
+      && this.state.mind.prospected?.[`${q},${r}`] !== dayOf(this.state).day;
+  }
+  prospect() {
+    const res = actions.prospect(this.world, this.state, this.player, distance);
+    if (res.ok) this.passAction(1);
+    return res;
+  }
+
+  // ------------------------------------------------------------- gathering
+
+  harvests() { return harvestsHere(this.map, this.state, this.player); }
+  harvest(id) {
+    if (this.state.fight) return no('Not now.');
+    const { q, r } = this.player;
+    const res = actions.harvest(this.world, this.state, this.player, id, this.rng);
+    if (!res.ok) return res;
+    if (id in HIDDEN) this.learned('mind', mind.onFind(this.state, q, r, id));
+    this.after(res);
+    this.passAction(1);
+    return res;
+  }
+  shake() {
+    const res = actions.shakeTree(this.world, this.state, this.player);
+    if (res.ok) this.passAction(0.5);
+    return res;
+  }
+  /** Art to pick again, levels to say, tools that broke. */
+  after(res) {
+    if (res.changed?.length) this.emit({ type: 'art', columns: res.changed });
+    if (res.column) this.emit({ type: 'built', q: res.column.q, r: res.column.r });
+    for (const id of res.broke || []) this.emit({ type: 'broke', item: id });
+    if (res.levels?.length) this.emit({ type: 'levels', skill: res.skill, levels: res.levels });
+    if (res.stung) this.emit({ type: 'stung', dmg: res.stung });
+  }
+  learned(skill, levels) { if (levels?.length) this.emit({ type: 'levels', skill, levels }); }
+
+  // -------------------------------------------------------------- making
+
+  villageHere() {
+    const col = [this.player, ...neighbors(this.player.q, this.player.r)].map(c => this.map.get(c.q, c.r)).find(c => c?.feature?.type === 'village');
+    return col || null;
+  }
+  ctx() { return { at: this.player, distance, village: eco.villageContext(this.state, this.villageHere()) }; }
+  canCraft(id) { return checkRecipe(this.state, id, this.ctx()); }
+  craft(id) {
+    if (this.state.fight) return no('Not now.');
+    const res = craft(this.state, id, this.ctx(), null, this.rng);
+    if (!res.ok) return { ...res, message: res.reasons[0] };
+    for (const b of res.broke) this.emit({ type: 'broke', item: b });
+    this.learned(res.recipe.skill, res.levelsGained);
+    if (res.effect === 'feast') this.feast();
+    this.passAction(res.recipe.level >= 3 ? 2 : 1);
+    return res;
+  }
+  feast() {
+    const who = eco.trustingVillages(this.map, this.state);
+    const n = raiders.muster(this.world, this.state, this.player, Math.min(8, 2 + who.length * 2), 2);
+    this.state.hp = maxHp(this.state);
+    this.state.energy = maxEnergy(this.state);
+    this.emit({ type: 'feast', n });
+    answer(this.state, 'feast', 'They all came. I had to borrow plates.');
+  }
+
+  sites(id, opts) { return actions.placementSpots(this.world, this.state, this.player, id, opts); }
+  canBuild(id, target, opts) { return actions.checkBuild(this.world, this.state, this.player, id, target, this.ctx(), opts); }
+  build(id, target, opts = {}) {
+    if (this.state.fight) return no('Not now.');
+    const res = actions.build(this.world, this.state, this.player, id, target, this.ctx(), { ...opts, rng: this.rng });
+    if (!res.ok) return res;
+    res.skill = undefined;
+    this.after({ ...res, levels: null });
+    this.learned(actions.build && RECIPE_SKILL(id), res.levels);
+    if (id === 'campfire') this.signal();
+    this.passAction(id === 'house' ? 6 : id === 'hut' || id === 'bridge' ? 3 : 1);
+    return res;
+  }
+  /** Smoke near a camp, and those who trust you watching for it. */
+  signal() {
+    const n = raiders.answerSignal(this.world, this.state, this.player, eco.trustingVillages(this.map, this.state));
+    if (n) this.emit({ type: 'signal', n });
+    return n;
+  }
+  pitchTent(target) { return this.simple(actions.pitchTent(this.world, this.state, this.player, target)); }
+  packTent(col) { return this.simple(actions.packTent(this.world, this.state, col)); }
+  mend(col) { return this.simple(actions.mend(this.state, col)); }
+  lime(col) { return this.simple(actions.limeWall(this.state, col)); }
+  feedFire(col) { return this.simple(actions.feedFire(this.world, this.state, col), 0.5); }
+  simple(res, cost = 1) {
+    if (!res.ok) return res;
+    this.after(res);
+    this.passAction(cost);
+    return res;
+  }
+
+  // -------------------------------------------------------------- the farm
+
+  fieldHere() { return this.col()?.feature?.type === 'field' ? farm.fieldWork(this.map, this.state, this.col()) : null; }
+  workField() {
+    const res = actions.workField(this.world, this.state, this.player);
+    if (!res.ok) return res;
+    res.skill = 'homesteading';
+    this.after(res);
+    this.passAction(1);
+    return res;
+  }
+  /** Would this crop take, in the field you stand on? */
+  canSow(crop) { return crop !== 'herb' || actions.isShady(this.map, this.col()); }
+  sowHere(crop) {
+    const col = this.col();
+    if (!this.canSow(crop)) return no('Herbs want shade: beside trees, or water.');
+    const res = farm.resow(this.state, col, crop);
+    if (!res.ok) return res;
+    this.learned('homesteading', learnWork(this.state, 'homesteading', 'field', 3));
+    this.emit({ type: 'art', columns: [col] });
+    this.passAction(1);
+    return res;
+  }
+  takeWaiting(col) { return this.simple(farm.takeWaiting(this.state, col), 0.5); }
+  feedHens(col, n) { return this.simple(farm.feedHens(this.state, col, n), 0.5); }
+
+  // ------------------------------------------------------------ old places
+
+  placeHere() { return places.placeNear(this.map, this.player); }
+  mendPlace(col, index) {
+    const w = places.placeWays(this.state, col)[index];
+    const res = places.mendPlace(this.world, this.state, col, index);
+    if (!res.ok) return res;
+    this.learned(w.skill, res.levels);
+    this.learned('mind', res.mindLevels);
+    this.emit({ type: 'place', ...res });
+    this.passAction(3);
+    return res;
+  }
+  /** The stones, and the garden: you only have to get there. */
+  enterPlace(col) {
+    const p = places.placeOf(col);
+    if (!p || p.feature.done || p.ways || p.id === 'bear_cave') return no('');
+    if (distance(col.q, col.r, this.player.q, this.player.r) > 0 && p.id === 'standing_stones') return no('');
+    const res = places.finishPlace(this.world, this.state, col);
+    this.learned('mind', res.mindLevels);
+    this.emit({ type: 'place', ...res });
+    this.passAction(2);
+    return res;
+  }
+
+  // -------------------------------------------------------------- villages
+
+  visit(col = this.villageHere()) {
+    if (!col) return null;
+    eco.ensureVillage(this.state, col.feature, col.q, col.r, this.world.seed);
+    for (const id of jobs.confiscate(this.state, col)) this.emit({ type: 'taken', item: id });
+    const t = eco.trustOf(this.state, col.q, col.r);
+    t.visits = (t.visits || 0) + 1;
+    return t;
+  }
+  favour(col) {
+    const res = eco.giveFavour(this.state, col);
+    if (!res.ok) return res;
+    const m = mind.onTrust(this.world, this.state, col);
+    this.emit({ type: 'mind', ...m });
+    const only = eco.kindOf(col.feature).only;
+    note(this.state, `only:${only}`, ONLY_WORDS[only] || `${itemName(only)}, at ${col.feature.name}. I have seen it nowhere else.`, { q: col.q, r: col.r });
+    this.passAction(1);
+    return res;
+  }
+  buy(col, id) {
+    const res = eco.buy(this.state, col, id);
+    if (res.ok && ITEMS[id]?.only) answer(this.state, `only:${id}`, 'I have one of my own now.');
+    return res;
+  }
+  sell(col, id) { return eco.sell(this.state, col, id); }
+  hire(col, id) { return eco.hire(this.state, col, id); }
+  giveBack(col) { return eco.returnHired(this.state, col); }
+  lesson(col) {
+    const res = eco.takeLesson(this.state, col);
+    if (res.ok) this.passAction(3);
+    return res;
+  }
+  heal(col) { return this.simple(eco.beHealed(this.state, col)); }
+
+  startShift(col) {
+    const res = jobs.startShift(this.state, col);
+    if (res.ok) this.shift = { ...res.shift, col };
+    return res;
+  }
+  /** A turn at the bench. Returns true when the shift is over, one way or the other. */
+  shiftTurn() {
+    const s = this.shift;
+    if (!s) return true;
+    const halt = this.settle(addTurnProgress(this.world, this.state, this.player, 1, this.turnCtx()));
+    s.done += 1;
+    spend(this.state, 0.5);
+    return s.done >= s.turns || (halt && !!this.state.fight);
+  }
+  endShift() {
+    const s = this.shift;
+    this.shift = null;
+    const res = jobs.endShift(this.state, s.col, s, () => this.rng.next());
+    this.learned(s.job.skill, res.levels);
+    return res;
+  }
+  handIn(col) {
+    const res = jobs.handIn(this.state, col);
+    if (res.ok) this.learned(jobs.jobOf(col.feature)?.skill, res.levels);
+    return res;
+  }
+
+  /** The ferry: { to, price } from the fishers, or back again from where it left you. */
+  ferry() {
+    const v = this.villageHere();
+    const f = this.state.ferry;
+    if (f && distance(f.far.q, f.far.r, this.player.q, this.player.r) <= 2) return { to: f.back, price: 3, back: true };
+    if (!v || !eco.ferryPrice(v) || !eco.isTrusted(this.state, v.q, v.r) || eco.isRaided(this.state, v.q, v.r)) return null;
+    const far = ferryLanding(this.map, v);
+    return far ? { to: far, price: eco.ferryPrice(v), from: { q: this.player.q, r: this.player.r } } : null;
+  }
+  takeFerry() {
+    const f = this.ferry();
+    if (!f) return no('');
+    if (!isFree(this.state) && this.state.gold < f.price) return no("I can't afford the crossing.");
+    if (!isFree(this.state)) this.state.gold -= f.price;
+    if (!f.back) this.state.ferry = { far: f.to, back: { q: this.player.q, r: this.player.r } };
+    this.player.q = f.to.q; this.player.r = f.to.r;
+    this.emit({ type: 'ferried', q: f.to.q, r: f.to.r });
+    this.settle(addTurnProgress(this.world, this.state, this.player, 1, this.turnCtx()));
+    return { ok: true, message: f.back ? 'They pole you home.' : 'They pole you over, and say they will watch for you.' };
+  }
+
+  // --------------------------------------------------------------- stranded
+  //
+  // Whatever you have got yourself into, there is a way back to where you began:
+  // the current sets towards your own bank, and no rock is so sheer you cannot
+  // scramble out of what you jumped down into. It hurts, and it only goes home.
+
+  /** Cut off from the old camp on foot? { how, to } or null. */
+  wayBack() {
+    const { map, player } = this;
+    const key = `${map.shape}:${player.q},${player.r}:${countItem(this.state, 'boat') > 0}`;
+    if (this.backKey === key) return this.back;
+    this.backKey = key;
+    this.back = null;
+    const start = map.spawn;
+    const seen = new Set([`${start.q},${start.r}`]);
+    const queue = [start];
+    for (const c of queue) for (const n of neighbors(c.q, c.r)) {
+      const k = `${n.q},${n.r}`;
+      // Backwards: what you could walk home from.
+      if (seen.has(k) || !canStep(map, n, c, this.walkOpts())) continue;
+      seen.add(k);
+      queue.push({ q: n.q, r: n.r });
+    }
+    if (seen.has(`${player.q},${player.r}`)) return null;
+    let best = null;
+    for (const c of queue) {
+      const col = map.get(c.q, c.r);
+      if (!col || isWater(col.terrain) || col.feature?.type === 'village' || col.feature?.wall) continue;
+      const d = distance(c.q, c.r, player.q, player.r);
+      if (!best || d < best.d) best = { q: c.q, r: c.r, d };
+    }
+    if (!best) return null;
+    const wet = neighbors(player.q, player.r).some(n => isWater(map.get(n.q, n.r)?.terrain));
+    const flood = [{ q: player.q, r: player.r }];
+    const near = new Set([`${player.q},${player.r}`]);
+    for (const c of flood) { if (flood.length > 60) break; for (const n of neighbors(c.q, c.r)) if (!near.has(`${n.q},${n.r}`) && canStep(map, c, n, this.walkOpts())) { near.add(`${n.q},${n.r}`); flood.push({ q: n.q, r: n.r }); } }
+    // On open ground across the river you have to come down to the water first.
+    if (!wet && flood.length > 60) return null;
+    this.back = { how: wet ? 'swim' : 'scramble', to: { q: best.q, r: best.r }, d: best.d };
+    return this.back;
+  }
+  takeWayBack() {
+    const w = this.wayBack();
+    if (!w || this.state.fight) return no('');
+    if (!isFree(this.state)) {
+      this.state.hp = Math.max(1, this.state.hp - (w.how === 'swim' ? 3 : 2));
+      this.state.energy = Math.min(this.state.energy, w.how === 'swim' ? 2 : 6);
+    }
+    this.player.q = w.to.q; this.player.r = w.to.r;
+    this.emit({ type: 'ferried', q: w.to.q, r: w.to.r, how: w.how });
+    this.settle(addTurnProgress(this.world, this.state, this.player, 2, this.turnCtx()));
+    return { ok: true, message: w.how === 'swim' ? 'The current does most of it. I come out on my own bank, blue with cold.' : 'Fingers and toes. I am out, and I would not do it twice.' };
+  }
+
+  // ---------------------------------------------------------------- hunting
+
+  /** Deer you could take from here: { id, how } or []. */
+  quarry() {
+    const w = weaponOf(this.state);
+    return animals.deerNear(this.state, this.player, w.ranged ? w.ranged[1] : w.reach || 1)
+      .filter(d => (w.ranged ? distance(d.q, d.r, this.player.q, this.player.r) >= 1 && fight.clearShot(this.map, this.player, d) : w.id && fight.inReach(this.world, this.player, d, w)))
+      .map(d => ({ id: d.id, q: d.q, r: d.r, how: w.ranged ? 'shoot' : 'strike' }));
+  }
+  hunt(id) {
+    const d = this.quarry().find(x => x.id === id);
+    const deer = d && this.state.animals.find(a => a.id === id);
+    if (!deer) return no('It is gone.');
+    spend(this.state, 0.5);
+    deer.hp -= weaponOf(this.state).open ?? weaponOf(this.state).dmg + 1;
+    const killed = deer.hp <= 0;
+    if (killed) this.felled({ unit: deer, by: 'you' });
+    else animals.startle(this.world, this.state, deer, this.events);
+    this.state.animals = this.state.animals.filter(raiders.alive);
+    this.learned('homesteading', learnGather(this.state, 'homesteading', 3));
+    this.passAction(1);
+    return { ok: true, killed, message: killed ? 'A clean end.' : 'Only wounded it. It is off.' };
+  }
+  /** Hold out something to a wild dog. */
+  feedDog(id) {
+    const dog = this.state.animals.find(a => a.id === id);
+    if (!dog || !fight.canFeed(this.state, this.player, dog)) return no('');
+    const food = fight.DOG_LIKES.find(x => countItem(this.state, x) > lentCount(this.state, x));
+    removeItem(this.state, food, 1);
+    const won = this.rng.next() < 0.55 + 0.2 * (levelOf(this.state, 'mind') - 2);
+    if (won) {
+      this.state.animals = this.state.animals.filter(a => a.kind !== 'wild_dog');
+      if (this.state.fight && !fight.foes(this.state).length) fight.endFight(this.state);
+      addItem(this.state, 'dog', 1);
+      this.emit({ type: 'tamed' });
+      note(this.state, 'dog', 'It took the meat out of my hand, and then it did not go away.', { done: true });
+    } else if (this.state.fight) { const r = fight.beat(this.world, this.state, this.player, { do: 'wait' }, this.rng); this.fought(r); }
+    return { ok: true, won, message: won ? 'It eats, and looks at me, and stays.' : 'It takes it, and backs off with its teeth showing.' };
+  }
+
+  // ------------------------------------------------------------------ fights
+
+  fightOptions() { return this.state.fight ? fight.options(this.world, this.state, this.player) : []; }
+  act(a) {
+    const res = fight.beat(this.world, this.state, this.player, a, this.rng);
+    if (!res.ok) return res;
+    this.fought(res);
+    return res;
+  }
+  fought(res) {
+    for (const e of res.events) { if (e.type === 'fell') this.felled(e); this.emit(e); }
+    if (this.state.hp <= 0) { this.fall(); return; }
+    if (res.turn) this.settle([advanceTurn(this.world, this.state, this.player, this.turnCtx())]);
+  }
+  /** Strike first, at somebody who has not seen you. */
+  surprise(id, how = 'strike') {
+    const { world, state, player } = this;
+    const u = [...raiders.hostiles(state), ...state.animals].find(x => x.id === id);
+    if (!u || state.fight) return no('');
+    const w = how === 'throw' ? fight.THROW : weaponOf(state);
+    if (!fight.inReach(world, player, u, w)) return no('Too far.');
+    if (u.kind === 'boar') u.angry = true;
+    const mates = u.home ? raiders.hostiles(state).filter(x => x.mode === u.mode && distance(x.q, x.r, u.q, u.r) <= 4) : [u];
+    for (const e of fight.engage(world, state, player, mates.includes(u) ? mates : [u, ...mates], { surprise: true })) this.emit(e);
+    return this.act({ do: how, id });
+  }
+  /** Who you could strike first from here: { id, how }. */
+  unaware() {
+    if (this.state.fight) return [];
+    const { world, state, player } = this;
+    const w = weaponOf(state);
+    const out = [];
+    for (const u of [...raiders.hostiles(state), ...state.animals.filter(a => a.kind !== 'deer')]) {
+      if (u.engaged || distance(u.q, u.r, player.q, player.r) > 6) continue;
+      if (fight.inReach(world, player, u, w)) out.push({ id: u.id, q: u.q, r: u.r, kind: u.kind, how: w.ranged ? 'shoot' : 'strike' });
+      else if (countItem(state, 'stone') && fight.inReach(world, player, u, fight.THROW)) out.push({ id: u.id, q: u.q, r: u.r, kind: u.kind, how: 'throw' });
+    }
+    return out;
+  }
+
+  /** Something fell: what it leaves lies where it fell. */
+  felled(e) {
+    const u = e.unit;
+    if (u.faction === 'ally') return;
+    if (u.faction === 'raider') this.state.stats.kills += 1;
+    const loot = raiders.spoilsOf(u, this.rng, countItem(this.state, 'stone_knife') > 0);
+    const at = this.map.get(u.q, u.r) && !isWater(this.map.get(u.q, u.r).terrain) || isBridged(this.map, u) ? u : this.player;
+    addDrop(this.state, at.q, at.r, loot);
+    e.loot = loot;
+    if (u.kind === 'bear') {
+      const cave = u.home && this.map.get(u.home.q, u.home.r);
+      if (cave?.feature?.place === 'bear_cave') this.emit({ type: 'place', ...places.finishPlace(this.world, this.state, cave) });
+    }
+  }
+
+  campHere() {
+    const col = [this.player, ...neighbors(this.player.q, this.player.r)].map(c => this.map.get(c.q, c.r)).find(c => c?.feature?.type === 'camp' && !c.feature.burned);
+    return col && !raiders.guardsAt(this.state, col) ? col : null;
+  }
+  burn(col = this.campHere()) {
+    if (!col || this.state.fight) return no('');
+    const { gold } = raiders.burnCamp(this.state, col);
+    answer(this.state, `camp:${col.q},${col.r}`, col.feature.boss ? 'I burned it to the ground, and nobody came to stop me.' : 'Burned. One fire less over there.');
+    this.emit({ type: 'campBurned', q: col.q, r: col.r, name: col.feature.name, boss: col.feature.boss, gold });
+    if (!raiders.campsLeft(this.map).length && !this.state.won) {
+      this.state.won = true;
+      this.state.wonOn = dayOf(this.state).day;
+      this.emit({ type: 'won' });
+    }
+    this.passAction(2);
+    return { ok: true, gold };
+  }
+
+  // ----------------------------------------------------------------- nights
+
+  canSleep() { return sleep.canSleep(this.map, this.state, this.player); }
+  /** Lie down. The browser steps it a turn at a time; nightOver() settles what came of it. */
+  lieDown(passedOut = false) { return (passedOut ? sleep.beginPassOut : sleep.beginSleep)(this.world, this.state, this.player, { rng: this.rng }); }
+  nightOver(result) {
+    for (const e of result.events) this.happened(e);
+    if (result.changed.length) this.emit({ type: 'art', columns: result.changed });
+    if (result.died) this.fall('cold');
+    else if (result.dogs.length) for (const e of fight.engage(this.world, this.state, this.player, result.dogs)) this.emit(e);
+    else this.watch();
+    return result;
+  }
+  sleepThrough(passedOut = false) {
+    const n = this.lieDown(passedOut);
+    return n.ok ? this.nightOver(sleep.finishNight(n)) : n;
+  }
+
+  /** Where you come to: the nearest place that is yours, or the old camp. */
+  wakeSpot() {
+    const mine = [...homes(this.state), ...this.state.built.filter(b => ['hearth', 'brick_furnace', 'shrine'].includes(b.item))]
+      .map(b => ({ b, d: distance(b.q, b.r, this.player.q, this.player.r) })).sort((x, y) => x.d - y.d);
+    for (const { b } of mine) {
+      const c = [b, ...neighbors(b.q, b.r)].map(n => this.map.get(n.q, n.r))
+        .find(n => n && !isWater(n.terrain) && !['structure', 'village', 'camp', 'place'].includes(n.feature?.type));
+      if (c) return { q: c.q, r: c.r, home: b.item };
+    }
+    return { q: this.map.spawn.q, r: this.map.spawn.r, home: null };
+  }
+
+  /** You fell: half of what you carried lies where you did, and you wake the next morning somewhere safe. */
+  fall(why = 'blows') {
+    if (this.fallen) return;
+    this.fallen = true;
+    const { state, player } = this;
+    fight.endFight(state);
+    for (const a of state.animals) if (a.kind === 'wild_dog') a.leaving = true;
+    const from = { q: player.q, r: player.r };
+    const { lost, gold } = actions.penaltyOnDeath(state);
+    const dry = !isWater(this.col()?.terrain) ? from : null;
+    const spot = this.wakeSpot();
+    if (dry) addDrop(state, from.q, from.r, { gold, items: lost });
+    state.stats.deaths += 1;
+    player.q = spot.q; player.r = spot.r;
+    state.hp = Math.ceil(maxHp(state) / 2);
+    const left = TURNS_PER_DAY - (dayOf(state).turnInDay);
+    for (let i = 0; i < left; i++) {
+      const t = advanceTurn(this.world, state, player, { sleeping: true, rng: this.rng });
+      for (const e of t.events) this.happened(e);
+      if (t.changed.length) this.emit({ type: 'art', columns: t.changed });
+    }
+    state.sleptNight = dayOf(state).day - 1;
+    state.hp = Math.max(state.hp, Math.ceil(maxHp(state) / 2));
+    state.energy = Math.max(state.energy, Math.round(maxEnergy(state) * 0.6));
+    if (dry && lost.length) note(state, `pack:${worldClock(state)}`, 'I left half my pack where I fell.', { q: from.q, r: from.r });
+    this.emit({ type: 'fellDown', why, from, to: spot, lost, gold });
+    this.fallen = false;
+  }
+
+  // --------------------------------------------------------------- insights
+
+  insights() { return ways.insightsFree(this.state); }
+  workOut(id) { return ways.workOut(this.state, id); }
+
+  can(n) { return canSpend(this.state, n); }
+}
+
+const ONLY_WORDS = {
+  hen: 'Hens! I had not seen one since I came. They will not be anywhere else.',
+  yew_bow: 'A bow of yew, seasoned for years. Only the woodcutters have the patience.',
+  lime: 'The masons burn a white powder that sets like rock. They would not say how.',
+  net: 'A net that fishes by itself. The fishers knot them all winter.',
+  skep: 'A basket full of bees, and nobody stung. The herbalists have a way with them.',
+  bellows: 'A great leather lung, and the iron ran like water. Only the smiths make them.',
+};
+
+import { RECIPES } from '../../data/game_data.js';
+function RECIPE_SKILL(id) { return RECIPES[id]?.skill; }
+
+/** Where the fishers put you ashore: dry ground across the river, nearest the village, that you could not have walked to. */
+const landings = new WeakMap();
+export function ferryLanding(map, village) {
+  let by = landings.get(map);
+  if (!by) landings.set(map, by = new Map());
+  const k = `${village.q},${village.r}`;
+  if (by.has(k)) return by.get(k);
+  let best = null;
+  for (const c of map) {
+    if (c.feature?.type !== 'crossing') continue;
+    for (const n of neighbors(c.q, c.r)) {
+      const o = map.get(n.q, n.r);
+      if (!o || isWater(o.terrain) || o.feature?.type === 'camp') continue;
+      const d = distance(o.q, o.r, village.q, village.r);
+      if (best && d >= best.d) continue;
+      if (findPath(map, map.spawn, o, { limit: 6000 })) continue;
+      best = { q: o.q, r: o.r, d };
+    }
+  }
+  const out = best ? { q: best.q, r: best.r } : null;
+  by.set(k, out);
+  return out;
+}

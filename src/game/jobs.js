@@ -7,7 +7,7 @@
 // village (JOB_RANKS). A job is an opening, not a career: XP from it stops at
 // JOB_XP_CAP, and by then your own work earns more than the wage.
 //
-// state.jobs (personal; see shared.js):
+// state.jobs:
 //   lastShiftDay   the day you last worked (one shift a day, anywhere)
 //   places         "q,r" -> { shifts, errandsDone, sinceErrand, firedUntil, rank }
 //   gifts          job id -> true, once given
@@ -19,7 +19,7 @@ import {
   VILLAGE_JOBS, JOB_RANKS, JOB_XP_CAP, JOB_SHIFT_TURNS, JOB_XP_PER_SHIFT,
 } from '../../data/game_data.js';
 import { DAY_TURNS, TURNS_PER_DAY, dayOf, moonOf, itemName } from './state.js';
-import { addXp, levelOf } from './skills.js';
+import { addXp, levelOf, learnWork } from './skills.js';
 import { addItem, removeItem, countItem, hasRoomFor, lentCount } from './inventory.js';
 import { villageKey, isRaided, sellPrice, kindOf, isTrusted } from './economy.js';
 
@@ -147,7 +147,8 @@ export function endShift(state, col, shift, rng = Math.random) {
   }
   if (teaches(state, job)) {
     out.xp = JOB_XP_PER_SHIFT;
-    out.levels = addXp(state, job.skill, JOB_XP_PER_SHIFT);
+    // Half a day in a workshop is one more thing you have had your hands on.
+    out.levels = learnWork(state, job.skill, `job:${job.id}`, JOB_XP_PER_SHIFT);
   }
   if (job.bed) {
     ensureJobs(state).bedDay = dayOf(state).day;
@@ -175,7 +176,7 @@ function promote(state, key, job, before) {
   if (rank === 'journeyman' && job.gift && !j.gifts[job.id]) {
     j.gifts[job.id] = true;
     // The pack may be full; the master waits for you to make room.
-    if (addItem(state, job.gift, 1)) res.gift = job.gift;
+    if (addItem(state, job.gift, job.giftQty || 1)) res.gift = job.gift;
     else { j.gifts[job.id] = false; res.giftWaiting = job.gift; }
   }
   return res;
@@ -232,11 +233,12 @@ const SPOKEN = {
 };
 
 /** Tools that come in pairs, said as such: "a pair of iron tongs", "these tongs". */
-const PAIRS = new Set(['wood_tongs', 'iron_tongs']);
+const PAIRS = new Set(['wood_tongs', 'iron_tongs', 'hen']);
 
 /** One tool, as a person would name it: "an iron axe", "a pair of iron tongs". */
 export function aTool(id) {
   const name = itemName(id).toLowerCase();
+  if (id === 'hen') return 'a pair of hens';
   if (PAIRS.has(id)) return `a pair of ${name}`;
   return `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
 }

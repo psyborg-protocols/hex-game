@@ -6,9 +6,8 @@
 // question provisioning asks is simply: how much work can I do before I have to
 // go and find more? Better food packs more energy into each slot.
 
-import { ITEMS } from '../../data/game_data.js';
-import { goalOwner } from './shared.js';
-import { isFree, BASE_SLOTS, BASE_MAX_ENERGY, WORN_SLOTS, createWorn, hasBuilt, fatigueOf, FATIGUE } from './state.js';
+import { ITEMS, DISHES } from '../../data/game_data.js';
+import { isFree, BASE_SLOTS, BASE_MAX_ENERGY, WORN_SLOTS, createWorn, hasBuilt, fatigueOf, FATIGUE, dayOf } from './state.js';
 
 export const MAX_BITES_PER_TURN = 1;
 
@@ -58,14 +57,16 @@ export function ensurePackLayout(state) {
 
 // ------------------------------------------------------------- lent tools
 //
-// A tool a village master lent you for an errand (jobs.js) is yours to use, not
+// A tool a village master lent you for an errand (jobs.js), or that you hired by
+// the day (economy.js), is yours to use, not
 // to sell, trade, drop, toss or stash: the errand, or the debt if you were let go,
 // names it. While it does, that many of the tool are held back.
 
 export function lentCount(state, id) {
+  let n = (state.hired || []).filter(h => h.id === id).length;
   const j = state.jobs;
-  if (!j) return 0;
-  let n = (j.errand?.lent || []).filter(x => x === id).length;
+  if (!j) return n;
+  n += (j.errand?.lent || []).filter(x => x === id).length;
   for (const o of j.owed || []) n += (o.items || []).filter(x => x === id).length;
   return n;
 }
@@ -75,8 +76,11 @@ export const canPart = (state, id, qty = 1) => countItem(state, id) - qty >= len
 
 /** Who lent you `id`, if you have no copy of your own to spare. */
 export function lentBy(state, id) {
+  if (canPart(state, id, 1)) return null;
+  const h = (state.hired || []).find(x => x.id === id);
+  if (h) return h.name;
   const j = state.jobs;
-  if (!j || canPart(state, id, 1)) return null;
+  if (!j) return null;
   if (j.errand?.lent?.includes(id)) return j.errand.name;
   return (j.owed || []).find(o => o.items?.includes(id))?.name || null;
 }
@@ -114,16 +118,6 @@ export function takeFromWorn(state, slotKey) {
 export function ensureWorn(state) {
   if (!state.worn) state.worn = createWorn();
   for (const s of WORN_SLOTS) if (!(s.id in state.worn)) state.worn[s.id] = null;
-  // Migrate saves where walking_stick lived in offhand before moving to hand.
-  if (state.worn.offhand === 'walking_stick') {
-    state.worn.offhand = null;
-    if (!state.worn.hand) {
-      state.worn.hand = 'walking_stick';
-    } else if (Array.isArray(state.inventory)) {
-      const idx = state.inventory.findIndex(x => !x);
-      if (idx >= 0) state.inventory[idx] = { id: 'walking_stick', qty: 1 };
-    }
-  }
   return state.worn;
 }
 
@@ -333,9 +327,14 @@ export const freeSlots = state => capacity(state) - usedSlots(state);
 
 // ---------------------------------------------------------------- energy
 
+/** What a roof adds to a night's rest. The best one you have is the one that counts. */
+const ROOF_REST = { house: 8, hut: 6, cave: 4, tent_set: 2 };
+
 /** Max energy when well rested. */
 export function restedMaxEnergy(state) {
-  return BASE_MAX_ENERGY + (hasBuilt(state, 'hut', goalOwner(state)) ? 6 : 0);
+  let roof = 0;
+  for (const b of state.built || []) roof = Math.max(roof, ROOF_REST[b.item] || 0);
+  return BASE_MAX_ENERGY + roof;
 }
 
 /** Max energy right now: staying up past midnight takes a share of it all the next day. */
@@ -356,13 +355,14 @@ export function foodValue(state) {
 }
 
 /**
- * What gets eaten first. Ready food before raw (so the meat you meant to cook is
- * still there when you reach the hearth), and grain last, because it is seed.
+ * What gets eaten first, when it is only a matter of being hungry. Ready food
+ * before raw (so the meat you meant to cook is still there when you reach a
+ * fire), and what you could sow or cook with last.
  */
-const EAT_ORDER = ['berries', 'bread', 'meal', 'rations', 'stew', 'fish', 'meat', 'grain'];
+const EAT_ORDER = ['berries', 'meal', 'egg', 'pumpkin', 'bread', 'cake', 'stew', 'fish', 'meat', 'honey', 'beans', 'grain', 'broth'];
 
-/** Raw food is saved for the hearth, and only eaten when you are nearly spent. */
-const RAW = new Set(['fish', 'meat', 'grain']);
+/** Saved for the fire or the field, and only eaten when you are nearly spent. */
+const RAW = new Set(['fish', 'meat', 'grain', 'beans', 'honey', 'broth']);
 
 /** You eat once the tank drops below this share of its size... */
 export const HUNGRY_AT = 0.4;
@@ -371,9 +371,57 @@ export const STARVING_AT = 0.15;
 
 export const canEatMore = state => (state.eatenThisTurn || 0) < MAX_BITES_PER_TURN;
 
+// ------------------------------------------------------------- the day's dish
+//
+// Food feeds you by itself. A cooked dish does one thing more: the first one
+// you eat in a day sets the day (DISHES). You have it when you wake, or as soon
+// as you are hungry after cooking it. Which one, if you carry several, is the
+// one you put by (state.keepDish), or else the most ordinary.
+
+const DISH_ORDER = ['bread', 'cake', 'stew', 'broth'];
+
+/** The dish whose day this is, or null. */
+export function dishToday(state) {
+  const d = state.dish;
+  return d && d.day === dayOf(state).day ? DISHES[d.id] : null;
+}
+
+/** The dish you would eat next, or null: what you put by first, never what you are saving. */
+export function nextDish(state) {
+  if (state.keepDish === 'none') return null;
+  if (state.keepDish && countInPack(state, state.keepDish) > 0) return state.keepDish;
+  return DISH_ORDER.find(id => countInPack(state, id) > 0) || null;
+}
+
+/** Put a dish by for tomorrow; the same one again saves them all. */
+export function keepDish(state, id) {
+  state.keepDish = state.keepDish === id ? 'none' : id;
+  return state.keepDish;
+}
+
+/** Eat a dish and let it set the day. A good breakfast is never wasted: it can fill you past full. */
+function eatDish(state, id) {
+  removeItem(state, id, 1);
+  const item = ITEMS[id];
+  const max = maxEnergy(state);
+  state.energy = Math.min(max + item.food, state.energy + item.food);
+  state.dish = { id: item.dish, day: dayOf(state).day };
+  state.eatenThisTurn = (state.eatenThisTurn || 0) + 1;
+  const d = DISHES[item.dish];
+  if (d.heal) state.hp = (state.hp || 0) + d.heal;      // gear.js holds it to the most you can have
+  return id;
+}
+
+/** On waking: a dish, if you have one and are not saving it. Returns its id, or null. */
+export function breakfast(state) {
+  if (isFree(state) || dishToday(state)) return null;
+  const id = nextDish(state);
+  return id ? eatDish(state, id) : null;
+}
+
 /**
  * Eat from the pack when you are getting low, in EAT_ORDER, at most
- * MAX_BITES_PER_TURN per turn, and only food that fits whole — so nothing is wasted.
+ * MAX_BITES_PER_TURN per turn, and only food that fits whole, so nothing is wasted.
  * @returns {string[]} what was eaten
  */
 export function topUp(state, force = false) {
@@ -385,6 +433,10 @@ export function topUp(state, force = false) {
   // Rate-limited to MAX_BITES_PER_TURN per turn: staying up too late drains
   // energy faster than eating can replenish it.
   while (canEatMore(state) && state.energy < target) {
+    if (!dishToday(state)) {
+      const dish = nextDish(state);
+      if (dish) { eaten.push(eatDish(state, dish)); continue; }
+    }
     const desperate = force || state.energy < max * STARVING_AT;
     const id = EAT_ORDER.find(f => countInPack(state, f) > 0 && state.energy + ITEMS[f].food <= max
       && (desperate || !RAW.has(f)));

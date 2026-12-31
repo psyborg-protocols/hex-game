@@ -1,41 +1,38 @@
-// panels/trade.js — a village: its favour first, then its market.
+// panels/trade.js — what a village has to say to you: a stranger's welcome, and
+// the blocks its cards are made of (ui/village_cards.js).
 
-import { ITEMS, itemName, isNight } from '../../game/state.js';
-import { stockOf, trustOf, isRaided, kindOf, sellPrice, ensureVillage, villageKey, favourWord } from '../../game/economy.js';
-import { VILLAGE_SLEEP_COST } from '../../game/sleep.js';
+import { ITEMS, itemName, isFree } from '../../game/state.js';
+import { trustOf, kindOf, ensureVillage, villageKey, favourWord, lessonOffer, hireOffers, hiredFrom, healOffer } from '../../game/economy.js';
 import { countItem, lentCount } from '../../game/inventory.js';
-import {
-  jobOf, canWork, rankAt, payFor, teaches, staffPrice, errandShort, freeBedTonight,
-  RANK_NAMES, ensureJobs, dueText, spokenGoods, aTool,
-} from '../../game/jobs.js';
+import { jobOf, canWork, rankAt, payFor, teaches, errandShort, RANK_NAMES, ensureJobs, dueText, aTool } from '../../game/jobs.js';
 import { JOB_XP_PER_SHIFT } from '../../../data/game_data.js';
-import { icon, escapeHtml } from '../ui.js';
+import { escapeHtml } from '../ui.js';
 
 export const VILLAGE_HINTS = [
-  'An axe will bring a tree down. Bare hands will only shake a twig loose.',
-  'Two good stones, a stout branch and a length of cord. That is all an axe asks of you.',
-  'Reeds grow where the shore is low and wet. Twist them into cord, and half the work of the valley is open to you.',
-  'Stand still a while on ground you do not know. Berries and herbs show themselves to those who look.',
-  'Raw meat will fill a belly, but meat cooked over a fire goes much further.',
-  'A cliff too steep to climb can be quarried with a hammer, or beaten with a ladder.',
-  'Do not chase a rabbit. Set a snare of cord where it runs, or learn the bow.',
-  'No one lifts hot iron from a forge by hand. Green wood and cord make tongs enough to begin with.',
-  'Wild grain grows among the meadow grass. Sow it in turned earth and it will repay you many times over.',
-  'When smoke rises over the far bank, trouble is coming. A wall or a watchtower, raised before nightfall, buys you time.',
-  'A village that trusts you lets you use its hearth, its workbench or its forge while you are there.',
-  'You will want a flint knife before you can split logs into planks. Flint is scarce in the low valley, but every village keeps knives to sell.',
-  'When a place takes your breath away, sit a while and take it in. Nothing clears the mind like it.',
-  'Climb a high ridge and look about you. The higher you stand, the further you will see.',
-  'Most villages will take on a willing pair of hands for half a day, once they know you.',
+  'An axe will bring a tree down. Bare hands will only shake a branch loose.',
+  'Your first axe will break. So will your second. Mine did.',
+  'You can be shown a thing in an afternoon. Work it out for yourself and it takes a month, and then you make a better one than the man who would have shown you.',
+  'Reeds grow where the shore is low. Twist them into cord, and half the work of the valley is open to you.',
+  'Look at the same ground twice. You will not see the same things.',
+  'Raw meat fills a belly for an hour. Cook it, and it does till evening.',
+  'Eat bread in the morning if you mean to walk, cake if you mean to work, and stew if you mean trouble.',
+  'Do not chase a rabbit. Set a snare of cord where it runs, and come back after dinner.',
+  'Deer will let you come close, if there are trees round you when they look up.',
+  'Grain tires the ground. Beans put it right again. My grandmother said it better.',
+  'Put your field beside water, and your bees beside your field.',
+  'Boar will come a long way for a pumpkin.',
+  'A fire laid against bare rock will crack it by morning. You want to know what you are about, though.',
+  'No one lifts hot iron by hand. Green wood stands it for a heat or two, if you know your wood and your fire.',
+  'There is an old mine somewhere about, with the props gone. Good iron in it, they used to say.',
+  'When smoke rises over the far bank, trouble is coming. Whatever is lit at night, they see first.',
+  'Never stand where they are swinging. It sounds simple, said indoors.',
+  'Hit them from above. A step up is worth a better axe.',
+  'A brute is slow. Let him swing, and then it is your turn.',
+  'Dogs will not come beside a fire. Nor will a boar.',
+  'Hens? You will not find those anywhere but with the farmers. They do not like to say why.',
+  'When a place takes your breath away, sit a while. Nothing clears the mind like it.',
+  'Make a smoke near one of their camps, and those of us who know you will come.',
 ];
-
-function hintBox(hintIndex) {
-  const text = VILLAGE_HINTS[hintIndex % VILLAGE_HINTS.length];
-  return `<div class="rumour-box">
-    <p class="elder rumour">&ldquo;${escapeHtml(text)}&rdquo;</p>
-    <button class="link-btn" data-rumour>Hear another</button>
-  </div>`;
-}
 
 /** The village's job: what it pays, your rank, and whether you can start now. */
 export function workBlock(game, col) {
@@ -106,6 +103,49 @@ export function errandBlock(game, col) {
     </div>`;
 }
 
+const coin = n => `<span class="coin"><img class="px" src="icons/gold.svg" alt="gold"><b>${n}</b></span>`;
+const thing = id => `<img class="px" src="${ITEMS[id]?.icon}" alt="">`;
+
+/**
+ * What a village does for those it trusts, besides buy and sell: a lesson, a
+ * tool for the day, the use of the place, a bandage, a crossing.
+ */
+export function servicesBlock(game, col) {
+  const { state, sim } = game;
+  const kind = kindOf(col.feature);
+  const rows = [];
+  const row = (icon, text, button) => rows.push(`<div class="service">${icon}<span>${text}</span>${button}</div>`);
+  const learn = lessonOffer(state, col);
+  if (learn) {
+    row(thing(learn.way.makes), `Be shown ${escapeHtml(learn.way.name)}. <span class="dim">A shown tool never fails in the making, but never gets as good as one you worked out.</span>`,
+      `<button type="button" class="retro-btn" data-lesson ${learn.ok ? '' : 'disabled'}>Learn ${coin(learn.price)}</button>`);
+  }
+  for (const h of hireOffers(state, col)) {
+    row(thing(h.id), `${escapeHtml(itemName(h.id))}, until tomorrow evening.${h.reason ? ` <span class="dim">${escapeHtml(h.reason)}</span>` : ''}`,
+      `<button type="button" class="retro-btn" data-hire="${h.id}" ${h.ok ? '' : 'disabled'}>Hire ${coin(isFree(state) ? 0 : h.price)}</button>`);
+  }
+  const mine = hiredFrom(state, col);
+  if (mine.length) {
+    row(thing(mine[0].id), `You have ${mine.map(h => `their ${itemName(h.id).toLowerCase()}`).join(' and ')} <span class="dim">due ${escapeHtml(dueText(state, mine[0].due))}</span>`,
+      '<button type="button" class="retro-btn" data-give-back>Give it back</button>');
+  }
+  const heal = healOffer(state, col);
+  if (heal) row('<img class="px" src="icons/hud/heart.svg" alt="">', 'They could see to those cuts.', `<button type="button" class="retro-btn" data-heal ${heal.ok ? '' : 'disabled'}>Be bandaged ${coin(heal.price)}</button>`);
+  const ferry = sim.ferry();
+  if (ferry && !ferry.back) row(thing('boat'), 'They will pole you over the river, and watch for you to come back.', `<button type="button" class="retro-btn" data-ferry ${state.gold >= ferry.price || isFree(state) ? '' : 'disabled'}>Cross ${coin(isFree(state) ? 0 : ferry.price)}</button>`);
+  const use = kind.amenities.map(id => itemName(id).toLowerCase());
+  const words = use.length > 1 ? `${use.slice(0, -1).join(', ')} and ${use.at(-1)}` : use[0];
+  rows.push(`<p class="dim card-note">Their ${escapeHtml(words)} ${use.length > 1 ? 'are' : 'is'} yours to use while you stand here${kind.fee ? `, for ${kind.fee} coin a heat` : ''}. Open Craft.</p>`);
+  return `<div class="services">${rows.join('')}</div>`;
+}
+export function bindServices(game, el, col) {
+  el.querySelector('[data-lesson]')?.addEventListener('click', () => game.doLesson(col));
+  for (const b of el.querySelectorAll('[data-hire]')) b.addEventListener('click', () => game.doHire(col, b.dataset.hire));
+  el.querySelector('[data-give-back]')?.addEventListener('click', () => game.doGiveBack(col));
+  el.querySelector('[data-heal]')?.addEventListener('click', () => game.doHeal(col));
+  el.querySelector('[data-ferry]')?.addEventListener('click', () => game.doFerry());
+}
+
 /** What the elder says to a stranger, by the village: a little different from place to place. */
 const STRANGER_LINES = [
   word => `We don't trust strangers. We are running a little short on ${word}, though...`,
@@ -155,76 +195,5 @@ export const strangerPanel = {
   },
   bind(game, body, props) {
     body.querySelector('[data-favour]')?.addEventListener('click', () => game.doFavour(props.village));
-  },
-};
-
-export const tradePanel = {
-  title: (props) => props.village?.feature?.name || 'Village',
-  wide: true,
-
-  render(game, props) {
-    const { state } = game;
-    const col = props.village;
-    const kind = kindOf(col.feature);
-    ensureVillage(state, col.feature, col.q, col.r, game.world.seed);
-    if (props.hintIndex == null) props.hintIndex = Math.floor(Math.random() * VILLAGE_HINTS.length);
-    const trust = trustOf(state, col.q, col.r);
-    const station = ITEMS[kind.station]?.name || kind.station;
-
-    const head = `<p class="village-kind"><b>${escapeHtml(kind.name)}</b>
-      <span class="dim">&middot; sell ${kind.sells.map(itemName).map(escapeHtml).join(', ')} &middot; keep a ${escapeHtml(station)}</span></p>`;
-
-    const freeBed = freeBedTonight(state, villageKey(col.q, col.r));
-    const bedCost = state.free || freeBed ? 0 : VILLAGE_SLEEP_COST;
-    const sleepInn = (isNight(state) && !isRaided(state, col.q, col.r))
-      ? `<p><button type="button" class="link-btn" data-sleep-village ${state.gold >= bedCost ? '' : 'disabled'}>Sleep in the village until dawn (${freeBed ? 'on the house: you worked tonight' : bedCost ? `${bedCost}g` : 'free'})</button></p>`
-      : '';
-    const work = workBlock(game, col) + errandBlock(game, col);
-
-    if (!trust?.done) return strangerCard(game, col, (trust.visits || 0) > 1);
-
-    if (isRaided(state, col.q, col.r)) {
-      return `${head}${errandBlock(game, col)}<p class="raided">Raiders have been through. The stalls are smashed &mdash; come back tomorrow.</p>${hintBox(props.hintIndex)}`;
-    }
-
-    const prices = stockOf(state, col.q, col.r);
-    const buyRows = Object.entries(prices).map(([id, listed]) => {
-      const price = staffPrice(state, col, id, listed);
-      return `<div class="trade-row">
-        ${icon(ITEMS[id], 24)}<span>${escapeHtml(itemName(id))}</span>
-        <span class="dim">have ${countItem(state, id)}</span>
-        <button data-buy="${id}" ${state.gold < price && !state.free ? 'disabled' : ''}>Buy ${price < listed ? `<s>${listed}</s> ` : ''}${price}g</button></div>`;
-    }).join('');
-
-    const seen = new Set();
-    const sellRows = state.inventory.filter(s => s && countItem(state, s.id) > lentCount(state, s.id) && !seen.has(s.id) && seen.add(s.id)).map(s => `<div class="trade-row">
-        ${icon(ITEMS[s.id], 24)}<span>${escapeHtml(itemName(s.id))}</span>
-        <span class="dim">have ${countItem(state, s.id)}</span>
-        <button data-sell="${s.id}">Sell ${sellPrice(col.feature, s.id)}g</button></div>`).join('');
-
-    return `${head}${sleepInn}${work}
-      <p class="dim">You have <b>${state.gold}</b> gold. You may use their ${escapeHtml(station)} while you stand here.</p>
-      <div class="trade-cols">
-        <div><h3>They sell</h3><div class="trade">${buyRows}</div></div>
-        <div><h3>They buy</h3><div class="trade">${sellRows || '<p class="dim">Your pack is empty.</p>'}</div></div>
-      </div>
-      ${hintBox(props.hintIndex)}`;
-  },
-
-  bind(game, body, props) {
-    const col = props.village;
-    body.querySelector('[data-favour]')?.addEventListener('click', () => game.doFavour(col));
-    body.querySelector('[data-work]')?.addEventListener('click', () => game.doWork(col));
-    body.querySelector('[data-hand-in]')?.addEventListener('click', () => game.doHandIn(col));
-    body.querySelector('[data-sleep-village]')?.addEventListener('click', () => {
-      game.ui.closePanel();
-      game.doSleep();
-    });
-    body.querySelector('[data-rumour]')?.addEventListener('click', () => {
-      props.hintIndex = ((props.hintIndex ?? 0) + 1 + Math.floor(Math.random() * (VILLAGE_HINTS.length - 1))) % VILLAGE_HINTS.length;
-      game.ui.refreshPanel();
-    });
-    for (const btn of body.querySelectorAll('[data-buy]')) btn.addEventListener('click', () => game.doBuy(col, btn.dataset.buy));
-    for (const btn of body.querySelectorAll('[data-sell]')) btn.addEventListener('click', () => game.doSell(col, btn.dataset.sell));
   },
 };

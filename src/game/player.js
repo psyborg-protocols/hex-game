@@ -156,6 +156,17 @@ export class Player {
     this.beginLeg();
   }
 
+  /** One step in a fight: the rules have already put you there, this only shows it. */
+  beatStep(from, to) {
+    this.seated = false;
+    this.path = [];
+    this.onArrive = null;
+    if (to.q !== from.q) { this.dir = 'side'; this.facing = to.q > from.q ? 1 : -1; } else this.dir = to.r < from.r ? 'up' : 'down';
+    const a = tileCenter(from.q, from.r, 0), b = tileCenter(to.q, to.r, 0);
+    this.dir6 = dirToward(b.cx - a.cx, b.cy - a.cy, this.dir6, 0);
+    this.leg = { from: { q: from.q, r: from.r }, to: { q: to.q, r: to.r }, t: 0, duration: 0.2, beat: true };
+  }
+
   stop() {
     this.path = [];
     this.leg = null;
@@ -192,11 +203,12 @@ export class Player {
     this.leg.t += dt / this.leg.duration;
 
     // Hand the depth sorter the tile the pawn visually belongs to.
-    if (this.leg.t >= 0.5) {
+    if (this.leg.t >= 0.5 && !this.leg.beat) {
       this.q = this.leg.to.q;
       this.r = this.leg.to.r;
     }
 
+    if (this.leg.beat) { if (this.leg.t >= 1) this.leg = null; return; }
     if (this.leg.t >= 1) {
       this.q = this.leg.to.q;
       this.r = this.leg.to.r;
