@@ -213,8 +213,13 @@ const SCENES = {
     await sleep(600 + LAG * 3);
     ok(st(a).stats.deaths + st(b).stats.deaths > 0 && !mp(a).party.duels.cur, `it ended after ${rounds} rounds, the slowest ${(slowest / 1000).toFixed(1)} s; ${st(a).stats.deaths ? NAMES[a] : ''} ${st(b).stats.deaths ? NAMES[b] : ''} fell`);
     await same('after that');
+    const fell = st(a).stats.deaths ? a : b;
+    await till(() => frames[fell].contentDocument.querySelector('.message-buttons button'), 'the page that says so', 6000);
+    frames[fell].contentDocument.querySelector('.message-buttons button').click();
     await sleep(700);
-    fightAny();
+    ok(!game(fell).sim.asleep && mp(fell).party.doing === 'up', `${NAMES[fell]} is up again the same day, ${st(fell).turn % 24} hours into it`);
+    await sleep(300 + LAG * 2);
+    ok(mp(fell === a ? b : a).party.cards[mp(fell).me].fell, 'and is left alone until tomorrow');
   },
 
   async trade() {

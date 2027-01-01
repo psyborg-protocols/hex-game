@@ -81,6 +81,7 @@ export class Duels {
     if (sim.asleep || this.party.held) return 'My day\u2019s over.';
     if (p.doing === 'asleep') return `${p.name} is asleep. I\u2019m not doing that.`;
     if (p.fight) return `${p.name} is fighting already.`;
+    if (p.fell) return `${p.name} has been knocked down once today. That\u2019s enough.`;
     if (distance(p.q, p.r, this.party.player.q, this.party.player.r) !== 1) return `I have to be right beside ${p.name}.`;
     return '';
   }

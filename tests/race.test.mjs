@@ -80,7 +80,23 @@ test('whoever goes down drops half of what they had, and the other can have it',
   ok(r.seen[0].some(e => e.type === 'duelOver' && e.won));
   ok(r.sims[0].state.drops.some(d => d.gold === 10 || d.items?.some(x => x.id === 'log')), 'and it is on the ground for both to see');
   ok(s.hp > 0 && !s.down);
+  ok(r.seen[1].find(e => e.type === 'fellDown').early, 'it was morning');
+  eq(s.turn, 8, 'so they are up again, eight hours later');
+  eq(r.sims[1].asleep || false, false);
   ok(r.same());
+});
+
+test('once a day is enough, and a fall late in the day costs the rest of it', () => {
+  const r = pair(), [a, b] = r.parties, s = r.sims[1].state;
+  s.hp = 1; r.hear();
+  a.duels.open('p1'); r.hear();
+  a.duels.pick('strike'); b.duels.pick('lunge'); r.hear();
+  const side = neighbors(r.sims[0].player.q, r.sims[0].player.r)[0];
+  r.put(1, side); b.sayWhere(null, true); r.hear();
+  ok(/once today/.test(a.duels.why('p1')), a.duels.why('p1'));
+  eq(b.duels.why('p0'), '', 'though they may come back for you');
+  s.turn = 15; r.sims[1].fall();
+  eq(s.turn, b.last());
 });
 
 test('no fighting somebody who is asleep, busy, or not beside you', () => {

@@ -300,7 +300,7 @@ export function happenings(g) {
       case 'came': chime('village', 0.05); say(`${name} is here. We can take them together.`, { tone: 'good', ms: 4200 }); break;
       case 'clear': say(`${name} got away from them.`, { ms: 3600 }); break;
       case 'slow': say(`${name} didn\u2019t move in time, and stood guard instead.`, { ms: 3200 }); break;
-      case 'fellDown': say(`${name} has fallen. They\u2019ll wake up at home in the morning.`, { tone: 'bad', ms: 6000 }); break;
+      case 'fellDown': say(`${name} has fallen. They\u2019ll be up again at home ${e.early ? 'later today' : 'in the morning'}.`, { tone: 'bad', ms: 6000 }); break;
       case 'place': say(`${name} has put ${PLACES[e.place] ? PLACES[e.place].name.replace(/^The /, 'the ') : 'an old place'} right again.`, { tone: 'good', ms: 7000 }); if (e.mine) { levels('mind', e.mine.levels); mark(e.mine.revealed); } return true;
       case 'campBurned': chime('gold'); say(`${name} has burned ${e.name}.`, { tone: 'good', ms: 6400 }); return true;
       case 'won': g.won = true; break;

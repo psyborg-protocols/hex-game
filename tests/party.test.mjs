@@ -204,8 +204,9 @@ test('win it, and whoever is down gets up again', () => {
   ok(r.same());
 });
 
-test('both down: you both wake at home, and your day is over', () => {
+for (const late of [false, true]) test(late ? 'both down in the afternoon: you wake at home, and your day is over' : 'both down in the morning: you are up again at home eight hours later', () => {
   const r = brawl();
+  if (late) r.sims.forEach(s => { s.state.turn = 14; });
   for (let k = 0; k < 10 && r.sims[0].state.fight; k++) {
     const u = r.sims[0].state.units[0];
     r.sims[0].state.hp = Math.min(1, r.sims[0].state.hp);
@@ -213,8 +214,9 @@ test('both down: you both wake at home, and your day is over', () => {
     r.parties.forEach((p, i) => { if (!r.sims[i].state.down) p.act({ do: 'wait' }); });
     r.hear();
   }
-  for (const s of r.sims) { eq(s.state.stats.deaths, 1); ok(s.state.hp > 0); ok(!s.state.fight); ok(!s.state.down); eq(s.state.turn, 23); }
+  for (const s of r.sims) { eq(s.state.stats.deaths, 1); ok(s.state.hp > 0); ok(!s.state.fight); ok(!s.state.down); eq(s.state.turn, late ? 23 : 8); }
   ok(!r.sims[0].state.units[0]?.engaged, `and nobody is fighting it: ${JSON.stringify(r.sims[0].state.units[0])}`);
+  if (!late) return;
   const n = r.sims.map(s => night(s).n);
   r.hear();
   r.sims.forEach((s, i) => { ok(sleepOn(s, n[i]).done); eq(s.state.turn, 24); });

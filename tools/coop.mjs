@@ -1,6 +1,6 @@
 // coop.mjs — whole games played together by nobody: each bot in a thread of its
 // own, with its own copy of the world, and only messages between them.
-//   node tools/coop.mjs [players] [days] [seed] [lag ms] [village|wild] [trace]
+//   node tools/coop.mjs [players] [days] [seed] [lag ms] [village|wild] [trace|race]
 // Says how each of them did, and whether they all ended in the same world.
 import { Worker, isMainThread, parentPort, workerData, receiveMessageOnPort, MessageChannel } from 'node:worker_threads';
 import { createHash } from 'node:crypto';
@@ -76,7 +76,7 @@ if (isMainThread) {
   const card = k => ({ id: ids[k], name: `Bot${k}`, color: 'moss', seat: k });
   const mk = (map, state, player, sd) => {
     sim = new Sim({ map, seed: sd, state, player, rng: new Rng(`${seed}:${i}`) });
-    party = new Party({ sim, me: card(i), hostId: ids[0], dawn: 0, link });
+    party = new Party({ sim, me: card(i), hostId: ids[0], dawn: 0, link, mode: flag === 'race' ? 'race' : 'coop' });
     for (let k = 0; k < n; k++) if (k !== i) party.add(card(k));
   };
   if (i === 0) {
@@ -100,7 +100,7 @@ if (isMainThread) {
     watch(sim.events);
     party.publish(sim.drain());
   };
-  const watch = evs => { for (const e of evs) { if (e.type === 'fight') { stats.fights++; if (e.with) stats.joined++; } if (e.type === 'gotUp' && e.who === ids[i]) stats.helped++; if (e.type === 'helped' && e.by === ids[i]) stats.helped++; if (e.type === 'down' && e.who === ids[i]) stats.downs++; if (e.type === 'slow') stats.slow++; if (e.type === 'fellDown' && !e.other) { stats.falls++; fell = true; } } };
+  const watch = evs => { for (const e of evs) { if (e.type === 'fight') { stats.fights++; if (e.with) stats.joined++; } if (e.type === 'gotUp' && e.who === ids[i]) stats.helped++; if (e.type === 'helped' && e.by === ids[i]) stats.helped++; if (e.type === 'down' && e.who === ids[i]) stats.downs++; if (e.type === 'slow') stats.slow++; if (e.type === 'fellDown' && !e.other) { stats.falls++; fell = !e.early; } } };
   let fell = false;
   const until = (test, what) => { let k = 0; const t = Date.now(); while (!test()) { pump(); if (test()) break; nap(k++ < 50 ? 1 : 5); if (Date.now() - t > 60000) { log(`STUCK ${what} turn ${sim.state.turn} prog ${sim.state.turnProgress.toFixed(2)} doing ${party.doing} dawn ${party.dawn} fight ${JSON.stringify(sim.state.fight)} pending ${JSON.stringify(party.pending)} joining ${party.joining} others ${JSON.stringify(Object.values(party.cards).map(p => [p.id, p.turn, p.doing, p.away, p.down, p.fight]))} raid ${sim.state.raid?.stage}`); throw new Error(`stuck ${what}`); } } };
   const sleepNow = passed => { const n0 = sim.lieDown(passed); if (!n0.ok) return n0; let s; do { s = n0.step(); if (s.waiting) until(() => party.mayPass(sim.state), 'dawn'); } while (!s.done); const r = sim.nightOver(s.result); pump(); if (fell) { fell = false; sleepNow(true); } return r; };
@@ -140,7 +140,7 @@ if (isMainThread) {
   let doneAt = Date.now(), all = 0;
   party.emit({ t: 'fin' });
   while (!all || Date.now() - all < 1500) { pump(); nap(5); if (fin.size === n && !all) all = Date.now(); if (Date.now() - doneAt > 90000) { log('nobody else finished'); break; } }
-  const world = JSON.stringify({ cols: Object.fromEntries([...sim.map].map(c => [`${c.q},${c.r}`, JSON.stringify({ h: c.h, t: c.terrain, f: c.feature, s: c.sprite, c: c.cracked })]).sort()), ...Object.fromEntries(Object.entries(sharedSlice(sim.state, 'coop')).map(([k, v]) => [k, Array.isArray(v) ? Object.fromEntries(v.map((x, j) => [x.id ?? (x.item ? `${x.item}${x.q},${x.r}` : j), x]).sort()) : v])) });
+  const world = JSON.stringify({ cols: Object.fromEntries([...sim.map].map(c => [`${c.q},${c.r}`, JSON.stringify({ h: c.h, t: c.terrain, f: c.feature, s: c.sprite, c: c.cracked })]).sort()), ...Object.fromEntries(Object.entries(sharedSlice(sim.state, party.mode)).map(([k, v]) => [k, Array.isArray(v) ? Object.fromEntries(v.map((x, j) => [x.id ?? (x.item ? `${x.item}${x.q},${x.r}` : j), x]).sort()) : v])) });
   port.postMessage({ sys: 'result', stats: { who: ids[i], ...stats, ...r }, hash: createHash('md5').update(JSON.stringify(sortKeys(JSON.parse(world)))).digest('hex'), world: JSON.stringify(sortKeys(JSON.parse(world))) });
 }
 function sortKeys(v) { return v && typeof v === 'object' ? (Array.isArray(v) ? v.map(sortKeys) : Object.fromEntries(Object.keys(v).sort().map(k => [k, sortKeys(v[k])]))) : v; }

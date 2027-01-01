@@ -653,10 +653,10 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
     game.ui.openPanel('message', {
       sticky: true,
       title: d.why === 'cold' ? 'I got too cold' : 'I fell',
-      html: `<p class="lede">I woke up beside ${where}, and I don't remember how I got there.</p>
+      html: `<p class="lede">I woke up beside ${where}, and I don't remember how I got there.${d.early ? ' Most of the day has gone.' : ''}</p>
         <p>${lost ? `I dropped half of what I was carrying where I fell: ${lost}. I've still got my tools.` : "I've still got everything I was carrying."}</p>`,
-      // With friends the day goes on without you, and you sleep out what is left of it.
-      buttons: [{ label: game.mp.active ? 'Rest until morning' : 'Get up', run: () => { player.seated = false; if (game.mp.active) beginNight(true); else refreshContext(); } }],
+      // With friends the day goes on without you, and late in it you sleep out what is left.
+      buttons: [{ label: game.mp.active && !d.early ? 'Rest until morning' : 'Get up', run: () => { player.seated = false; if (game.mp.active && !d.early) beginNight(true); else refreshContext(); } }],
     });
   }
 

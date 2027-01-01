@@ -768,7 +768,12 @@ export class Sim {
     return { q: this.map.spawn.q, r: this.map.spawn.r, home: null };
   }
 
-  /** You fell: half of what you carried lies where you did, and you wake the next morning somewhere safe. */
+  /**
+   * You fell: half of what you carried lies where you did, and you wake the next
+   * morning somewhere safe. With friends there is a day still going on, and it is
+   * dull to lie there until they are done with it: fall early, and you are up again
+   * COMES_ROUND hours later.
+   */
   fall(why = 'blows') {
     if (this.fallen) return;
     this.fallen = true;
@@ -785,19 +790,20 @@ export class Sim {
     state.stats.deaths += 1;
     player.q = spot.q; player.r = spot.r;
     state.hp = Math.ceil(maxHp(state) / 2);
-    // With friends the day goes on without you, and you sleep out the rest of it.
-    if (party) { state.turn = party.last(); state.turnProgress = 0; }
+    const early = !!party && state.turn + COMES_ROUND <= party.dawn + DAY_TURNS;
+    if (party) { state.turn = early ? state.turn + COMES_ROUND : party.last(); state.turnProgress = 0; }
     const left = party ? 0 : TURNS_PER_DAY - (dayOf(state).turnInDay);
     for (let i = 0; i < left; i++) {
       const t = advanceTurn(this.world, state, player, { sleeping: true, rng: this.rng });
       for (const e of t.events) this.happened(e);
       if (t.changed.length) this.emit({ type: 'art', columns: t.changed });
     }
-    state.sleptNight = dayOf(state).day - 1;
+    if (!early) state.sleptNight = dayOf(state).day - 1;
+    state.fellOn = dayOf(state).day;
     state.hp = Math.max(state.hp, Math.ceil(maxHp(state) / 2));
     state.energy = Math.max(state.energy, Math.round(maxEnergy(state) * 0.6));
     if (dry && lost.length) note(state, `pack:${worldClock(state)}`, 'I dropped half of what I was carrying when I fell. It should still be there.', { q: from.q, r: from.r });
-    this.emit({ type: 'fellDown', why, from, to: spot, lost, gold });
+    this.emit({ type: 'fellDown', why, from, to: spot, lost, gold, early });
     this.fallen = false;
   }
 
@@ -808,6 +814,9 @@ export class Sim {
 
   can(n) { return canSpend(this.state, n); }
 }
+
+/** With friends: how many hours a fall costs you, if it is early enough in the day. */
+export const COMES_ROUND = 8;
 
 const ONLY_WORDS = {
   hen: "They keep hens here. I haven't seen one since I got to this valley, and I really miss eggs.",

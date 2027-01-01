@@ -22,7 +22,7 @@
 // (src/net/), and tests play whole games through a function call.
 
 import { distance } from '../world/hexgrid.js';
-import { TURNS_PER_DAY, MIDNIGHT, moonOf, createState } from './state.js';
+import { dayOf, TURNS_PER_DAY, MIDNIGHT, moonOf, createState } from './state.js';
 import { maxEnergy } from './inventory.js';
 import { WorldMap } from '../world/mapformat.js';
 import { Shared, personalSlice, sharedSlice } from './shared.js';
@@ -241,7 +241,7 @@ export class Party {
 
   at() {
     const { state, player } = this;
-    return { q: player.q, r: player.r, turn: state.turn, doing: this.doing, hp: state.hp, maxHp: maxHp(state), down: !!state.down, fight: state.fight?.id || (this.duels?.cur ? -1 : 0), hand: state.worn?.hand || null, levels: Object.values(state.skills).reduce((n, s) => n + s.level, 0), idle: this.now() - this.touched > IDLE_MS };
+    return { q: player.q, r: player.r, turn: state.turn, doing: this.doing, hp: state.hp, maxHp: maxHp(state), down: !!state.down, fight: state.fight?.id || (this.duels?.cur ? -1 : 0), fell: state.fellOn === dayOf(state).day, hand: state.worn?.hand || null, levels: Object.values(state.skills).reduce((n, s) => n + s.level, 0), idle: this.now() - this.touched > IDLE_MS };
   }
   /** Say where I am, if it has changed or it is a while since I did. `look` is for the eye only (net/). */
   sayWhere(look = null, force = false) {
