@@ -6,8 +6,22 @@ player: careful, a little slow, and it goes for the camps as soon as it dares.
 
 ## Whole games: 200, to day 65 at most
 
-Forty worlds, five ways of playing each. These are for the third version: five nights between
-raids, the thief, the cold by height, and a slow Mind. The second version is in the last columns.
+Forty worlds, five ways of playing each. The fourth version (the boat held to one step up and two
+down, no cart for the simulated player, fighters, wild bees) won 157 of 200, against 161 for the third:
+
+| Path | First tool | Won, fourth | Middle day | Won, third | Middle day |
+|---|---|---|---|---|---|
+| Wild | axe, hammer, knife | 29 of 40 | 44 | 34 | 44 |
+| Wild | knife, axe, hammer | 36 of 40 | 41 | 33 | 45 |
+| Wild | hammer, axe, knife | 30 of 40 | 48 | 34 | 46 |
+| Village | axe, knife, hammer | 30 of 40 | 36 | 29 | 34 |
+| Village | knife, axe, hammer | 32 of 40 | 38 | 31 | 35 |
+
+It fell 22 times in 200 games, against 19. All of that is within luck. It does not lay feasts, so what
+fighters do was tried by itself: design.md, "Those who come to help".
+
+What follows is the third version: five nights between raids, the thief, the cold by height, and a
+slow Mind. The second version is in the last columns.
 
 | Path | First tool | Won | Middle day won | Won before | Middle day before |
 |---|---|---|---|---|---|

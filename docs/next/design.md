@@ -181,9 +181,9 @@ Smaller (radius 22, about 1,500 hexes, was 2,100) and deeper.
 | **House** (from a hut) | a hand who keeps field, coop and fire; fields three hexes out | where the fields are | feeds two mouths; the first thing raiders want | Home 4, Stone 3, Forging 2 |
 | **Field** | bread, beans, pumpkins, herbs | soil, water, near home, near the coop | seed, days, and something always wants to eat it | see below |
 | **Coop** | an egg a day for each handful of grain; dung for the next field | beside a field | grain; wild dogs come for it | farmers only |
-| **Hive** | honey every other day; the fields round it set better | among fields and meadow | nothing, but boar love it | herbalists only |
+| **Hive** | honey every other day; the fields round it set better | among fields and meadow | nothing, but boar love it | the herbalists' bees, or a wild swarm you caught, at half the honey |
 | **Net** | two fish every dawn | narrow water | it is swept away by a raid crossing there | fishers only |
-| **Palisade** | keeps out boar and raiders | a gap, a bridge, a pass, not a ring | two logs a hex, and it burns | Wood 2 |
+| **Palisade** | keeps out boar and raiders; joins whatever wall is beside it | a gap, a bridge, a pass, not a ring | two logs a hex, and it burns | Wood 2 |
 | **Stone wall** | the same, and you can stand on it: high ground where you want it | where you mean to fight | blocks | Stone 3 |
 | **Watchtower** | sees a raid a day sooner, shoots what comes near | high ground sees further | planks | Wood 4 |
 | **Shrine** | raiders will not come near; a little Mind each day; you wake there | the higher it stands, the further it keeps watch for finds | herbs and blocks | Stone 4 + Mind 2 |
@@ -213,7 +213,7 @@ fields worked in turn beat six left alone, and where the hut stands decides whic
 | Wild dog | the woods at night | keeps off from fire; feed it (Mind 2) | a friend |
 | Bear | its cave | smoke it out with a fire at the mouth, or fight it | the cave (a home already made), honey, a great hide |
 | Hens | **one village only** | trust and coin | eggs |
-| Bees | wild in the woods; a skep from the herbalists | smoke, or be stung | honey |
+| Bees | wild in the woods; a skep from the herbalists | smoke, or be stung; smoke, an evening and a skep of your own to take them home | honey |
 | Fish | water you know | rod, or the net | needs no hunting |
 
 ## 7. Food (each dish for a different plan)
@@ -227,7 +227,24 @@ Food still feeds you by itself. The first cooked dish you eat in a day also sets
 | **Cake** | grain, with honey or eggs | a day's work: four things done in the time of three |
 | **Broth** | bones and herbs, a pot | a night abroad: no bedtime, and foes see you late |
 
-Tap a dish in the pack to keep it for tomorrow. There is no eat button otherwise.
+Food is eaten from the four numbered slots at the foot of the pack, 1 first, and you put it in the
+order you like by dragging it. Food anywhere else is saved until those are empty and you are nearly
+worn out. An empty slot remembers what you last kept there. There is no eat button.
+
+### The pack
+Everything in it can be moved: dragged with a mouse or a finger, or moved from its menu. Gear goes on
+and comes off the same way.
+
+### The cart
+Fourteen more slots, on the ground. It does not go up a ladder and it does not fit in a boat; the
+fishers' ferry takes it. At the foot of a ladder or at the water, or from the pack anywhere, you leave
+it standing with what is in it, and the journal says where. From the third night, if it stands in the
+open with something in it, a thief may go through it, at half the chance he has of finding you; near a
+home, a shrine, a tower or fighters he leaves it be. You are told this as you leave it.
+
+### One step up, two down
+For walking, and now also in and out of a boat. Only a ladder is steeper. In 200 worlds every camp,
+village and place can still be reached by water, with no bank changed (`tools/reach.mjs`).
 
 ## 8. The two paths
 
@@ -241,7 +258,7 @@ has one thing found nowhere else in the world:
 | Woodcutters | Axe | iron axe | saw | **yew bow** |
 | Masons | Hammer | pickaxe, **whetstone** | hammer | **lime** (walls twice as strong) |
 | Fishers | Knife | boat | ferry, fire | **net** |
-| Herbalists | Knife | pot | pot, fire, healing | **bees** |
+| Herbalists | Knife | pot | pot, fire, healing | **bees** that make honey every other day |
 | Smiths | - | iron hammer | furnace, tongs, whetstone | **bellows** (an ingot more) |
 
 What it costs: coin, which has to be earned; a village buys only what its purse holds until market day;
@@ -313,6 +330,25 @@ height it is about three times the valley's. A fire, a roof, a village bed or a 
 The Wanderer says so before dark when they are up high, and the first time they are across the
 river at dusk, and on a height the button says Sleep in the Bitter Cold.
 
+### Those who come to help
+A feast brings up to eight for two days, a fire near a camp up to four for one. A note by the clock says
+how many there are and how long they have; tap it, or one of them, for orders. They walk with you or
+hold a place. Holding, they go four hexes out to meet raiders and come back. An hour away from you is
+one exchange of blows, and they hit for one where beside you they hit for two; a wall beside them takes
+one off what they are hit for. Another day costs 3 coin or 4 energy of food each, then 5 or 6, then 7
+or 8, and after three they go home whatever you offer. A meal also heals them. Six hours before they go
+they say so, and nobody leaves in the middle of a fight. They do not attack camps without you.
+
+With nobody else there, over sixteen worlds (things lost of three, `hut, hearth, coop`):
+
+| Raid | nobody | four hold it | eight hold it |
+|---|---|---|---|
+| Second moon, 4 raiders | 2.1 | 0.6, none left standing | 0, three left |
+| Fourth moon, 7 raiders | 2.3 | 0.6, none left | 0.1, two left |
+| Sixth moon, 8 raiders | 2.3 | 1.1, none left | 0.3, one left |
+
+So a feast saves your home once, and it is spent.
+
 ## 10. Prices
 
 Base price is worked out from labour, at about a coin for an act of work, with a craft adding at
@@ -370,3 +406,18 @@ From your third round of notes:
 21. The standing stones are the first ring, lightly edited, because you liked it best: the same six and
     the same heights, a little straighter, the points worn down, and the same marks cut in the stone
     where they used to glow. A doorway, a loose ring of blunt stones and one great stone were drawn and dropped.
+
+From your fourth round of notes:
+
+22. The cart does not go in a boat either. You only named ladders; the ferry takes it.
+23. A thief may rob a cart left in the open, from the third night.
+24. Fighters: the prices above, three extra days at the most, half strength without you, and you have to
+    be within four hexes to give them orders.
+25. Wild bees take Homesteading 3, a woven skep, a fire beside the nest, and an evening (85 in 100; 45 in
+    the middle of the day). The nest is gone either way. They help the fields as much as the herbalists'
+    bees and make honey half as often, so the herbalists still have something to sell.
+26. Which way a wall runs is only how it looks: it fills its hex whichever way it faces.
+27. Tips are said at most three times, never two days running, and never about a thing you have.
+28. Two voices: the Wanderer in the pack and the world, and plain words that say "you" in menus and
+    whenever the game refuses or explains.
+29. The boots no longer say that they climb steeper. They never should have, and the two hexes stay.

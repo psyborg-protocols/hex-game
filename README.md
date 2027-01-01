@@ -25,13 +25,15 @@ What is different, in short:
   somebody in it.
 - **Fights without dice.** They show what they are about to do; you move, and then it
   happens. Where you stand decides it, and what you carry decides how.
+- **A pack you arrange,** food slots eaten in order, a skill tree with a picture for everything,
+  walls that join up, a cart you can leave standing, fighters who hold a place, and wild bees.
 - **A smaller, deeper world,** where the same hex has more to show later.
 
 Plain ES modules and canvas 2D. No build step, no dependencies.
 
 ```
 node tools/serve.js                        # then open http://localhost:8080
-node tests/all.mjs                         # 15 suites
+node tests/all.mjs                         # 20 suites
 node tools/play.mjs 1 wild axe,hammer,knife 0/1 45 trace    # watch a game played by nobody
 sh tools/batch.sh 8 village axe,knife,hammer 65 | node tools/summary.mjs
 node tools/build_art.mjs                   # repaint decor/Works.png from tools/art
