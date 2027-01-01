@@ -6,29 +6,66 @@ player: careful, a little slow, and it goes for the camps as soon as it dares.
 
 ## Whole games: 200, to day 65 at most
 
-Forty worlds, five ways of playing each. These are for the second version, with the bone
-knife, the whetstone and the axe head in it. The first version had 80 games.
+Forty worlds, five ways of playing each. These are for the third version: five nights between
+raids, the thief, the cold by height, and a slow Mind. The second version is in the last columns.
 
-| Path | First tool | Won | Middle day won | Quickest and slowest |
-|---|---|---|---|---|
-| Wild | axe, hammer, knife | 38 of 40 | 39 | 22 to 59 |
-| Wild | knife, axe, hammer | 31 of 40 | 41 | 30 to 58 |
-| Wild | hammer, axe, knife | 33 of 40 | 43 | 24 to 64 |
-| Village | axe, knife, hammer | 29 of 40 | 36 | 18 to 62 |
-| Village | knife, axe, hammer | 36 of 40 | 36 | 14 to 64 |
-| **Wild, all** | | **102 of 120** | **40** | 22 to 64 |
-| **Village, all** | | **65 of 80** | **36** | 14 to 64 |
+| Path | First tool | Won | Middle day won | Won before | Middle day before |
+|---|---|---|---|---|---|
+| Wild | axe, hammer, knife | 34 of 40 | 44 | 38 | 39 |
+| Wild | knife, axe, hammer | 33 of 40 | 45 | 31 | 41 |
+| Wild | hammer, axe, knife | 34 of 40 | 46 | 33 | 43 |
+| Village | axe, knife, hammer | 29 of 40 | 34 | 29 | 36 |
+| Village | knife, axe, hammer | 31 of 40 | 35 | 36 | 36 |
+| **Wild, all** | | **101 of 120** | **45** | 102 | 40 |
+| **Village, all** | | **60 of 80** | **34** | 65 | 36 |
 
-Nothing broke. The 33 unfinished games were still going on day 65. No world was lost in all
-five games, so it is the player that is slow there and not the world that is shut. It fell
-29 times in 200 games.
+Nothing broke. The unfinished games were still going on day 65. It fell 19 times in 200 games,
+where it fell 29 times before.
 
-The bone knife made a knife-first game nine days slower than an axe-first one, because the
-old flint knife had been teaching Stoneworking on the quiet. Two small things put it right:
-a bone in the ashes at the start, and grinding an edge counting as stonework. On the same
-forty worlds, knife first without villages now ends on day 41, where the first version took
-until day 46. Axe first with villages went the other way, from 34 won to 29, and two days
-later. Some of that is luck in so few games and some is real: it is the start to watch.
+- **Without villages a game is about five days longer.** The later levels of Mind are slow, so the vein
+  in the rock is read on day 25 and not day 9, and the camps are burned later.
+- **With villages it is about as long as it was.** What Mind is slow to work out, a village teaches.
+- **The first three tools are now level without villages**: 34, 33 and 34 won.
+- **Axe first with villages** still wins 29 of 40, and is no longer alone at the bottom: knife first
+  there went from 36 to 31. Five games in forty is within luck, but it is the pair to watch.
+
+## The skills: the day each level is reached (middle day, and how many games got there)
+
+| Wild, 120 games | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Mind, before | 1 | 3 | 5 | 14 | 32 (100) |
+| **Mind, now** | 1 | 7 | 20 | 43 (62) | 64 (2) |
+| Wood Crafting | 2 | 4 | 9 | 23 (105) | 59 (1) |
+| Stoneworking | 3 | 9 | 18 (113) | 40 (29) | never |
+| Homesteading | 2 | 3 | 7 | 16 | 37 (78) |
+| Forging | 4 | 8 | 28 (80) | 38 (5) | never |
+
+| Village, 80 games | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Mind, before | 1 | 2 | 6 | 13 | 26 (61) |
+| **Mind, now** | 1 | 8 | 19 (73) | 32 (34) | 41 (5) |
+| Wood Crafting | 2 | 5 | 13 (78) | 29 (31) | never |
+| Stoneworking | 3 | 13 | 24 (61) | 62 (1) | never |
+| Homesteading | 2 | 3 | 7 | 18 (76) | 45 (21) |
+| Forging | 5 | 10 | 35 (27) | never | never |
+
+Mind had been the quickest of the five. It now asks for the most at every level after the first.
+Forging and Stoneworking can still come later by the calendar, because a player does them on some
+days and uses Mind on all of them.
+
+## The nights (24 games, to day 45)
+
+On nights 3, 4 and 5 it slept outside with a thief about 236 times.
+
+| | Wild | Village |
+|---|---|---|
+| Woke, and kept everything | 28 | 26 |
+| Woke, and he got away with it | 4 | 6 |
+| Robbed asleep | 18 | 30 |
+| Fell to him | 0 | 0 |
+
+With Mind 1 it woke 2 times in 14; with Mind 3 or 4, 52 times in 77. In the full games 184 of 200
+were robbed at least once.
 
 ## When things happen (middle day)
 
@@ -37,17 +74,17 @@ later. Some of that is luck in so few games and some is real: it is the start to
 | First fire | 1 | 1 |
 | First tool | 2 | 2 |
 | First field | 2 | 2 |
-| A home | 4 | 5 |
-| A furnace | 6 | 8 |
-| Up the first ladder | 10 | 14 |
-| Iron tools | 15 | 13 |
-| Over the river | 26 | 17 |
-| First camp burned | 32 | 27 |
+| A home | 5 | 5 |
+| A furnace | 7 | 8 |
+| Up the first ladder | 12 | 16 |
+| Iron tools | 17 | 10 |
+| Over the river | 29 | 17 |
+| First camp burned | 35 | 26 |
 
 The village path gets iron sooner (it hires a hammer and uses the smiths' forge) and a
 furnace of its own later. That is the difference the two were meant to have.
 
-Over the river: 84 games by the old bridge, mended; 71 by boat; 40 some other way
+Over the river: 92 games by the old bridge, mended; 60 by boat; 43 some other way
 (the ferry, mostly). No first tool is the right one, and no crossing is the only one.
 
 ## Fights (40 of each, a player who watches the ground)

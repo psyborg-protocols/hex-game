@@ -5,14 +5,14 @@
 export const TUNING = {
   // ------------------------------------------------------------- learning
   xpCurve: [10, 28, 55, 95, 150],       // to reach 1, 2, 3, 4, 5
-  mindCurve: [12, 32, 64, 105, 160],
+  mindCurve: [14, 130, 145, 160, 175],  // quick to open, and then the slowest of the five
   repeat: [1, 0.75, 0.55, 0.4, 0.3, 0.2],   // what the nth making of one thing teaches
   gatherTeaches: [1, 1, 0.5, 0.25, 0.15, 0.1],  // what plain gathering teaches at each level
 
   // ---------------------------------------------------------------- finds
-  look: 0.35,             // the share of a hex's hidden finds a first look shows
+  look: 0.42,             // the share of a hex's hidden finds a first look shows
   readLand: 0.05,         // Read the Land itself...
-  lookPerMind: 0.10,      // ...and each level of Mind after it
+  lookPerMind: 0.12,      // ...and each level of Mind after it
   lookMost: 0.95,
   again: 0.08,            // what coming back on another day adds
   highGround: 0.5,        // a look from a height is worth this much of one on the spot
@@ -20,9 +20,10 @@ export const TUNING = {
   plenty: 1.6,            // and the plentiful one
 
   // ----------------------------------------------------------------- Mind
-  mindPerHex: 0.3,        // standing on a hex and looking
+  mindPerHex: 0.2,        // standing on a hex and looking
   mindFromHeight: 0.06,   // each hex first seen from a height
-  mindPerFind: 0.3,       // each hidden thing found by hand
+  mindPerFind: 0.2,       // each hidden thing found by hand
+  mindPerFirst: 1.5,        // anything at all, done for the first time
 
   // ----------------------------------------------------------------- tools
   taughtGrade: 2, taughtCap: 4, ownCap: 8, boughtGrade: 4,
@@ -46,6 +47,22 @@ export const TUNING = {
   lightSeen: 7,           // how far off a fire at night is seen
 
   // --------------------------------------------------------------- raids
-  raidBase: 1, raidPerMoon: 1, raidMost: 8, campGrowsEvery: 2,
+  raidBase: 0.5, raidPerMoon: 1.6, raidMost: 8, campGrowsEvery: 1,
   foeHexesPerTurn: 5,
+
+  // ------------------------------------------------------ a cold night (sleep.js)
+  cold: 0.07,             // the chance each turn that the cold takes a heart, asleep in the open in the valley
+  coldPerHeight: 0.022,   // more for every level above the valley floor (2)
+  coldFar: 0.02,          // and a little more across the river
+  coldMost: 0.30, coldHearts: 3,          // and never more hearts than this in a night
+
+  // ------------------------------------------------- the thief (bandit.js)
+  banditNights: [0, 0, 0.35, 0.6, 0.75],  // the chance he finds you outside, by the night of the moon
+  banditFire: 0.15,       // more, if there is a fire to see you by
+  banditTent: 0.5,        // less, in a tent
+  banditTrees: 0.5,       // and less among trees, in the dark
+  banditWake: [0.10, 0.25, 0.42, 0.60, 0.78, 0.95],  // the chance you wake, by your Mind
+  banditOff: 0.35,        // and the chance that he is already running when you do
+  banditDog: 0.10,        // and a little more if there is a dog beside you
+  banditCoin: 12, banditWorth: 24,        // the most coin he takes (a third of it, if less), and the most in goods
 };

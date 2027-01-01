@@ -18,6 +18,7 @@
 // Everything that can be asked is still answerable: point at a corner, open a
 // panel. It just does not speak first.
 
+import { TUNING } from '../game/tuning.js';
 import {
   SKILLS, MAX_LEVEL, DAY_TURNS, NIGHT_TURNS, 
   dayOf, moonOf, MOON_DAYS, isFree, ACTIONS_PER_TURN, fatigueOf, FATIGUE, ITEMS, itemName,
@@ -201,6 +202,10 @@ export class UI {
       case 'summit':
         this.floatText(you, m.title, 'place', 3600);
         chime('gold');
+        break;
+      case 'first':
+        // Something never done before: a little clearer.
+        if (m.xp) this.floatText(you, '+ Mind', 'dim', 1500);
         break;
       case 'level':
         // What it opened, in the skill's own words. This is how you hear what you could do next.
@@ -845,13 +850,13 @@ function dial(dInfo, night, label) {
   return `<div class="dial${night ? ' night' : ''}" title="${label}" role="img" aria-label="${label}">${beads}${hudIcon(night ? 'moon' : 'sun')}</div>`;
 }
 
-/** The moon's three days as three beads; the last one red when the raid is coming. */
+/** The moon's days as beads: the nights with a thief in them ringed in amber, the last one red when the raid is coming. */
 function moonPips(moon, s) {
   const raid = s.raid?.stage === 'night' || moon.phase === 'raid';
   return `<div class="moon-pips" title="Day ${moon.day} of ${MOON_DAYS} of the moon">${Array.from({ length: MOON_DAYS }, (_, i) => {
     const d = i + 1;
     const last = d === MOON_DAYS;
-    const cls = [d < moon.day ? 'past' : d === moon.day ? 'now' : 'ahead', last ? 'last' : '',
+    const cls = [d < moon.day ? 'past' : d === moon.day ? 'now' : 'ahead', last ? 'last' : TUNING.banditNights[i] && !s.won ? 'thieves' : '',
       last && moon.phase === 'omens' ? 'omens' : '', last && raid ? 'raid' : ''].filter(Boolean).join(' ');
     return `<i class="${cls}"></i>`;
   }).join('')}</div>`;

@@ -6,8 +6,8 @@
 // making and starts out decent; but you were shown how, not why, and there is a
 // ceiling to it.
 //
-// Worked out, by yourself, with an insight: your Mind gives you one at 1, 3 and
-// 5, and the standing stones one more. The first few break in your hands. Every
+// Worked out, by yourself, with an insight: your Mind gives you one at 1, 2 and
+// 3, and the standing stones one more. The first few break in your hands. Every
 // one you make is a little better than the last, to a higher ceiling than any
 // master would have shown you. (That is the iterative mastery of the notes.)
 //
@@ -26,7 +26,7 @@ import { isFree } from './state.js';
 
 export { WAYS };
 
-const INSIGHT_LEVELS = [1, 3, 5];
+const INSIGHT_LEVELS = [1, 2, 3];
 
 export const insightsEarned = state => INSIGHT_LEVELS.filter(l => levelOf(state, 'mind') >= l).length + (state.extraInsights || 0);
 export const waysUnknown = state => Object.keys(WAYS).filter(id => state.ways?.[id]?.how !== 'own');

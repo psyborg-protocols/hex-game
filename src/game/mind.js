@@ -1,8 +1,10 @@
 // mind.js
 // Where Mind comes from.
 //
-// Not from making things. Mind is what you learn by going places and looking: a
-// little for ground you had not stood on, more for what you find in it by hand, a
+// Mostly from going places and looking, and a little from every new thing you do:
+// the first fire, the first of each tool, each thing built, each crop sown (see
+// firstTime in skills.js). Making it again teaches the hand and not the Mind. Of
+// the rest: a little for ground you had not stood on, more for what you find in it by hand, a
 // good share for country seen from a height, and most for sitting down somewhere
 // worth it. There are no milestones to collect: the further and higher you go,
 // the more of it there is, and that is all.

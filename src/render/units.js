@@ -32,6 +32,7 @@ export function unitPos(map, u) {
 const LOOK = {
   raider:  { cloak: '#6e2e30', lit: '#9e4747', shade: '#471b1d', skin: '#d8b08c', horns: true, shield: true, size: 1 },
   slinger: { cloak: '#5b4a2c', lit: '#86703f', shade: '#3a2f1b', skin: '#d8b08c', hood: true, sling: true, size: 0.95 },
+  bandit:  { cloak: '#39434a', lit: '#5d6d72', shade: '#242b32', skin: '#d8b08c', hood: true, sack: true, knife: true, size: 0.95 },
   brute:   { cloak: '#4d2c24', lit: '#7a483a', shade: '#2f1914', skin: '#c99c78', horns: true, bigAxe: true, size: 1.25 },
   warlord: { cloak: '#2c1820', lit: '#8c2a3a', shade: '#190c11', skin: '#c99c78', horns: true, crown: true, cape: true, size: 1.4 },
   militia: { cloak: '#2f5d8a', lit: '#568ec4', shade: '#1f3e5e', skin: '#e8c9a0', helm: true, shield: true, spear: true, size: 1 },
@@ -63,6 +64,14 @@ export function drawFigure(ctx, x, y, kind, facing = 1, t = 0, flash = 0, ghost 
   if (L.cape) {
     px(ctx, INK, x - hw - 2, by - h, hw * 2 + 4, h + 1);
     px(ctx, flash > 0 ? '#ffffff' : '#6e1c2b', x - hw - 1, by - h + 1, hw * 2 + 2, h - 1);
+  }
+
+  // What he has of yours, over his shoulder
+  if (L.sack) {
+    const bx = x - f * (hw + 1) - 2, sy = by - h - 1 + breathe;
+    px(ctx, INK, bx - 1, sy, 6, 7); px(ctx, INK, bx, sy - 1, 4, 9);
+    px(ctx, flash > 0 ? '#ffffff' : '#a88a5c', bx, sy, 4, 6); px(ctx, flash > 0 ? '#ffffff' : '#cdb07c', bx, sy, 2, 4);
+    px(ctx, '#7c5634', bx + 1, sy, 2, 1);
   }
 
   // Stepping boots
@@ -156,6 +165,10 @@ export function drawFigure(ctx, x, y, kind, facing = 1, t = 0, flash = 0, ghost 
     // The bag of stones at the hip.
     px(ctx, INK, x - f * hw - 1, by - 4 + breathe, 3, 3);
     px(ctx, '#a75f3d', x - f * hw, by - 3 + breathe, 1, 1);
+  } else if (L.knife) {
+    px(ctx, INK, wx - 1, by - h + 1 + breathe, 3, 5);
+    px(ctx, L.skin, wx, by - 4 + breathe, 1, 1);
+    px(ctx, '#d4dde6', wx, by - h + 2 + breathe, 1, 3);
   } else if (L.spear) {
     px(ctx, INK, wx, by - h - 5 + breathe, 2, h + 4);
     px(ctx, '#8e5a32', wx, by - h - 2 + breathe, 1, h);

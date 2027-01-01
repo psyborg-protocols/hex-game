@@ -32,6 +32,12 @@ const pic = id => ITEMS[id]?.icon;
 
 /** The sleep action, named for where you would sleep: the one wording, in a village or out. */
 export function sleepLabel(sc) {
+  // Somebody is about tonight, and there is no door here.
+  return sc.thief > 0 ? 'Risk Sleeping Here' : bedWords(sc);
+}
+/** From here up it is a different sort of cold, and the button says so. */
+const BITTER = 0.13;
+function bedWords(sc) {
   if (sc.inVillage) return `Sleep at ${sc.village.feature.name}`;
   const fire = sc.nearFire ? ' by the fire' : '';
   switch (sc.roof) {
@@ -39,7 +45,7 @@ export function sleepLabel(sc) {
     case 'hut': return 'Sleep in the Hut';
     case 'cave': return 'Sleep in the Cave';
     case 'tent_set': return 'Sleep in the Tent';
-    default: return sc.nearFire ? `Sleep${fire}` : sc.warm ? 'Sleep Outdoors' : 'Sleep in the Cold';
+    default: return sc.nearFire ? `Sleep${fire}` : sc.warm ? 'Sleep Outdoors' : sc.chill >= BITTER ? 'Sleep in the Bitter Cold' : 'Sleep in the Cold';
   }
 }
 

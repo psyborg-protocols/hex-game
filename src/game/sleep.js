@@ -4,7 +4,11 @@
 // At night you must sleep: awake at midnight and you are tired all tomorrow, and
 // a turn before dawn you drop where you stand (MIDNIGHT in state.js).
 //   warm   a lit fire beside you, a roof, a village bed, or a cloak: no cold
+//   chill  without any of those, how cold it is here: worse the higher you lie,
+//          and a little worse across the river
 //   safe   a roof, a fire, or a village: the dogs keep off (or your own dog hears)
+//   thief  the chance somebody goes through your pack (bandit.js): none behind a
+//          door, and more each night from the third until the raid
 // A tent is a poor roof and a house a good one; it is the difference between
 // waking healed and waking.
 
@@ -18,13 +22,18 @@ import { isRaided, villageKey, isTrusted } from './economy.js';
 import { freeBedTonight } from './jobs.js';
 import { abroad, alive } from './raiders.js';
 import { ambush } from './animals.js';
+import { banditRisk, visit, lootWords } from './bandit.js';
 import { advanceTurn } from './turns.js';
+import { farBank } from '../world/banks.js';
+import { TUNING as T } from './tuning.js';
 
 export const VILLAGE_SLEEP_COST = 4;
-export const COLD_CHANCE_PER_TURN = 0.09;
 export const DOG_CHANCE_PER_TURN = 0.05;
 /** You will not close your eyes with raiders this near. */
 export const RAIDERS_TOO_NEAR = 9;
+
+/** The chance, each turn of a night in the open, that the cold takes a heart. */
+export const chillAt = (map, at) => Math.min(T.coldMost, T.cold + T.coldPerHeight * Math.max(0, map.surfaceAt(at.q, at.r) - 2) + (farBank(map, at) ? T.coldFar : 0));
 
 /** What each roof gives back in a night. */
 const ROOFS = { house: 99, hut: 8, cave: 6, tent_set: 4 };
@@ -41,12 +50,15 @@ export function sleepContext(map, state, at) {
   const inBed = inVillage && !roof;
   const cost = inBed && !freeBed ? VILLAGE_SLEEP_COST : 0;
   const raiders = abroad(state).some(u => alive(u) && distance(u.q, u.r, at.q, at.r) <= RAIDERS_TOO_NEAR);
-  return {
+  const ctx = {
     village: inBed ? village : null, inVillage: inBed, freeBed, nearFire, roof, cloaked: !!state.cloak,
     warm: nearFire || inBed || !!roof || !!state.cloak,
     safe: inBed || !!roof || nearFire,
     cost, canAfford: isFree(state) || (state.gold || 0) >= cost, raiders,
   };
+  ctx.chill = ctx.warm ? 0 : chillAt(map, at);
+  ctx.thief = banditRisk(map, state, at, ctx);
+  return ctx;
 }
 
 export function canSleep(map, state, at) {
@@ -55,7 +67,10 @@ export function canSleep(map, state, at) {
   if (state.fight) return { ok: false, reason: 'Not now.', ctx };
   if (ctx.raiders) return { ok: false, reason: 'I can hear them. I will not sleep with them this close.', ctx };
   // Cannot pay? Then you sleep outside the wall like anybody else.
-  if (ctx.inVillage && !ctx.canAfford) return { ok: true, ctx: { ...ctx, inVillage: false, village: null, cost: 0, warm: ctx.nearFire || ctx.cloaked, safe: ctx.nearFire, outside: true } };
+  if (ctx.inVillage && !ctx.canAfford) {
+    const out = { ...ctx, inVillage: false, village: null, cost: 0, warm: ctx.nearFire || ctx.cloaked, safe: ctx.nearFire, outside: true };
+    return { ok: true, ctx: { ...out, chill: out.warm ? 0 : chillAt(map, at), thief: banditRisk(map, state, at, out) } };
+  }
   return { ok: true, ctx };
 }
 
@@ -90,7 +105,10 @@ function restUntilDawn(world, state, player, ctx, rng, goldSpent, passedOut = fa
   let slept = 0;
   let cold = 0;
   let woken = null;
+  let stolen = null;
   let result = null;
+  // If he comes, it is in the dead of the night, and not in its last hour.
+  const thiefAt = ctx.thief && remaining > 2 && rng.next() < ctx.thief ? 1 + Math.floor(rng.next() * (remaining - 2)) : 0;
 
   function step() {
     if (result) return { done: true, result };
@@ -100,7 +118,7 @@ function restUntilDawn(world, state, player, ctx, rng, goldSpent, passedOut = fa
     events.push(...turn.events);
     let up = slept >= remaining;
 
-    if (!ctx.warm && cold < 3 && rng.next() < COLD_CHANCE_PER_TURN) { cold += 1; state.hp -= 1; }
+    if (ctx.chill && cold < T.coldHearts && rng.next() < ctx.chill) { cold += 1; state.hp -= 1; }
     // Raiders at the door, or a beast in the yard: nobody sleeps through that.
     if (abroad(state).some(u => distance(u.q, u.r, player.q, player.r) <= 4)) { woken = 'raiders'; up = true; }
     const mine = countItem(state, 'dog') > 0;
@@ -108,6 +126,11 @@ function restUntilDawn(world, state, player, ctx, rng, goldSpent, passedOut = fa
     if (!woken && !up && !ctx.safe && rng.next() < DOG_CHANCE_PER_TURN * (mine ? 0.4 : 1)) {
       const dogs = ambush(world.map, state, player, rng);
       if (dogs.length) { woken = 'dogs'; up = true; result = { dogs }; }
+    }
+    if (thiefAt && slept === thiefAt && !woken && !up && state.hp > 0) {
+      const v = visit(world, state, player, rng);
+      if (v?.unit) { woken = v.off ? 'thief' : 'bandit'; up = true; result = { dogs: [v.unit] }; }
+      else if (v) stolen = v;
     }
     if (state.hp <= 0) up = true;
     const dogs = result?.dogs || [];
@@ -117,13 +140,13 @@ function restUntilDawn(world, state, player, ctx, rng, goldSpent, passedOut = fa
   }
 
   function morning(dogs) {
-    const out = { ok: true, ctx, slept, cold, woken, dogs, goldSpent, changed, events, passedOut, died: state.hp <= 0, dish: null };
+    const out = { ok: true, ctx, slept, cold, woken, dogs, stolen, goldSpent, changed, events, passedOut, died: state.hp <= 0, dish: null };
     if (out.died) { out.message = 'The cold got into my bones, and I did not wake.'; return out; }
     const eMax = maxEnergy(state);
     state.turnProgress = 0;
     if (woken) {
       state.energy = Math.min(eMax, state.energy + Math.round(Math.max(0, eMax - state.energy) * (slept / remaining)));
-      out.message = woken === 'dogs' ? 'Teeth, in the dark!' : woken === 'raiders' ? 'Voices, outside. They are here.' : 'Something is at the farm.';
+      out.message = woken === 'dogs' ? 'Teeth, in the dark!' : woken === 'bandit' ? 'A hand in my pack, and a face over me. He has a knife.' : woken === 'thief' ? `Somebody is running, with my things: ${lootWords({ gold: dogs[0].purse, items: dogs[0].carry })}.` : woken === 'raiders' ? 'Voices, outside. They are here.' : 'Something is at the farm.';
       return out;
     }
     state.eatenThisTurn = 0;
@@ -138,6 +161,7 @@ function restUntilDawn(world, state, player, ctx, rng, goldSpent, passedOut = fa
           : ctx.roof === 'house' ? 'I slept in my own house.' : ctx.roof ? 'I slept under my own roof.'
             : ctx.nearFire ? 'I slept by the fire.' : 'Morning. A rough night, but it is behind me.';
     if (cold) out.message += ' The cold got into my bones.';
+    if (stolen) out.message = `Somebody has been through my pack. ${lootWords(stolen.stolen).replace(/^./, c => c.toUpperCase())}, gone, and I never woke.`;
     return out;
   }
 

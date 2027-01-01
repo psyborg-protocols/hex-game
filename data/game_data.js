@@ -293,10 +293,10 @@ export const SKILL_INFO = {
     name: 'Mind',
     0: ['Stand still, and look around you.'],
     1: ['An insight: work out one tool for yourself.'],
-    2: ['Salve. A wild dog may trust you.'],
-    3: ['Read the Rock: ore shows itself.', 'A second insight.'],
+    2: ['A second insight.', 'Salve. A wild dog may trust you.'],
+    3: ['A third insight.', 'Read the Rock: ore shows itself.'],
     4: ['You see a good deal further from a height.'],
-    5: ['A third insight.'],
+    5: ['Nothing comes up on you: you wake at a footstep, and you know of a raid the day before.'],
   },
 };
 

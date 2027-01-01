@@ -41,10 +41,11 @@ export const FATIGUE = [
 export const DUSK = DAY_TURNS / TURNS_PER_DAY;
 
 /**
- * Days in a moon: two fair days and a morning in which no raid ever sets out,
- * an afternoon of omens, and the night it comes. See moonOf, and raiders.js.
+ * Days in a moon: four fair days and a morning in which no raid ever sets out,
+ * an afternoon of omens, and the night it comes. See moonOf, and raiders.js. Two
+ * of the nights before it are quiet and the rest have a thief in them (bandit.js).
  */
-export const MOON_DAYS = 3;
+export const MOON_DAYS = 5;
 export const OMENS_TURN = 6;
 export const OMENS_AT = OMENS_TURN / TURNS_PER_DAY;
 

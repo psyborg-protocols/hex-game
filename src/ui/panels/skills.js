@@ -9,7 +9,7 @@ import { escapeHtml } from '../ui.js';
 function wanting(state, skill) {
   const level = levelOf(state, skill);
   if (level >= MAX_LEVEL) return 'There is nothing left to learn but by doing.';
-  if (skill === 'mind') return 'Look about you. Sit where it is quiet. Get up high.';
+  if (skill === 'mind') return 'Look about you. Sit where it is quiet. Get up high. Do a thing you have never done. This is the slowest of the five.';
   const want = worksForNext(level, skill), have = worksIn(state, skill);
   const short = wantsBreadth(state, skill);
   if (short) return `My hands are ready. I need to make ${short === 1 ? 'one more thing' : `${short} more things`} I have not made before.`;

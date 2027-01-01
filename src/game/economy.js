@@ -8,7 +8,7 @@
 //
 // Coin is the wall on this road. A village buys at half what a thing is worth, a
 // third if it is their own trade, and only while its purse holds: the purse
-// fills again with each new moon.
+// fills again each market day, every third one.
 
 import { Rng } from '../core/rng.js';
 import { ITEM_BASE_PRICES, ITEMS, VILLAGE_KINDS, FAVOUR_POOL, VILLAGE_JOBS, LESSON_PRICE, WAYS } from '../../data/game_data.js';
@@ -94,10 +94,15 @@ export const stockOf = (state, q, r) => state.prices[villageKey(q, r)] || {};
 
 /**
  * A stall holds only so much: a dozen of the village's own plain goods, a couple
- * of its tools, a few of whatever it buys in from elsewhere. Every moon the stall is
- * stocked again.
+ * of its tools, a few of whatever it buys in from elsewhere. Every third day is
+ * market day: the stall is stocked again, and the purse is filled.
  */
 export const RESTOCK_TURNS = 3 * TURNS_PER_DAY;
+/** When the next market day is, in words: 'tomorrow', 'in 2 days'. */
+export function marketDay(state) {
+  const days = Math.ceil((RESTOCK_TURNS - (worldClock(state) % RESTOCK_TURNS)) / TURNS_PER_DAY);
+  return days <= 1 ? 'tomorrow' : `in ${days} days`;
+}
 const PLAIN = new Set(['raw', 'material', 'food']);
 
 /** How many of `id` a full stall holds. */
@@ -107,7 +112,7 @@ function fullStock(feature, id, rng) {
   return plain ? rng.irange(3, 6) : 1;
 }
 
-/** This moon's stall, stocked afresh when a new moon has begun. */
+/** The stall as it stands, stocked afresh each market day. */
 function stall(state, col) {
   const key = villageKey(col.q, col.r);
   const moon = Math.floor(worldClock(state) / RESTOCK_TURNS);
@@ -174,7 +179,7 @@ export function sell(state, col, itemId) {
   if (!canPart(state, itemId, 1)) return { ok: false, message: `That ${itemName(itemId).toLowerCase()} isn't yours to sell. It belongs to ${lenderOf(state, itemId)}.` };
   const price = sellPrice(col.feature, itemId);
   const purse = purseOf(state, col);
-  if (!isFree(state) && purse.left < price) return { ok: false, message: 'Their purse is empty until the new moon.' };
+  if (!isFree(state) && purse.left < price) return { ok: false, message: `Their purse is empty until market day, ${marketDay(state)}.` };
   removeItem(state, itemId, 1);
   state.gold += price;
   purse.left -= price;
@@ -188,7 +193,7 @@ export function sell(state, col, itemId) {
 
 export const PURSE = 26;
 export const PURSE_PER_MOON = 8;
-/** What a village has left to spend this moon. */
+/** What a village has left to spend before market day. */
 export function purseOf(state, col) {
   const key = villageKey(col.q, col.r);
   const moon = Math.floor(worldClock(state) / RESTOCK_TURNS);

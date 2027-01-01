@@ -10,7 +10,7 @@ import { neighbors, neighbor, distance } from '../world/hexgrid.js';
 import { MAX_CLIMB } from '../world/pathfinding.js';
 import { variantFor, TERRAIN, isWater } from '../world/tileset.js';
 import { addItem, countItem, removeItem } from './inventory.js';
-import { levelOf, learnWork } from './skills.js';
+import { levelOf, learnWork, firstTime } from './skills.js';
 import { recordBuilt, forgetBuilt, itemName, RECIPES, STRUCTURE_HP, ITEMS, homes, worldClock, isFree } from './state.js';
 import { craft, checkRecipe, outputOf } from './crafting.js';
 import { waterside } from './harvests.js';
@@ -261,6 +261,7 @@ export function build(world, state, at, recipeId, target, ctx = {}, opts = {}) {
   }
   if (item === 'field') {
     newField(map, state, col, opts.crop);
+    firstTime(state, `crop:${opts.crop}`, `The first ${opts.crop}`);
     recordBuilt(state, 'field', col.q, col.r);
     return done('You turn the earth and sow it.');
   }

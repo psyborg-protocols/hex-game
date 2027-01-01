@@ -1,7 +1,7 @@
 // raiders.js
 // The war bands across the river: when they come, what for, and what stops them.
 //
-// Raids keep to the moon (state.js: moonOf). For two days and a morning nothing
+// Raids keep to the moon (state.js: moonOf). For four days and a morning nothing
 // sets out, and that is a promise, not an average: it is what lets you walk to
 // the far end of the map without the hut burning behind you. On the last
 // afternoon come the omens: which camp, how many, and the way they will come. At
@@ -31,6 +31,7 @@ import { TUNING as T } from './tuning.js';
  */
 export const KINDS = {
   raider:  { name: 'Raider',   hp: 4,  dmg: 2, armour: 0, reads: 0, hack: 2, gold: [2, 4] },
+  bandit:  { name: 'Bandit',   hp: 5,  dmg: 2, armour: 0, reads: 0, hack: 0, gold: [1, 3], speed: 2 },
   slinger: { name: 'Slinger',  hp: 3,  dmg: 1, armour: 0, reads: 1, hack: 1, gold: [2, 5], ranged: [2, 4] },
   brute:   { name: 'Brute',    hp: 8,  dmg: 4, armour: 1, reads: 2, hack: 4, gold: [6, 9] },
   warlord: { name: 'Warlord',  hp: 15, dmg: 3, armour: 1, reads: 3, hack: 4, gold: [40, 40] },
@@ -42,7 +43,7 @@ export const KINDS = {
 };
 
 const SHRINE_RADIUS = 3;
-const TOWER_RANGE = 3;
+export const TOWER_RANGE = 3;
 
 const key = (q, r) => `${q},${r}`;
 export const alive = u => u.hp > 0;
@@ -59,7 +60,7 @@ export function makeUnit(kind, faction, at, extra = {}, state) {
 
 export const hostiles = state => (state.units || []).filter(u => u.faction === 'raider' && alive(u));
 /** Raiders out in your lands, as against the guards who stay by their fires. */
-export const abroad = state => hostiles(state).filter(u => u.mode !== 'guard');
+export const abroad = state => hostiles(state).filter(u => u.mode !== 'guard' && u.mode !== 'thief');
 
 export const allCamps = map => [...map].filter(c => c.feature?.type === 'camp');
 export const campsLeft = map => allCamps(map).filter(c => !c.feature.burned);
@@ -110,7 +111,7 @@ function growCamps(map, state, moon) {
   if (moon <= 1 || (moon - 1) % T.campGrowsEvery) return;
   for (const camp of campsLeft(map)) {
     if (guardsAt(state, camp) >= 7) continue;
-    addGuard(map, state, camp, moon % 4 === 1 ? 'brute' : 'raider');
+    addGuard(map, state, camp, moon % 2 ? 'brute' : 'raider');
   }
 }
 
@@ -124,15 +125,15 @@ export function ensureRaidState(state) {
 }
 
 /**
- * The band a moon sends: few, and each one worth minding. Two the first moon,
- * one more each moon after, eight at most; a slinger for every three, a brute for
- * every four from the third moon. Each camp burned takes a quarter off it.
+ * The band a moon sends: few, and each one worth minding. Two the first moon, then
+ * four, five, seven, and eight at most; a slinger for every three, a brute for every
+ * four from the second moon. Each camp burned takes a quarter off it.
  */
 export function raidBand(moon, burned = 0) {
   const size = Math.max(1, Math.round(Math.min(T.raidMost, T.raidBase + T.raidPerMoon * moon) * Math.max(0.25, 1 - 0.25 * burned)));
   const band = Array(size).fill('raider');
   const slingers = moon >= 2 ? Math.floor(size / 3) : 0;
-  const brutes = moon >= 3 ? Math.floor(size / 4) : 0;
+  const brutes = moon >= 2 ? Math.floor(size / 4) : 0;
   for (let i = 0; i < slingers; i++) band[size - 1 - i] = 'slinger';
   for (let i = 0; i < brutes; i++) band[i] = 'brute';
   return band;
@@ -141,7 +142,7 @@ export function raidBand(moon, burned = 0) {
 const WORTH = { house: 7, hut: 5, brick_furnace: 4.5, stone_furnace: 4, hearth: 3.5, coop: 3.5, field: 3, tent_set: 3, hive: 2, watchtower: 2, campfire: 2, net_set: 0.5 };
 
 /** Off limits: they will not come near a shrine. */
-const sheltered = (state, at) => state.built.some(s => s.item === 'shrine' && distance(s.q, s.r, at.q, at.r) <= SHRINE_RADIUS);
+export const sheltered = (state, at) => state.built.some(s => s.item === 'shrine' && distance(s.q, s.r, at.q, at.r) <= SHRINE_RADIUS);
 
 /** What a band goes for: something of yours, the brighter lit the better, or a village. */
 function chooseTarget(map, state, from, rng) {
@@ -194,7 +195,8 @@ export function tickSchedule(world, state, events, rng) {
   if (!sources.length) { raid.stage = 'done'; raid.route = null; return; }
 
   // A watchtower sees the fires being lit: the omens come a day sooner.
-  const tower = state.built.some(b => b.item === 'watchtower');
+  // So does a Mind as clear as that.
+  const tower = state.built.some(b => b.item === 'watchtower') || (state.skills?.mind?.level || 0) >= 5;
   const omensAt = tower ? m.omensAt - TURNS_PER_DAY : m.omensAt;
 
   if (raid.stage === 'idle' && turn >= omensAt) {
@@ -310,6 +312,8 @@ export function stepRaiders(world, state, player, events, rng, stop = () => fals
   for (const u of [...state.units]) {
     if (!alive(u) || u.engaged) continue;
     u.bashing = null;
+    // A thief nobody is fighting has gone, with whatever is still in his hands.
+    if (u.mode === 'thief') { u.hp = 0; u.gone = true; events.push({ type: 'gotAway', unit: u }); continue; }
     if (u.faction === 'ally') { stepMilitia(map, state, player, u, events); continue; }
     if (u.mode === 'guard') {
       if (u.home && distance(u.q, u.r, u.home.q, u.home.r) > 2) moved(events, u, march(map, state, u, besideHex(map, u, u.home), T.foeHexesPerTurn));
@@ -375,7 +379,7 @@ export function towers(state, events, dmg = 2) {
 
 /** The dead and the departed leave the board. */
 export function sweepUnits(state) {
-  if (state.raid) state.raid.felled = (state.raid.felled || 0) + state.units.filter(u => !alive(u) && !u.gone && u.faction === 'raider' && u.mode !== 'guard').length;
+  if (state.raid) state.raid.felled = (state.raid.felled || 0) + state.units.filter(u => !alive(u) && !u.gone && u.faction === 'raider' && !['guard', 'thief'].includes(u.mode)).length;
   state.units = state.units.filter(alive);
 }
 
@@ -424,7 +428,7 @@ export function spoilsOf(unit, rng, hides = () => 0) {
     case 'wild_dog': add('bone', 1); add('hide', hides(1)); break;
     default:
   }
-  return { gold: k.gold ? roll(...k.gold) : 0, items };
+  return { gold: (k.gold ? roll(...k.gold) : 0) + (unit.purse || 0), items };
 }
 
 /** Torch a camp whose guards are all down. */

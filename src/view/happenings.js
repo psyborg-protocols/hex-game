@@ -6,6 +6,7 @@
 // murmurs. In a fight they are spread over a third of a second, you first and
 // then them, so one beat reads as one.
 
+import { lootWords } from '../game/bandit.js';
 import { itemName, ITEMS, isNight } from '../game/state.js';
 import { lootText } from '../game/drops.js';
 import { skillName } from '../game/skills.js';
@@ -171,7 +172,7 @@ export function happenings(g) {
         case 'call': { theirs = true; const u = unitOf(e.id); if (u) later(THEIR_BEAT, () => { float(overUnit(u), 'He calls', 'bad', 1600); chime('raid', 0.05); }); break; }
         case 'salve': later(260, () => { float(me, '+5 salve', 'heal', 1500); }); break;
         case 'fell': fell(e, later, wait); break;
-        case 'fightOver': later(320, () => { if (state.hp > 0) say(g.fought?.beasts ? 'It is quiet again.' : 'That is the last of them.', { tone: 'good', ms: 3800 }); }); break;
+        case 'fightOver': later(320, () => { if (state.hp > 0 && !events.some(x => x.type === 'gotAway')) say(g.fought?.beasts ? 'It is quiet again.' : 'That is the last of them.', { tone: 'good', ms: 3800 }); }); break;
         case 'down': break;
 
         // ---------------------------------------------------- moon and river
@@ -182,6 +183,18 @@ export function happenings(g) {
           game.ui.nudge('journal');
           break;
         }
+        case 'prowl':
+          say(e.first ? 'Footprints, and they are not mine. Somebody has come over the river ahead of the raid. I would sooner sleep behind a door tonight.'
+            : e.night >= 4 ? 'Two lights, on my side of the river. They are getting bolder. Tonight I want a door.' : 'A light, on my side of the river, and it moves. There are thieves about tonight.', { tone: 'bad', ms: 8000 });
+          break;
+        case 'chill': say(e.high ? 'The wind has nothing to stop it up here. A night in the open would go right through me. I want a fire, or lower ground.' : 'The cold comes up out of the ground on this side of the river. I would want a fire tonight.', { tone: 'bad', ms: 8000 }); break;
+        case 'robbed': chime('copper', 0.05); game.ui.nudge('journal'); g.think('robbed', 'Tracks, going down to the river. I know whose camp has my things. A clearer head would have woken.', 9000); break;
+        case 'letGo': later(160, () => { float(over(e.q, e.r), 'drops it, and runs', 'gain', 2200); }); break;
+        case 'gotAway':
+          if (e.loot?.gold || e.loot?.items?.length) { later(200, () => say(`He is away into the dark with ${lootWords(e.loot)}. I know whose camp that is.`, { tone: 'bad', ms: 7000 })); game.ui.nudge('journal'); }
+          else if (!quiet) later(200, () => say('He is away into the dark, with nothing.', { tone: 'good', ms: 4600 }));
+          break;
+        case 'recovered': say(`Mine, in among the rest of it: ${lootWords(e)}.`, { tone: 'good', ms: 7000 }); break;
         case 'raid': chime('raid'); say(`They are over the river. ${e.size} of them.`, { tone: 'bad', ms: 6000 }); break;
         case 'held':
         case 'dawn': {

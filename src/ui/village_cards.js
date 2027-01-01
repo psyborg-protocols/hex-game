@@ -7,7 +7,7 @@
 // by clicking what you carry.
 
 import { ITEMS, itemName, isNight, isFree } from '../game/state.js';
-import { stockOf, stockLeft, isRaided, villageKey, purseOf, kindOf } from '../game/economy.js';
+import { stockOf, stockLeft, isRaided, villageKey, purseOf, kindOf, marketDay } from '../game/economy.js';
 import { sleepContext } from '../game/sleep.js';
 import { jobOf, staffPrice, freeBedTonight } from '../game/jobs.js';
 import { itemWords } from '../game/item_words.js';
@@ -65,7 +65,7 @@ export const VILLAGE_CARDS = {
       return `<div class="purse">${coin(state.gold)}</div>
         <div class="wares">${goods}</div>
         <p class="card-say ware-say" data-ware-say hidden></p>
-        <p class="card-hint">Sell from your pack. ${purse > 0 ? `They have ${coin(purse)} left to spend until the new moon.` : 'They have no coin left until the new moon.'}</p>
+        <p class="card-hint">Sell from your pack. ${purse > 0 ? `They have ${coin(purse)} left to spend until market day, ${marketDay(state)}.` : `They have no coin left until market day, ${marketDay(state)}.`}</p>
         ${discount ? '<p class="card-hint staff">Journeyman’s discount</p>' : ''}`;
     },
     bind(game, el, col) {

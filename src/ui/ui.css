@@ -147,6 +147,8 @@ img.px { image-rendering: pixelated; width: 18px; height: 18px; display: block; 
 .moon-pips i { width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(233, 225, 200, 0.5); }
 .moon-pips i.past { background: rgba(233, 225, 200, 0.75); box-shadow: none; }
 .moon-pips i.now { background: #f4f0e2; box-shadow: 0 0 4px rgba(244, 240, 226, 0.8); }
+.moon-pips i.thieves:not(.past) { box-shadow: inset 0 0 0 1px rgba(226, 168, 78, 0.95); }
+.moon-pips i.thieves.now { background: #e2a84e; box-shadow: 0 0 4px rgba(226, 168, 78, 0.8); }
 .moon-pips i.last { box-shadow: inset 0 0 0 1px rgba(214, 120, 120, 0.7); }
 .moon-pips i.last.omens { background: #d8a040; box-shadow: 0 0 5px rgba(240, 190, 90, 0.8); }
 .moon-pips i.last.raid { background: #c8404f; box-shadow: 0 0 6px rgba(240, 90, 100, 0.9); }

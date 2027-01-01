@@ -7,6 +7,7 @@ import { Rng } from '../src/core/rng.js';
 import { WorldMap } from '../src/world/mapformat.js';
 import { generateWorld } from '../src/world/worldgen.js';
 import { isWater, TERRAIN } from '../src/world/tileset.js';
+import { farBank } from '../src/world/banks.js';
 import { distance, neighbors } from '../src/world/hexgrid.js';
 import { Sim } from '../src/game/sim.js';
 import { addItem, countItem, foodValue, maxEnergy } from '../src/game/inventory.js';
@@ -20,6 +21,7 @@ import { serialize, deserialize } from '../src/game/save.js';
 import { offersHere } from '../src/game/offers.js';
 import { thoughtsAt } from '../src/game/thoughts.js';
 import { moonOf } from '../src/game/state.js';
+import { sleepContext } from '../src/game/sleep.js';
 import * as eco from '../src/game/economy.js';
 import * as raiders from '../src/game/raiders.js';
 import { Bot } from '../tools/bot/bot.mjs';
@@ -259,7 +261,7 @@ test('a watchtower tells you a day sooner that they are coming', () => {
   const a = game(), b = game();
   const at = [...b.map].find(c => dry(c) && !c.feature);
   place(b.map, b.state, at, 'watchtower');
-  const omens = sim => { for (let i = 0; i < TURNS_PER_DAY * 3; i++) { sim.state.energy = 20; sim.state.hp = 10; sim.state.fight = null; sim.wait(1); if (sim.state.raid?.stage === 'omen') return sim.state.turn; } return Infinity; };
+  const omens = sim => { for (let i = 0; i < TURNS_PER_DAY * 5; i++) { sim.state.energy = 20; sim.state.hp = 10; sim.state.fight = null; sim.wait(1); if (sim.state.raid?.stage === 'omen') return sim.state.turn; } return Infinity; };
   const [plain, seen] = [omens(a), omens(b)];
   ok(seen < plain, `omens at ${plain} without a tower and ${seen} with one`);
 });
@@ -318,15 +320,123 @@ test('a village has only so much to spend, and only so much to sell', () => {
 
 // ------------------------------------------------------------------ raids
 
-test('raiders come on the third night and not before, more of them each moon, and go home at dawn', () => {
+test('raiders come on the fifth night and not before, more of them each moon, and go home at dawn', () => {
   const sim = game();
   eq(moonOf(sim.state).duskAt % TURNS_PER_DAY, 12);
   const sizes = [1, 2, 4, 7].map(m => raiders.raidBand(m, 0).length);
   ok(sizes.every((n, i) => !i || n >= sizes[i - 1]) && sizes[3] > sizes[0], `${sizes}`);
   let first = null;
-  for (let i = 0; i < TURNS_PER_DAY * 5; i++) { sim.state.energy = 20; sim.state.hp = 10; sim.state.fight = null; sim.wait(1); if (!first && raiders.abroad(sim.state).length) first = dayOf(sim.state).day; }
-  ok(first === null || first >= 3, `they came on day ${first}`);
+  for (let i = 0; i < TURNS_PER_DAY * 7; i++) { sim.state.energy = 20; sim.state.hp = 10; sim.state.fight = null; sim.wait(1); if (!first && raiders.abroad(sim.state).length) first = dayOf(sim.state).day; }
+  ok(first === null || first === 5, `they came on day ${first}`);
+  eq(sizes[0], 2, 'the first raid is a small one');
   eq(raiders.abroad(sim.state).filter(u => u.mode === 'raid').length, 0, 'some never went home');
+});
+
+// --------------------------------------------------------------- the thief
+
+/** The fourth night of a moon, in the open, with something worth taking. */
+const abed = (items = { hide: 6 }, levels = {}, night = 4, seed = 1) => {
+  const sim = game(items, levels);
+  sim.rng = new Rng(`thief${seed}`);
+  sim.state.turn = TURNS_PER_DAY * (night - 1) + 13;
+  sim.state.gold = 9;
+  const c = new Rng('bed').shuffle([...sim.map].filter(x => dry(x) && !x.feature && ring(sim, x).length === 6 && ring(sim, x).every(n => dry(n) && !n.feature && Math.abs(n.h - x.h) <= 1) && neighbors(x.q, x.r).every(n => ring(sim, n).every(o => !['village', 'camp'].includes(o.feature?.type)))))[0];
+  stand(sim, c);
+  return sim;
+};
+
+test('nobody is about for two nights, and then each night out is worse than the last, until the raid', () => {
+  const risk = [1, 2, 3, 4, 5].map(n => sleepContext(abed({}, {}, n).map, abed({}, {}, n).state, abed({}, {}, n).player).thief);
+  eq(risk.slice(0, 2), [0, 0]);
+  ok(risk[2] > 0 && risk[3] > risk[2] && risk[4] > risk[3], `${risk}`);
+  ok(risk[2] < 0.5 && risk[4] < 1, 'never certain');
+});
+
+test('a door keeps him out, a tent half does, a fire draws him and trees hide you', () => {
+  const at = (fn = () => {}) => { const sim = abed(); fn(sim); return sleepContext(sim.map, sim.state, sim.player).thief; };
+  const near = sim => ring(sim, sim.player)[0];
+  const open = at();
+  for (const id of ['hut', 'house']) eq(at(sim => place(sim.map, sim.state, near(sim), id)), 0, id);
+  const tent = at(sim => place(sim.map, sim.state, near(sim), 'tent_set'));
+  ok(tent > 0 && tent < open, `tent ${tent}, open ${open}`);
+  const fire = at(sim => { addItem(sim.state, 'branch', 3); addItem(sim.state, 'flint', 1); ok(sim.build('campfire', sim.sites('campfire')[0]).ok); });
+  ok(fire > open, `fire ${fire}`);
+  ok(at(sim => { sim.col().feature = { type: 'trees', remaining: 3 }; }) < open, 'trees');
+  eq(at(sim => { for (const c of sim.map) if (c.feature?.type === 'camp') c.feature.burned = true; }), 0, 'no camps, no thieves');
+});
+
+test('the clearer your Mind, the likelier you wake; asleep, you are robbed, and never of a tool', () => {
+  const nights = mind => { const out = { woke: 0, robbed: 0 }; for (let i = 0; i < 60; i++) { const sim = abed({ hide: 6, stone_axe: 1 }, { mind }, 4, i); const r = sim.sleepThrough(); if (['bandit', 'thief'].includes(r.woken)) out.woke++; if (r.stolen) { out.robbed++; eq(countItem(sim.state, 'stone_axe'), 1); ok(countItem(sim.state, 'hide') >= 3, 'he leaves you half'); ok(sim.state.stolen.length === 1 && sim.state.journal.some(e => /Robbed/.test(e.text))); } } return out; };
+  const [dull, clear] = [nights(0), nights(5)];
+  ok(dull.robbed > dull.woke * 2, `Mind 0: woke ${dull.woke}, robbed ${dull.robbed}`);
+  ok(clear.woke > clear.robbed * 5, `Mind 5: woke ${clear.woke}, robbed ${clear.robbed}`);
+});
+
+test('a thief you hit once or twice drops what he took and runs; what gets away is in his camp', () => {
+  let kept = 0, lost = 0;
+  for (let i = 0; i < 40 && !(kept && lost); i++) {
+    const sim = abed({ hide: 6, staff: 1 }, { mind: 5 }, 4, i);
+    const r = sim.sleepThrough();
+    if (r.woken !== 'bandit' || !sim.state.fight) continue;
+    const u = sim.state.units.find(x => x.kind === 'bandit');
+    let blows = 0;
+    for (let b = 0; b < 12 && sim.state.fight; b++) {
+      sim.state.hp = 10;
+      const hit = !kept && sim.fightOptions().find(o => o.do === 'strike');
+      if (hit && !u.ran) blows++;
+      sim.act(hit || { do: 'wait' });
+    }
+    eq(sim.state.fight, null, 'he never stands for long');
+    const down = (sim.state.drops || []).reduce((n, d) => n + d.items.reduce((m, x) => m + (x.id === 'hide' ? x.qty : 0), 0), 0);
+    if (u.ran || (u.hp <= 0 && !u.gone)) { ok(blows <= 2, `${blows} blows`); eq(countItem(sim.state, 'hide') + down, 6, 'all of it is there to pick up'); kept++; continue; }
+    if (blows) continue;
+    eq(countItem(sim.state, 'hide'), 3); lost++;
+    const camp = sim.map.get(u.home.q, u.home.r);
+    sim.state.units = [];
+    stand(sim, ring(sim, camp).find(n => dry(n)));
+    ok(sim.burn(camp).ok);
+    eq(countItem(sim.state, 'hide'), 6, 'it was in his camp');
+  }
+  ok(kept && lost, `${kept} kept, ${lost} lost`);
+});
+
+// --------------------------------------------------------------- the cold
+
+test('the night is colder the higher you lie, and a little colder across the river; a fire or a cloak stops it anywhere', () => {
+  const sim = game();
+  const cells = [...sim.map].filter(c => dry(c) && !c.feature && !['village'].includes(c.feature?.type) && !ring(sim, c).some(n => n.feature));
+  const at = c => sleepContext(sim.map, sim.state, c).chill;
+  const low = cells.find(c => c.h === 2 && !farBank(sim.map, c)), far = cells.find(c => c.h === 2 && farBank(sim.map, c)), high = cells.find(c => c.h >= 7 && !farBank(sim.map, c));
+  ok(low && far && high, 'no such ground');
+  ok(at(high) > at(far) && at(far) > at(low) && at(low) > 0, `${at(low)} ${at(far)} ${at(high)}`);
+  ok(at(far) - at(low) < at(high) - at(low), 'height is the bigger of the two');
+  const camp = [...sim.map].filter(c => c.feature?.type === 'camp');
+  ok(camp.every(c => farBank(sim.map, c)), 'their camps are on their side');
+  sim.state.cloak = true;
+  eq(at(high), 0);
+  sim.state.cloak = false;
+  let most = 0;
+  for (let i = 0; i < 30; i++) { const s = game(); s.rng = new Rng(`cold${i}`); s.state.turn = 13; stand(s, high); s.state.hp = 10; most = Math.max(most, s.sleepThrough().cold || 0); }
+  ok(most > 0 && most <= 3, `${most} hearts in a night`);
+});
+
+// ------------------------------------------------------------------- Mind
+
+test('Mind is the dearest of the five after its first level, and a first time clears it a little, once', () => {
+  for (let l = 1; l < 5; l++) ok(xpToNext(l, 'mind') > xpToNext(l, 'forging'), `level ${l + 1}`);
+  const sim = game({}, { mind: 1 });
+  const before = sim.state.skills.mind.xp;
+  learnWork(sim.state, 'woodcrafting', 'basket', 3);
+  const once = sim.state.skills.mind.xp;
+  ok(once > before, 'nothing for a first basket');
+  learnWork(sim.state, 'woodcrafting', 'basket', 3);
+  eq(sim.state.skills.mind.xp, once, 'the second basket is only a basket');
+});
+
+test('making things does not get you your first insight by itself: you have to go out and look', () => {
+  const sim = game();
+  for (let i = 0; i < 40; i++) learnWork(sim.state, 'woodcrafting', `thing${i}`, 1);
+  eq(levelOf(sim.state, 'mind'), 0);
 });
 
 // ---------------------------------------------------------- what is offered

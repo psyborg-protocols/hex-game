@@ -7,9 +7,12 @@
 // will do, so a world that is short of something never locks a level; but
 // twisting cord forty times does not make a carpenter. Making the same thing
 // again teaches a little less each time.
+//
+// Mind is the slowest of the five (T.mindCurve). It comes of going and looking
+// (mind.js), and a little of everything done for the first time (firstTime).
 
 import { SKILL_INFO, SKILLS, MAX_LEVEL } from './state.js';
-import { WORKS_FOR } from '../../data/game_data.js';
+import { WORKS_FOR, ITEMS, RECIPES } from '../../data/game_data.js';
 import { TUNING as T } from './tuning.js';
 
 export { SKILLS, MAX_LEVEL };
@@ -60,7 +63,23 @@ export function learnWork(state, skill, id, xp) {
   const w = (state.works[skill] ||= {});
   const n = w[id] || 0;
   w[id] = n + 1;
+  if (!n) firstTime(state, `made:${id}`, FIRSTS[id] || `The first ${(ITEMS[id]?.name || RECIPES[id]?.name || '').toLowerCase()}`.trim());
   return addXp(state, skill, xp * (T.repeat[Math.min(n, T.repeat.length - 1)]));
+}
+
+const FIRSTS = { edge: 'An edge on a blade', fire_setting: 'Rock, split by fire', field: 'The first field' };
+/**
+ * Anything done for the first time clears the Mind a little (T.mindPerFirst): a
+ * thing made or built, a crop sown, an old place put right, a trade tried, a kind of
+ * beast or raider beaten, the river crossed, a dog won over. Once each, for good.
+ */
+export function firstTime(state, id, title = '') {
+  state.firsts ||= {};
+  if (state.firsts[id]) return;
+  // The first insight is for going out and looking: firsts alone take you half way to it.
+  const xp = levelOf(state, 'mind') ? T.mindPerFirst : Math.max(0, Math.min(T.mindPerFirst, T.mindCurve[0] / 2 - Object.keys(state.firsts).length * T.mindPerFirst));
+  state.firsts[id] = 1;
+  (state.taught ||= []).push({ skill: 'mind', first: title || 'Something new', xp, levels: addXp(state, 'mind', xp) });
 }
 
 /** Work learnt in passing, inside some other act. The page hears of a level from it at the end of the act. */

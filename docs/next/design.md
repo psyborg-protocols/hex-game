@@ -32,7 +32,7 @@ opens it belongs to another skill. One turn of the wheel:
 | A hill with a long view | nothing but the walk | finds below, smoke of a village, a cliff you cannot climb |
 | A log lying in the wood | nothing, but only one | an axe would mean a wood full of them |
 
-### Medium (a moon or two)
+### Medium (a moon or so)
 | You see | Mix that opens it | It shows you |
 |---|---|---|
 | A bare height with stones standing on it | Wood 3 ladder | an insight: a tool-way you never learned, and the far bank |
@@ -66,22 +66,34 @@ the player picks which.)
 |---|---|---|---|---|---|
 | 0 | branches, reeds, **cord** | stones, flint | berries, a **fire**, roast, *bone knife* | dig clay, a **pot** | look around you |
 | 1 | basket, rod, staff, spear, *stone axe* | *hammer*, **whetstone**, **blocks** | **Read the Land**, a field, a hide tent | **bricks** | first insight |
-| 2 | planks, palisade, prop the mine | **stone furnace**, split planks with wedges | **hut**, **hearth**, bread, stew, boots | smelt, iron tongs, iron hammer | salve, dogs trust you, fire-setting |
-| 3 | **ladder**, bow, shield, green-wood tongs | wall, mend the bridge, prop the mine | **brick furnace**, cake, broth, hide armour, coop, hive | iron axe, pickaxe, saw | **Read the Rock**, second insight |
+| 2 | planks, palisade, prop the mine | **stone furnace**, split planks with wedges | **hut**, **hearth**, bread, stew, boots | smelt, iron tongs, iron hammer | second insight, salve, dogs trust you, fire-setting |
+| 3 | **ladder**, bow, shield, green-wood tongs | wall, mend the bridge, prop the mine | **brick furnace**, cake, broth, hide armour, coop, hive | iron axe, pickaxe, saw | third insight, **Read the Rock** |
 | 4 | boat, watchtower, longer ladders | shrine | **house** | sword, mail | see a third further |
-| 5 | bridge, cart, any cliff | a block from every stone | the **feast** | an extra ingot every smelt | third insight |
+| 5 | bridge, cart, any cliff | a block from every stone | the **feast** | an extra ingot every smelt | you wake at a footstep, and hear of a raid a day sooner |
 
 ### Read the Land
 The perk at Homesteading 1 (the notes ask for a name). Before it, a look at a hex finds about a
 third of what is there whatever your Mind. After it, every level of Mind finds a tenth more. Its
 sister, **Read the Rock** (Mind 3), does the same for ore.
 
+### How Mind grows
+Mind ties into everything, so it is the slowest of the five to level. It had been the quickest.
+- **Exploring** teaches it: new ground, a find, a view, an old place, sitting where it is beautiful.
+- **Every first** teaches it a little, once each: each kind of thing made, each thing built, each
+  crop sown, an old place mended, rock split by fire, an edge ground, each trade a village offers
+  tried, each kind of beast or raider beaten, the river crossed, a dog won over.
+- **Level 1 is quick** and comes from looking about, on the first day or the second. Firsts alone take
+  you only half way there, so the game begins with a walk and not at a workbench. After that each level is
+  long: the second in about a week, the third in about three.
+- Because the later levels are so far off, the three insights sit at 1, 2 and 3. Nobody waits for
+  the slowest skill in the game to be let near a tool.
+
 ### Insight, and the three Ways
 An axe, a hammer and a knife are not recipes you have; they are **Ways** you know.
 - **Taught**: the woodcutters teach the axe, the masons the hammer, the herbalists and fishers the
   knife, for coin, once they trust you. A taught tool never fails in the making and starts good,
   but there is a ceiling to what you are shown.
-- **Worked out**: at Mind 1, 3 and 5 you have an insight, and choose which Way to work out. The
+- **Worked out**: at Mind 1, 2 and 3 you have an insight, and choose which Way to work out. The
   first ones break in your hands. Each one made is better, to a higher ceiling than the taught.
 - The standing stones give one insight more, to whoever gets up to them.
 
@@ -232,7 +244,7 @@ has one thing found nowhere else in the world:
 | Herbalists | Knife | pot | pot, fire, healing | **bees** |
 | Smiths | - | iron hammer | furnace, tongs, whetstone | **bellows** (an ingot more) |
 
-What it costs: coin, which has to be earned; a village buys only what its purse holds each moon;
+What it costs: coin, which has to be earned; a village buys only what its purse holds until market day;
 hired tools go back; and the raids fall on villages that you now need.
 
 **The wild road.** Nobody to buy from and nobody to lose. Everything is made, so everything breaks
@@ -267,15 +279,47 @@ you do.
 - Your other skills come with you: stew, salve, boots, a wall you built, a fire you lit, a dog, the
   villages that saw your smoke.
 
-**The raids** come by the moon as before, smaller in number and dearer each. **The camps** grow the
-longer they are left.
+**The raids** come on the fifth night (it was the third). There are fewer of them, so each is the size it
+would have been on that day before: two, four, five, seven, and eight at most. **The camps** grow
+once a moon for as long as they are left.
+
+### The nights between
+Sleeping outside gets worse as the raid draws near.
+
+| Night | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| A thief finds you, asleep in the open | no | no | 35 in 100 | 60 | 75, and the raid |
+
+- **Mind decides what happens then.** With none you wake 10 times in 100; at Mind 1 to 5 it is 25,
+  42, 60, 78 and 95. If you sleep on, he takes some coin and up to half a pile of one thing, and
+  you find out in the morning. He never takes a tool, or anything lent to you.
+- **If you wake, you fight him**, one against one. He has a knife and no heart for it: he runs after
+  one hit or two. Hit him, and he drops what he took. Let him get clear, and it is gone. One time
+  in three he is already running when you open your eyes.
+- **What he takes goes to his camp**, and comes back when you burn it.
+- **You are told.** From the third evening there are footprints at dusk, the beads under the moon
+  are ringed in amber, and the button says that you would be risking it.
+- **A door stops him**: hut, house, your cave, a bed in a village. So does a shrine or a watchtower
+  close by, or militia beside you. A dog wakes you a little oftener.
+- **A tent counts as outside, at half the chance.** It is a hide and a knot, and has no door. If it
+  counted as a home, a few hides on day two would end the danger for good.
+- **A fire shows him where you are** (15 more in 100). Among trees with no fire you are half as easy to
+  find. So on the last nights a fire is warmth against thieves, which is a choice.
+
+### Cold
+A night in the open can cost up to three hearts, and the chance depends on where you lie: 7 in 100 each
+turn on the valley floor, 2 more for every level above it, and 2 more across the river. On a real
+height it is about three times the valley's. A fire, a roof, a village bed or a cloak stops all of it, anywhere.
+The Wanderer says so before dark when they are up high, and the first time they are across the
+river at dusk, and on a height the button says Sleep in the Bitter Cold.
 
 ## 10. Prices
 
 Base price is worked out from labour, at about a coin for an act of work, with a craft adding at
 most half of what went into it. Villages sell their own goods under base and buy at half base
 (a third for what they make themselves), so nothing can be bought, worked and sold in a circle.
-A village's purse is small and fills at each new moon.
+A village's purse is small, and fills every third day, which is market day there. (It used to be tied to
+the moon, which is longer now.)
 
 ## 11. Cut, merged, renamed
 
@@ -312,3 +356,16 @@ From your second round of notes:
 13. The art rules (docs/next/art.md): the colours and the light of your own sheets.
 14. One bone in the ashes at the start, and grinding an edge counts as stonework. Both are there so that
     a knife-first game keeps up with an axe-first one.
+
+From your third round of notes:
+
+15. Five nights between raids, and not four.
+16. Raids are as strong by the day as they were, so there are fewer of them and each is larger than the
+    one before by more.
+17. A tent counts as sleeping outside, at half the chance.
+18. A thief takes goods and coin but never a tool, and what he takes can be won back from his camp.
+19. What counts as a first, and that firsts alone take you only half way to Mind 1.
+20. The insights moved to Mind 1, 2 and 3, and the top of Mind is now waking at a footstep and
+    knowing of a raid a day sooner.
+21. The standing stones are a doorway of old field stones, with a tool worn into the lintel for each
+    Way. Two others were drawn, a loose ring and one great stone.

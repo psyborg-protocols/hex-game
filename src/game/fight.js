@@ -112,7 +112,7 @@ function canReach(map, u, player, n) {
 
 /** The foes that have seen you, this moment, and are not in it yet. */
 export function noticing(world, state, player) {
-  const near = [...hostiles(state), ...animalsIn(state)].filter(u => alive(u) && !u.engaged && !(u.calm > worldClock(state)) && u.mode !== 'return');
+  const near = [...hostiles(state), ...animalsIn(state)].filter(u => alive(u) && !u.engaged && !(u.calm > worldClock(state)) && !['return', 'thief'].includes(u.mode));
   const seen = near.filter(u => {
     const n = noticeRange(world, state, player, u);
     return distance(u.q, u.r, player.q, player.r) <= n && canReach(world.map, u, player, n);
@@ -201,6 +201,21 @@ function stepAway(map, state, player, u, from) {
     .sort((a, b) => map.surfaceAt(b.q, b.r) - map.surfaceAt(a.q, a.r))[0] || null;
 }
 
+/** Away from you as fast as it can, and home if that is not through you. */
+function runFrom(map, state, player, u, n) {
+  const path = [];
+  let at = u;
+  for (let i = 0; i < n; i++) {
+    const d0 = distance(at.q, at.r, player.q, player.r);
+    const next = neighbors(at.q, at.r).filter(c => canStep(map, at, c, { raider: true }) && freeFor(map, state, player, c, u) && distance(c.q, c.r, player.q, player.r) > d0)
+      .sort((a, b) => isWater(map.get(a.q, a.r).terrain) - isWater(map.get(b.q, b.r).terrain) || (u.home ? distance(a.q, a.r, u.home.q, u.home.r) - distance(b.q, b.r, u.home.q, u.home.r) : 0))[0];
+    if (!next) break;
+    path.push({ q: next.q, r: next.r });
+    at = next;
+  }
+  return path;
+}
+
 const arc = (u, t) => {
   const e = lineEdge(u, t, 1);
   return [e, (e + 1) % 6, (e + 5) % 6].map(x => { const c = neighbor(u.q, u.r, x); return { q: c.q, r: c.r }; });
@@ -250,6 +265,14 @@ function plan(world, state, player, u, claims) {
       .map(c => ({ c, line: lineEdge(c, at, 5) >= 0 && distance(c.q, c.r, at.q, at.r) >= 2 ? 0 : 3, d: distance(c.q, c.r, at.q, at.r) }))
       .sort((a, b) => (a.line + a.d) - (b.line + b.d))[0];
     return { kind: 'move', cells: [], path: spot ? [{ q: spot.c.q, r: spot.c.r }] : [] };
+  }
+
+  // He did not come for a fight. He will use the knife while you are in his way,
+  // twice; then, or as soon as it has cost him enough, he is off.
+  if (u.kind === 'bandit') {
+    u.turn = (u.turn || 0) + 1;
+    if (!u.ran && u.turn <= 2 && d === 1 && level) return { kind: 'strike', cells: [at], dmg: k.dmg };
+    return { kind: 'flee', cells: [], path: runFrom(map, state, player, u, k.speed) };
   }
 
   if (u.kind === 'slinger') {
@@ -465,6 +488,12 @@ export function beat(world, state, player, a, rng) {
   for (const u of foes(state)) {
     const d = distance(u.q, u.r, player.q, player.r);
     if (d <= 2) close = true;
+    // Out of the light and gone, with whatever he still has hold of.
+    if (u.kind === 'bandit' && u.intent?.kind === 'flee' && (d >= (u.off ? 4 : 5) || (u.cornered || 0) > 2)) {
+      Object.assign(u, { hp: 0, gone: true, engaged: false });
+      events.push({ type: 'gotAway', unit: u });
+      continue;
+    }
     const strayed = u.mode === 'guard' && u.home && distance(u.q, u.r, u.home.q, u.home.r) > 7;
     const gaveUp = u.intent?.kind === 'circle' ? (u.idle = (u.idle || 0) + 1) > 5 : false;
     const lost = d > 7 || (inWater(map, player) && !KINDS[u.kind].ranged);
@@ -498,9 +527,17 @@ export function beat(world, state, player, a, rng) {
 function hurtFoe(state, u, dmg, events, by, extra = {}) {
   u.hp -= dmg;
   events.push({ type: 'hit', id: u.id, dmg, by, q: u.q, r: u.r, ...extra });
-  if (alive(u)) return;
+  if (alive(u)) {
+    // Once or twice, and nothing in your pack is worth it to him.
+    if (u.kind === 'bandit' && dmg > 0 && !u.ran && (u.hits = (u.hits || 0) + 1) >= (u.nerve || 1)) {
+      u.ran = true;
+      events.push({ type: 'letGo', id: u.id, q: u.q, r: u.r, gold: u.purse || 0, items: u.carry || [] });
+      u.carry = []; u.purse = 0;
+    }
+    return;
+  }
   u.intent = null;
-  if (state.raid && u.faction === 'raider' && u.mode !== 'guard') state.raid.felled = (state.raid.felled || 0) + 1;
+  if (state.raid && u.faction === 'raider' && !['guard', 'thief'].includes(u.mode)) state.raid.felled = (state.raid.felled || 0) + 1;
   events.push({ type: 'fell', unit: u, by });
 }
 
@@ -595,6 +632,9 @@ function resolve(world, state, player, u, you, events, rng) {
       land(world, state, player, u, you, events, i);
       break;
     }
+    case 'flee':
+      u.cornered = go(i.path).length ? 0 : (u.cornered || 0) + 1;
+      break;
     case 'charge':
     case 'lunge': {
       let hit = false;

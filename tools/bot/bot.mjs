@@ -1060,6 +1060,7 @@ export class Bot {
     }
     this.moves = last;
     if (this.s.won) this.mark('won');
+    if (this.s.stats.robbed) this.mark('robbed');
     return this.report();
   }
   watch() {

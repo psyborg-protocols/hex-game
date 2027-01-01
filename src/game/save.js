@@ -13,6 +13,7 @@ import { WorldMap } from '../world/mapformat.js';
 import { rockFace, cutFace, uncut, walkFrom } from '../world/rockface.js';
 import { distance } from '../world/hexgrid.js';
 import { isWater } from '../world/tileset.js';
+import { moonOf } from './state.js';
 
 export const SAVE_VERSION = 3;
 /** Not the released game's key: the two can sit side by side in one browser. */
@@ -34,6 +35,9 @@ export function deserialize(data) {
   if (!data || data.version !== SAVE_VERSION) throw new Error(`unreadable save (version ${data?.version ?? 'none'})`);
   const map = WorldMap.fromJSON(data.map);
   settle(map, data.player);
+  // Games kept when a moon was three days long: count the raids afresh, by the new one.
+  const raid = data.state.raid, moon = moonOf(data.state).moon;
+  if (raid && raid.moon > moon) { data.state.raid = { moon, stage: 'idle', from: null, target: null, band: [], startAt: null, route: null, routeAt: 0, felled: 0, lost: 0 }; data.state.signalled = null; for (const u of data.state.units || []) if (u.mode === 'raid') { u.mode = 'return'; u.target = null; } }
   return { map, state: data.state, player: data.player, seed: data.seed };
 }
 

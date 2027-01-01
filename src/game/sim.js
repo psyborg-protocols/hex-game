@@ -11,10 +11,11 @@ import { Rng } from '../core/rng.js';
 import { neighbors, distance } from '../world/hexgrid.js';
 import { findPath, canStep, walkEffort, isBridged } from '../world/pathfinding.js';
 import { isWater } from '../world/tileset.js';
-import { createState, worldClock, dayOf, isFree, homes, TURNS_PER_DAY, itemName, ITEMS } from './state.js';
+import { farBank } from '../world/banks.js';
+import { createState, worldClock, dayOf, isFree, homes, TURNS_PER_DAY, DAY_TURNS, itemName, ITEMS } from './state.js';
 import { countItem, removeItem, addItem, walkOneStep, spend, canSpend, maxEnergy, lentCount } from './inventory.js';
 import { maxHp, weaponOf } from './gear.js';
-import { levelOf, learnGather, learnWork } from './skills.js';
+import { levelOf, learnGather, learnWork, firstTime } from './skills.js';
 import * as actions from './actions.js';
 import * as farm from './farm.js';
 import { checkRecipe, craft } from './crafting.js';
@@ -28,6 +29,7 @@ import * as fight from './fight.js';
 import * as animals from './animals.js';
 import * as places from './places.js';
 import * as sleep from './sleep.js';
+import * as bandit from './bandit.js';
 import * as ways from './ways.js';
 import { KNIFE, hidesFrom, readyKnife, useTool, grindstone, isDull } from './ways.js';
 import { TUNING } from './tuning.js';
@@ -37,6 +39,8 @@ import { spendMoveStep, spendAction, addTurnProgress, advanceTurn } from './turn
 import { wantsLook } from './explorer.js';
 
 const no = message => ({ ok: false, message });
+/** Two turns of light left: time enough to find a door. */
+const DUSK_SIGN = DAY_TURNS - 2;
 
 export class Sim {
   constructor({ map, seed = map.seed, state = null, player = null, rng = null, free = false }) {
@@ -66,13 +70,29 @@ export class Sim {
     return { rng: this.rng, stop: u => distance(u.q, u.r, player.q, player.r) <= fight.noticeRange(world, state, player, u) };
   }
 
+  /** Levels earned in passing, and everything done for the first time. */
+  flushTaught() {
+    for (const t of this.state.taught?.splice(0) || []) {
+      if (t.first) this.emit({ type: 'mind', moments: [{ kind: 'first', title: t.first, xp: t.xp }], levels: t.levels });
+      else this.learned(t.skill, t.levels);
+    }
+  }
+
   /** Whatever a run of turns brought. Returns true if you should stop what you were at. */
   settle(turns) {
-    for (const t of this.state.taught?.splice(0) || []) this.learned(t.skill, t.levels);
+    this.flushTaught();
     let halt = false;
     for (const t of turns) {
       this.emit({ type: 'turn', ...t, events: undefined });
       for (const e of t.events) this.happened(e);
+      // The last of the light: is anybody about?
+      if (dayOf(this.state).turnInDay === DUSK_SIGN && t.turn) {
+        const e = bandit.signAtDusk(this.map, this.state, this.player);
+        if (e) this.emit(e);
+        const sc = sleep.sleepContext(this.map, this.state, this.player);
+        const high = this.map.surfaceAt(this.player.q, this.player.r) >= 5, far = farBank(this.map, this.player);
+        if (sc.chill && (high || (far && !this.state.toldFar))) { if (!high) this.state.toldFar = 1; this.emit({ type: 'chill', high, far }); }
+      }
       if (t.passOut) { this.emit({ type: 'passOut' }); halt = true; }
       if (t.warn || t.fatigued) halt = true;
     }
@@ -84,6 +104,7 @@ export class Sim {
   happened(e) {
     const { state } = this;
     if (e.type === 'fell') this.felled(e);
+    if (e.type === 'gotAway') this.gotAway(e);
     if (e.type === 'omen') note(state, `moon:${state.raid.moon}`, 'Fires, all along the far bank. They are coming tonight.');
     if (e.type === 'held') answer(state, `moon:${e.moon}`, e.lost ? 'They came. I am still here.' : 'They came, and took nothing.');
     if (e.type === 'dawn') answer(state, `moon:${e.moon}`, e.lost ? 'They burned what they could, and went home with the dawn.' : 'They went home with nothing.');
@@ -123,7 +144,7 @@ export class Sim {
     player.q = q; player.r = r;
     const col = map.get(q, r);
     const onRoad = col?.terrain === 'path';
-    if (col && (isWater(col.terrain) || isBridged(map, player))) state.stats.crossed = 1;
+    if (col && (isWater(col.terrain) || isBridged(map, player))) { state.stats.crossed = 1; firstTime(state, 'crossed', isWater(col.terrain) && !isBridged(map, player) ? 'On the water' : 'Across'); }
     const { exhausted } = walkOneStep(state, { cartOnRoad: onRoad && state.worn.pack === 'cart', effort: walkEffort(col) });
     const m = mind.onStep(world, state, player);
     if (m.moments.length || m.levels.length) this.emit({ type: 'mind', ...m });
@@ -312,6 +333,7 @@ export class Sim {
     if (!this.canSow(crop)) return no('Herbs want shade: beside trees, or water.');
     const res = farm.resow(this.state, col, crop);
     if (!res.ok) return res;
+    firstTime(this.state, `crop:${crop}`, `The first ${crop}`);
     this.learned('homesteading', learnWork(this.state, 'homesteading', 'field', 3));
     this.emit({ type: 'art', columns: [col] });
     this.passAction(1);
@@ -424,6 +446,7 @@ export class Sim {
     if (!f.back) this.state.ferry = { far: f.to, back: { q: this.player.q, r: this.player.r } };
     this.player.q = f.to.q; this.player.r = f.to.r;
     this.emit({ type: 'ferried', q: f.to.q, r: f.to.r });
+    firstTime(this.state, 'crossed', 'On the water');
     this.settle(addTurnProgress(this.world, this.state, this.player, 1, this.turnCtx()));
     return { ok: true, message: f.back ? 'They pole you home.' : 'They pole you over, and say they will watch for you.' };
   }
@@ -516,6 +539,7 @@ export class Sim {
       this.state.animals = this.state.animals.filter(a => a.kind !== 'wild_dog');
       if (this.state.fight && !fight.foes(this.state).length) fight.endFight(this.state);
       addItem(this.state, 'dog', 1);
+      firstTime(this.state, 'dog', 'A dog of my own');
       this.emit({ type: 'tamed' });
       note(this.state, 'dog', `It took the ${itemName(food).toLowerCase()} out of my hand, and then it did not go away.`, { done: true });
     } else if (this.state.fight) { const r = fight.beat(this.world, this.state, this.player, { do: 'wait' }, this.rng); this.fought(r); }
@@ -532,7 +556,12 @@ export class Sim {
     return res;
   }
   fought(res) {
-    for (const e of res.events) { if (e.type === 'fell') this.felled(e); this.emit(e); }
+    for (const e of res.events) {
+      if (e.type === 'fell') this.felled(e);
+      if (e.type === 'gotAway') this.gotAway(e);
+      if (e.type === 'letGo') addDrop(this.state, e.q, e.r, { gold: e.gold, items: e.items });
+      this.emit(e);
+    }
     if (this.state.hp <= 0) { this.fall(); return; }
     if (res.turn) this.settle([advanceTurn(this.world, this.state, this.player, this.turnCtx())]);
   }
@@ -562,11 +591,19 @@ export class Sim {
     return out;
   }
 
+  /** The thief is away. If he still had your things, they have gone to his camp. */
+  gotAway(e) {
+    const u = e.unit, camp = u.home && this.map.get(u.home.q, u.home.r);
+    e.loot = { gold: u.purse || 0, items: u.carry || [] };
+    if (camp && (e.loot.gold || e.loot.items.length)) bandit.gone(this.state, e.loot, { q: u.home.q, r: u.home.r, name: camp.feature?.name });
+  }
+
   /** Something fell: what it leaves lies where it fell. */
   felled(e) {
     const u = e.unit;
     if (u.faction === 'ally') return;
     if (u.faction === 'raider') this.state.stats.kills += 1;
+    if (e.by === 'you') firstTime(this.state, `beat:${u.kind}`, `The first ${raiders.KINDS[u.kind].name.toLowerCase()}`);
     let skinned = false;
     const loot = raiders.spoilsOf(u, this.rng, n => { readyKnife(this.state); const got = hidesFrom(this.state, n); skinned ||= got > 0; return got; });
     if (skinned && useTool(this.state, KNIFE, this.rng)?.dull) this.emit({ type: 'dulled', item: KNIFE });
@@ -587,6 +624,8 @@ export class Sim {
     if (!col || this.state.fight) return no('');
     const { gold } = raiders.burnCamp(this.state, col);
     answer(this.state, `camp:${col.q},${col.r}`, col.feature.boss ? 'I burned it to the ground, and nobody came to stop me.' : 'Burned. One fire less over there.');
+    const back = bandit.recover(this.map, this.state, col);
+    if (back) { addDrop(this.state, this.player.q, this.player.r, back); this.emit({ type: 'recovered', ...back }); this.pickUpHere(); }
     this.emit({ type: 'campBurned', q: col.q, r: col.r, name: col.feature.name, boss: col.feature.boss, gold });
     if (!raiders.campsLeft(this.map).length && !this.state.won) {
       this.state.won = true;
@@ -607,6 +646,7 @@ export class Sim {
     if (result.changed.length) this.emit({ type: 'art', columns: result.changed });
     if (result.died) this.fall('cold');
     else if (result.dogs.length) for (const e of fight.engage(this.world, this.state, this.player, result.dogs)) this.emit(e);
+    else if (result.stolen) this.emit({ type: 'robbed', ...result.stolen });
     else this.watch();
     return result;
   }

@@ -8,11 +8,11 @@ when a law below is broken. The reasons are in `docs/next/design.md`.
 WOOD CRAFTING          STONEWORKING           HOMESTEADING             FORGING              MIND
 0 cord, STONE AXE      0 HAMMER               0 fire anywhere, roast,  0 pot                0 look around you
 1 basket, rod, staff,  1 blocks, whetstone      BONE KNIFE             1 bricks             1 an insight
-  spear                2 stone furnace,       1 read the land, field,  2 smelt, tongs,      2 salve, a dog
-2 planks, palisade       stone hearth,          tent                     iron hammer        3 read the rock,
-3 ladder, bow, shield    wedges               2 hut, hearth, bread,    3 axe, saw, pick       an insight
+  spear                2 stone furnace,       1 read the land, field,  2 smelt, tongs,      2 an insight, a dog
+2 planks, palisade       stone hearth,          tent                     iron hammer        3 an insight, read
+3 ladder, bow, shield    wedges               2 hut, hearth, bread,    3 axe, saw, pick       the rock
 4 boat, watchtower     3 wall                   stew, boots, hens,     4 sword, mail        4 see further
-5 bridge, cart         4 shrine                 bees                   5 one more ingot     5 an insight
+5 bridge, cart         4 shrine                 bees                   5 one more ingot     5 wake at a step
                        5 nothing wasted       3 brick furnace, cake,
                                                 broth, hide armour
                                               4 house
@@ -23,7 +23,8 @@ A level wants time **and** breadth: so many different things made (`WORKS_FOR`).
 
 ## How they lean on each other
 
-- **Mind** gives the three insights; each is an axe, a hammer or a knife.
+- **Mind** gives the three insights; each is an axe, a hammer or a knife. It is the slowest
+  to level, and every first thing you do teaches it a little.
 - The **axe** gives planks, planks a ladder, a ladder the first height; on it stand the
   stones, which give an insight more.
 - **Homesteading 1** lets Mind see what the ground hides. **Mind 2 with Homesteading 2**
