@@ -14,6 +14,10 @@
 //
 // The rules live here and are pure: units are plain objects, everything that
 // happened comes back as events. TURN_BEATS beats are a turn of the world.
+//
+// With friends (game/party.js) a beat is a round: each of you does one thing, in
+// any order and at once (act), and when everybody has, they answer (answer). A
+// "side" is everyone in the fight, [{ state, player }]. Alone it is you.
 
 import { neighbors, neighbor, distance } from '../world/hexgrid.js';
 import { isWater } from '../world/tileset.js';
@@ -86,8 +90,13 @@ const adjacentReach = (map, a, b, friendA = false) => Math.abs(heightOf(map, a, 
 // ---------------------------------------------------------------- who is in it
 
 const animalsIn = state => (state.animals || []).filter(a => a.kind !== 'deer');
-/** Everyone against you in this fight. */
-export const foes = state => [...(state.units || []).filter(u => u.faction === 'raider'), ...animalsIn(state)].filter(u => alive(u) && u.engaged);
+/** Everyone against you in this fight. Somebody else's fight, elsewhere, is not yours. */
+export const foes = state => (state.fight ? [...(state.units || []).filter(u => u.faction === 'raider'), ...animalsIn(state)].filter(u => alive(u) && u.engaged === state.fight.id) : []);
+/** Everyone on your side of it. */
+const sideOf = (world, state, player) => world.party?.side(state.fight) || [{ state, player }];
+const nearest = (side, u) => (side.length === 1 ? side[0] : side.reduce((a, b) => (distance(b.player.q, b.player.r, u.q, u.r) < distance(a.player.q, a.player.r, u.q, u.r) ? b : a)));
+/** Another player standing on this hex, if you are not alone in the world. */
+const friendAt = (state, at) => (state.party ? Object.values(state.party).find(p => p.id !== state.me && !p.away && p.q === at.q && p.r === at.r) : null);
 export const allies = state => (state.units || []).filter(u => alive(u) && u.faction === 'ally');
 export const foeAt = (state, q, r) => foes(state).find(u => u.q === q && u.r === r) || null;
 
@@ -135,20 +144,26 @@ export function noticing(world, state, player) {
 export function engage(world, state, player, list, { surprise = false } = {}) {
   const events = [];
   const fresh = !state.fight;
-  if (fresh) state.fight = { beat: 0, since: 0, reload: 0, chase: 0, startedAt: worldClock(state) };
-  for (const u of list) { u.engaged = true; u.open = surprise; u.intent = null; u.idle = 0; }
+  if (fresh) {
+    state.fightSeq = (state.fightSeq || 0) + 1;
+    state.fight = { id: state.fightSeq, beat: 0, since: 0, chase: 0, startedAt: worldClock(state) };
+    state.reload = 0;
+  }
+  for (const u of list) { u.engaged = state.fight.id; u.open = surprise; u.intent = null; u.idle = 0; }
   if (fresh) events.push({ type: 'fight', foes: list.map(u => u.id), surprise });
-  planAll(world, state, player);
+  planAll(world, sideOf(world, state, player));
   return events;
 }
 
 /** The fight is over, or left behind. */
 export function endFight(state) {
+  const f = state.fight;
   for (const u of [...(state.units || []), ...(state.animals || [])]) {
-    if (!u.engaged) continue;
+    if (!u.engaged || u.engaged !== f?.id) continue;
     u.engaged = false; u.intent = null; u.open = false; u.steady = false;
     u.calm = worldClock(state) + 2;
   }
+  if (f) f.over = true;
   state.fight = null;
 }
 
@@ -160,56 +175,59 @@ export function endFight(state) {
 //   lunge    three in a line  charge   a line, as far as it goes
 //   throw    a stone at a hex move, circle, call, hack, recover
 
-const freeFor = (map, state, player, at, u) => {
-  if (same(at, player)) return false;
+const freeFor = (map, side, at, u) => {
+  if (side.some(m => same(at, m.player))) return false;
+  const { state } = side[0];
   const all = [...state.units, ...(state.animals || [])];
   return !all.some(o => o !== u && alive(o) && same(o, at)) && !map.get(at.q, at.r)?.feature?.wall;
 };
 
 /** Who it goes for: you, or one of yours who is nearer. */
-function preyOf(map, state, player, u) {
-  let best = { q: player.q, r: player.r, you: true, d: distance(u.q, u.r, player.q, player.r) };
+function preyOf(side, u) {
+  const me = nearest(side, u), { player } = me;
+  let best = { q: player.q, r: player.r, you: true, me, d: distance(u.q, u.r, player.q, player.r) };
   if (KINDS[u.kind].beast) return best;
-  for (const a of allies(state)) {
+  for (const a of allies(me.state)) {
     const d = distance(u.q, u.r, a.q, a.r);
-    if (d < best.d) best = { q: a.q, r: a.r, unit: a, d };
+    if (d < best.d) best = { q: a.q, r: a.r, unit: a, me, d };
   }
   return best;
 }
 
 /** One step along the way to a goal, round whoever is standing there. */
-function stepTowards(map, state, player, u, goal, n = 1) {
+function stepTowards(map, side, u, goal, n = 1) {
   const p = findPath(map, u, goal, { raider: true, limit: 400 });
   const path = [];
   if (p) {
     for (const c of p.slice(1)) {
       if (path.length >= n || same(c, goal)) break;
-      if (!freeFor(map, state, player, c, u)) break;
+      if (!freeFor(map, side, c, u)) break;
       path.push({ q: c.q, r: c.r });
     }
   }
   if (path.length) return path;
   // The way is taken: sidle round to another side.
   const d0 = distance(u.q, u.r, goal.q, goal.r);
-  const side = neighbors(u.q, u.r).filter(c => canStep(map, u, c, { raider: true }) && freeFor(map, state, player, c, u) && distance(c.q, c.r, goal.q, goal.r) <= d0)
+  const round = neighbors(u.q, u.r).filter(c => canStep(map, u, c, { raider: true }) && freeFor(map, side, c, u) && distance(c.q, c.r, goal.q, goal.r) <= d0)
     .sort((a, b) => distance(a.q, a.r, goal.q, goal.r) - distance(b.q, b.r, goal.q, goal.r))[0];
-  return side ? [{ q: side.q, r: side.r }] : [];
+  return round ? [{ q: round.q, r: round.r }] : [];
 }
 
-function stepAway(map, state, player, u, from) {
+function stepAway(map, side, u, from) {
   const d0 = distance(u.q, u.r, from.q, from.r);
-  return neighbors(u.q, u.r).filter(c => canStep(map, u, c, { raider: true }) && !isWater(map.get(c.q, c.r).terrain) && freeFor(map, state, player, c, u)
+  return neighbors(u.q, u.r).filter(c => canStep(map, u, c, { raider: true }) && !isWater(map.get(c.q, c.r).terrain) && freeFor(map, side, c, u)
     && distance(c.q, c.r, from.q, from.r) > d0)
     .sort((a, b) => map.surfaceAt(b.q, b.r) - map.surfaceAt(a.q, a.r))[0] || null;
 }
 
 /** Away from you as fast as it can, and home if that is not through you. */
-function runFrom(map, state, player, u, n) {
+function runFrom(map, side, u, n) {
+  const { player } = nearest(side, u);
   const path = [];
   let at = u;
   for (let i = 0; i < n; i++) {
     const d0 = distance(at.q, at.r, player.q, player.r);
-    const next = neighbors(at.q, at.r).filter(c => canStep(map, at, c, { raider: true }) && freeFor(map, state, player, c, u) && distance(c.q, c.r, player.q, player.r) > d0)
+    const next = neighbors(at.q, at.r).filter(c => canStep(map, at, c, { raider: true }) && freeFor(map, side, c, u) && distance(c.q, c.r, player.q, player.r) > d0)
       .sort((a, b) => isWater(map.get(a.q, a.r).terrain) - isWater(map.get(b.q, b.r).terrain) || (u.home ? distance(a.q, a.r, u.home.q, u.home.r) - distance(b.q, b.r, u.home.q, u.home.r) : 0))[0];
     if (!next) break;
     path.push({ q: next.q, r: next.r });
@@ -224,23 +242,25 @@ const arc = (u, t) => {
 };
 const ring = u => neighbors(u.q, u.r).map(c => ({ q: c.q, r: c.r }));
 
-function planAll(world, state, player) {
-  const claims = { strike: 0, cover: new Set() };
-  const order = foes(state).sort((a, b) => distance(a.q, a.r, player.q, player.r) - distance(b.q, b.r, player.q, player.r) || a.id - b.id);
+export function planAll(world, side) {
+  const claims = { strike: new Map(), cover: new Set() };
+  const far = u => { const { player } = nearest(side, u); return distance(u.q, u.r, player.q, player.r); };
+  const order = foes(side[0].state).sort((a, b) => far(a) - far(b) || a.id - b.id);
   const going = new Set();
   for (const u of order) {
-    u.intent = plan(world, state, player, u, claims);
+    u.intent = plan(world, side, u, claims);
     const to = u.intent.path?.at(-1);
     if (to) { if (going.has(key(to.q, to.r))) u.intent = { kind: 'wait', cells: [] }; else going.add(key(to.q, to.r)); }
   }
 }
 
-function plan(world, state, player, u, claims) {
+function plan(world, side, u, claims) {
   const { map } = world;
   const k = KINDS[u.kind];
   if (u.open) return { kind: 'recover', cells: [] };
   if (u.dazed > 0) return { kind: 'recover', cells: [], dazed: true };
-  const prey = preyOf(map, state, player, u);
+  const prey = preyOf(side, u);
+  const { state, player } = prey.me;
   const at = { q: prey.q, r: prey.r };
   const d = prey.d;
   const level = adjacentReach(map, u, at);
@@ -249,7 +269,7 @@ function plan(world, state, player, u, claims) {
     // Nothing on four legs comes beside a fire.
     const fire = fireWithin(map, state, player, 1);
     if (fire && u.kind !== 'bear') {
-      const back = d <= 2 ? stepAway(map, state, player, u, player) : null;
+      const back = d <= 2 ? stepAway(map, side, u, player) : null;
       return { kind: 'circle', cells: [], path: back ? [{ q: back.q, r: back.r }] : [] };
     }
   }
@@ -263,7 +283,7 @@ function plan(world, state, player, u, claims) {
       if (cells.some(x => same(x, at))) return { kind: 'charge', cells, dmg: k.dmg, heavy: true, edge: e };
     }
     // Get in line with you.
-    const spot = neighbors(u.q, u.r).filter(c => canStep(map, u, c, { raider: true }) && freeFor(map, state, player, c, u) && !isWater(map.get(c.q, c.r).terrain))
+    const spot = neighbors(u.q, u.r).filter(c => canStep(map, u, c, { raider: true }) && freeFor(map, side, c, u) && !isWater(map.get(c.q, c.r).terrain))
       .map(c => ({ c, line: lineEdge(c, at, 5) >= 0 && distance(c.q, c.r, at.q, at.r) >= 2 ? 0 : 3, d: distance(c.q, c.r, at.q, at.r) }))
       .sort((a, b) => (a.line + a.d) - (b.line + b.d))[0];
     return { kind: 'move', cells: [], path: spot ? [{ q: spot.c.q, r: spot.c.r }] : [] };
@@ -274,21 +294,21 @@ function plan(world, state, player, u, claims) {
   if (u.kind === 'bandit') {
     u.turn = (u.turn || 0) + 1;
     if (!u.ran && u.turn <= 2 && d === 1 && level) return { kind: 'strike', cells: [at], dmg: k.dmg };
-    return { kind: 'flee', cells: [], path: runFrom(map, state, player, u, k.speed) };
+    return { kind: 'flee', cells: [], path: runFrom(map, side, u, k.speed) };
   }
 
   if (u.kind === 'slinger') {
     const [lo, hi] = k.ranged;
     // It backs off, but not for ever: every other beat it has to look where it is going.
     if (d < lo) {
-      const b = u.backed ? null : stepAway(map, state, player, u, at);
+      const b = u.backed ? null : stepAway(map, side, u, at);
       u.backed = !!b;
       if (b) return { kind: 'move', cells: [], path: [{ q: b.q, r: b.r }] };
       if (level) return { kind: 'strike', cells: [at], dmg: k.dmg };
     }
     if (!u.reload && d <= hi && d >= lo && clearShot(map, u, at)) return { kind: 'throw', cells: [at], dmg: k.dmg };
     if (u.reload && d >= lo && d <= hi) return { kind: 'ready', cells: [] };
-    return { kind: 'move', cells: [], path: stepTowards(map, state, player, u, at) };
+    return { kind: 'move', cells: [], path: stepTowards(map, side, u, at) };
   }
 
   if (u.kind === 'warlord') {
@@ -304,7 +324,7 @@ function plan(world, state, player, u, claims) {
       for (const n of lineFrom(u, e, 3)) { if (!canStep(map, c, n, { raider: true }) || map.get(n.q, n.r)?.feature?.wall) break; cells.push(n); c = n; }
       if (cells.some(x => same(x, at))) return { kind: 'lunge', cells, dmg: k.dmg, heavy: true, edge: e };
     }
-    return { kind: 'move', cells: [], path: stepTowards(map, state, player, u, at) };
+    return { kind: 'move', cells: [], path: stepTowards(map, side, u, at) };
   }
 
   if (d === 1 && level) {
@@ -312,9 +332,11 @@ function plan(world, state, player, u, claims) {
     if (u.kind === 'bear') return { kind: 'maul', cells: arc(u, at), dmg: k.dmg, heavy: true };
     if (!prey.you) return { kind: 'strike', cells: [at], dmg: k.dmg };
     // The first goes for you. The next one watches where you might step.
-    if (claims.strike++ > 0) {
+    const already = claims.strike.get(player) || 0;
+    claims.strike.set(player, already + 1);
+    if (already > 0) {
       const c = neighbors(player.q, player.r).filter(n => distance(n.q, n.r, u.q, u.r) === 1 && !claims.cover.has(key(n.q, n.r))
-        && canStep(map, player, n) && freeFor(map, state, player, n, null))
+        && canStep(map, player, n) && freeFor(map, side, n, null))
         .sort((a, b) => map.surfaceAt(b.q, b.r) - map.surfaceAt(a.q, a.r))[0];
       if (c) { claims.cover.add(key(c.q, c.r)); return { kind: 'cover', cells: [{ q: c.q, r: c.r }], dmg: k.dmg }; }
     }
@@ -322,7 +344,7 @@ function plan(world, state, player, u, claims) {
   }
   // Out burning, and you are not close: they get on with it.
   if (u.mode === 'raid' && u.target?.kind === 'structure' && d >= 3 && distance(u.q, u.r, u.target.q, u.target.r) <= 1) return { kind: 'hack', cells: [], at: { q: u.target.q, r: u.target.r } };
-  return { kind: 'move', cells: [], path: stepTowards(map, state, player, u, at, k.speed || 1) };
+  return { kind: 'move', cells: [], path: stepTowards(map, side, u, at, k.speed || 1) };
 }
 
 /** Can you read what this one is about to do? */
@@ -395,12 +417,12 @@ export function options(world, state, player) {
   };
   for (const n of neighbors(player.q, player.r)) {
     if (!canStep(map, player, n, walkOptsOf(state, map, player)) || foeAt(state, n.q, n.r)) continue;
-    if (allies(state).some(a => same(a, n))) continue;
+    if (allies(state).some(a => same(a, n)) || friendAt(state, n)) continue;
     if (map.get(n.q, n.r)?.feature?.type === 'village' || map.get(n.q, n.r)?.feature?.type === 'camp') continue;
     out.push({ do: 'step', q: n.q, r: n.r, risk: risk(n) });
   }
   for (const u of foes(state)) {
-    if (inReach(world, player, u, w) && !(w.reload && state.fight?.reload > 0)) {
+    if (inReach(world, player, u, w) && !(w.reload && state.reload > 0)) {
       const dmg = gives(world, state, player, u, w);
       const stops = dmg >= u.hp || (w.stun && !u.steady) || (w.push && !HEAVY.has(u.kind) && u.intent?.kind !== 'throw');
       out.push({ do: w.ranged ? 'shoot' : 'strike', id: u.id, q: u.q, r: u.r, dmg, kills: dmg >= u.hp, risk: risk(player, { without: stops ? u.id : null }) });
@@ -423,72 +445,90 @@ export function options(world, state, player) {
  * @returns {{ok, message?, events, turn}} `turn` when TURN_BEATS have gone by.
  */
 export function beat(world, state, player, a, rng) {
-  const { map } = world;
   const f = state.fight;
   if (!f) return { ok: false, events: [], message: '' };
+  const r = act(world, state, player, a, rng);
+  return r.ok ? answer(world, f, [{ state, player }], rng, r.events) : r;
+}
+
+/** Your part of a beat: { ok, message?, events }. It is done at once, and seen at once. */
+export function act(world, state, player, a, rng) {
+  const { map } = world;
   const events = [];
   const w = weaponOf(state);
   const target = a.id != null ? foes(state).find(u => u.id === a.id) : null;
   let guard = false;
 
-  // --- you ----------------------------------------------------------------
   if (a.do === 'step') {
     const ok = options(world, state, player).some(o => o.do === 'step' && o.q === a.q && o.r === a.r);
     if (!ok) return { ok: false, events, message: "You can't step there." };
-    events.push({ type: 'step', from: { q: player.q, r: player.r }, to: { q: a.q, r: a.r } });
+    events.push({ type: 'step', who: state.me, from: { q: player.q, r: player.r }, to: { q: a.q, r: a.r } });
     player.q = a.q; player.r = a.r;
   } else if (a.do === 'strike' || a.do === 'shoot' || a.do === 'throw') {
     const use = a.do === 'throw' ? THROW : w;
     if (!target || !inReach(world, player, target, use)) return { ok: false, events, message: "It's too far away." };
     if (a.do === 'throw' && !isFree(state) && !removeItem(state, 'stone', 1)) return { ok: false, events, message: "You don't have any stones to throw." };
-    if (a.do === 'shoot' && f.reload > 0) return { ok: false, events, message: 'Drawing...' };
+    if (a.do === 'shoot' && state.reload > 0) return { ok: false, events, message: 'Drawing...' };
     const dmg = gives(world, state, player, target, use);
     hurtFoe(state, target, dmg, events, 'you', { how: a.do, from: { q: player.q, r: player.r } });
-    if (a.do === 'shoot') f.reload = (w.reload || 0) + 1;
+    if (a.do === 'shoot') state.reload = (w.reload || 0) + 1;
     if (a.do === 'strike' && alive(target)) {
       if (w.stun && !target.steady) { target.intent = { kind: 'recover', cells: [], dazed: true }; target.steady = 2; events.push({ type: 'stun', id: target.id }); }
       if (w.push && !HEAVY.has(target.kind)) push(map, state, player, target, events);
     }
     if (a.do === 'strike' && w.id && wears(w.id)) {
       const wore = useTool(state, w.id, rng, 0.5);
-      if (wore) events.push(wore.dull ? { type: 'dulled', item: w.id } : { type: 'broke', item: w.id, left: wore.left });
+      if (wore) events.push(wore.dull ? { type: 'dulled', who: state.me, item: w.id } : { type: 'broke', who: state.me, item: w.id, left: wore.left });
     }
   } else if (a.do === 'guard') guard = true;
+  state.stance = { guard, shield: guard && hasShield(state), riposte: guard ? w.riposte || 0 : 0, brace: guard ? w.brace || 0 : 0, reach: w.reach || 1 };
+  return { ok: true, events };
+}
+
+/** Everybody has done one thing. Now those who came to help, the dogs, and then them. */
+export function answer(world, f, side, rng, events = []) {
+  const { map } = world;
+  const { state } = side[0];
 
   // --- those with you -----------------------------------------------------
   for (const m of allies(state)) {
     // One who is holding a place comes to you only if you are fighting near it.
     const foe = foes(state).filter(u => !m.post || distance(u.q, u.r, m.post.q, m.post.r) <= GUARD_RANGE).map(u => ({ u, d: distance(u.q, u.r, m.q, m.r) })).sort((x, y) => x.d - y.d)[0];
-    if (!foe) continue;
+    if (!foe || (world.party && foe.d > 9)) continue;
     if (foe.d <= 1) hurtFoe(state, foe.u, Math.max(1, KINDS.militia.dmg + (foe.u.open ? 1 : 0) - KINDS[foe.u.kind].armour), events, 'ally', { from: { q: m.q, r: m.r } });
-    else { const p = stepTowards(map, state, player, m, foe.u); if (p.length) { m.q = p[0].q; m.r = p[0].r; events.push({ type: 'moved', id: m.id, path: p }); } }
+    else { const p = stepTowards(map, side, m, foe.u); if (p.length) { m.q = p[0].q; m.r = p[0].r; events.push({ type: 'moved', id: m.id, path: p }); } }
   }
   f.beat += 1;
-  if (countItem(state, 'dog') && f.beat % 2 === 0) {
+  for (const m of side) {
+    if (!countItem(m.state, 'dog') || f.beat % 2) continue;
+    const { player } = m;
     const foe = foes(state).filter(u => distance(u.q, u.r, player.q, player.r) <= 3).sort((x, y) => x.hp - y.hp)[0];
-    if (foe) { hurtFoe(state, foe, 1, events, 'dog'); if (state.dog) { state.dog.q = player.q; state.dog.r = player.r; state.dog.bite = { q: foe.q, r: foe.r }; } }
+    if (foe) { hurtFoe(m.state, foe, 1, events, 'dog'); const { dog } = m.state; if (dog) { dog.q = player.q; dog.r = player.r; dog.bite = { q: foe.q, r: foe.r }; } }
   }
 
   // --- and them -----------------------------------------------------------
   const order = foes(state).sort((x, y) => (y.intent?.dmg ? 1 : 0) - (x.intent?.dmg ? 1 : 0));
-  const you = { guard, shield: guard && hasShield(state), riposte: guard ? w.riposte || 0 : 0, brace: guard ? w.brace || 0 : 0, reach: w.reach || 1 };
   for (const u of order) {
     if (!alive(u)) continue;
-    resolve(world, state, player, u, you, events, rng);
-    if (state.hp <= 0) break;
+    resolve(world, side, u, events, rng);
+    if (side.every(m => m.state.hp <= 0)) break;
   }
-  if (f.reload > 0) f.reload -= 1;
 
-  // --- a salve, when it is that or fall -------------------------------------
-  if (state.hp > 0 && state.hp <= 3 && countItem(state, 'salve') && !isFree(state)) {
-    removeItem(state, 'salve', 1);
-    state.hp += 5;
-    events.push({ type: 'salve' });
+  for (const { state: s } of side) {
+    if (s.reload > 0) s.reload -= 1;
+    // A salve, when it is that or fall.
+    if (s.hp > 0 && s.hp <= 3 && countItem(s, 'salve') && !isFree(s)) {
+      removeItem(s, 'salve', 1);
+      s.hp += 5;
+      events.push({ type: 'salve', who: s.me });
+    }
   }
+  const up = side.filter(m => m.state.hp > 0);
 
   // --- who is still in it ----------------------------------------------------
   let close = false;
   for (const u of foes(state)) {
+    const { player } = nearest(up.length ? up : side, u);
     const d = distance(u.q, u.r, player.q, player.r);
     if (d <= 2) close = true;
     // Out of the light and gone, with whatever he still has hold of.
@@ -512,14 +552,14 @@ export function beat(world, state, player, a, rng) {
   if (f.quiet > (foes(state).some(u => u.mode === 'guard') ? 16 : 10)) for (const u of foes(state)) { Object.assign(u, { engaged: false, intent: null, open: false, calm: worldClock(state) + 4 }); events.push({ type: 'left', id: u.id }); }
   if (f.chase > 9) for (const u of foes(state)) if (u.mode === 'raid' || KINDS[u.kind].beast) { Object.assign(u, { engaged: false, intent: null, calm: worldClock(state) + 2 }); events.push({ type: 'left', id: u.id }); }
 
-  const more = noticing(world, state, player);
-  for (const u of more) { u.engaged = true; u.open = false; events.push({ type: 'joined', id: u.id }); }
+  for (const m of up.length ? up : side) for (const u of noticing(world, m.state, m.player)) { u.engaged = f.id; u.open = false; events.push({ type: 'joined', id: u.id }); }
 
   state.units = state.units.filter(alive);
   state.animals = (state.animals || []).filter(alive);
-  if (state.hp <= 0) { events.push({ type: 'down' }); endFight(state); return { ok: true, events, turn: false }; }
+  for (const m of side) if (m.state.hp <= 0) events.push({ type: 'down', who: m.state.me });
+  if (!up.length) { endFight(state); return { ok: true, events, turn: false }; }
   if (!foes(state).length) { endFight(state); events.push({ type: 'fightOver' }); }
-  else planAll(world, state, player);
+  else planAll(world, up);
 
   f.since += 1;
   const turn = f.since >= TURN_BEATS;
@@ -529,7 +569,7 @@ export function beat(world, state, player, a, rng) {
 
 function hurtFoe(state, u, dmg, events, by, extra = {}) {
   u.hp -= dmg;
-  events.push({ type: 'hit', id: u.id, dmg, by, q: u.q, r: u.r, ...extra });
+  events.push({ type: 'hit', who: state.me, id: u.id, dmg, by, q: u.q, r: u.r, ...extra });
   if (alive(u)) {
     // Once or twice, and nothing in your pack is worth it to him.
     if (u.kind === 'bandit' && dmg > 0 && !u.ran && (u.hits = (u.hits || 0) + 1) >= (u.nerve || 1)) {
@@ -541,7 +581,7 @@ function hurtFoe(state, u, dmg, events, by, extra = {}) {
   }
   u.intent = null;
   if (state.raid && u.faction === 'raider' && !['guard', 'thief'].includes(u.mode)) state.raid.felled = (state.raid.felled || 0) + 1;
-  events.push({ type: 'fell', unit: u, by });
+  events.push({ type: 'fell', who: state.me, unit: u, by });
 }
 
 /** Shoved a hex back: into the rock, off a ledge, into the river, or into a friend. */
@@ -551,10 +591,10 @@ function push(map, state, player, u, events) {
   const to = neighbor(u.q, u.r, e);
   const col = map.get(to.q, to.r);
   const drop = col ? map.surfaceAt(u.q, u.r) - map.surfaceAt(to.q, to.r) : 0;
-  const other = [...state.units, ...(state.animals || [])].find(o => o !== u && alive(o) && same(o, to));
+  const other = [...state.units, ...(state.animals || [])].find(o => o !== u && alive(o) && same(o, to)) || friendAt(state, to);
   if (u.intent && u.intent.kind !== 'throw') u.intent = { kind: 'reel', cells: [] };
   if (!col || drop < -1 || col.feature?.wall) { hurtFoe(state, u, 1, events, 'you', { how: 'rock' }); return; }
-  if (other) { hurtFoe(state, u, 1, events, 'you', { how: 'shove' }); if (other.engaged && other.faction !== 'ally') hurtFoe(state, other, 1, events, 'you', { how: 'shove' }); return; }
+  if (other) { hurtFoe(state, u, 1, events, 'you', { how: 'shove' }); if (other.engaged && other.faction && other.faction !== 'ally') hurtFoe(state, other, 1, events, 'you', { how: 'shove' }); return; }
   events.push({ type: 'pushed', id: u.id, from: { q: u.q, r: u.r }, to: { q: to.q, r: to.r }, drop });
   u.q = to.q; u.r = to.r;
   if (inWater(map, u)) { u.dazed = 3; events.push({ type: 'splash', id: u.id }); }
@@ -562,22 +602,24 @@ function push(map, state, player, u, events) {
 }
 
 /** A blow of theirs comes down on you, or on where you were. */
-function land(world, state, player, u, you, events, i) {
+function land(world, side, u, events, i) {
   let hit = false;
-  if (i.cells.some(c => same(c, player))) {
+  for (const { state, player } of side) {
+    if (state.hp <= 0 || !i.cells.some(c => same(c, player))) continue;
     hit = true;
+    const you = state.stance ||= {};
     const blocked = you.shield;
     const dmg = takes(world, state, player, u, { dmg: i.dmg, heavy: i.heavy, guard: you.guard, blocked });
     if (blocked) { you.shield = false; if (!i.heavy && i.kind !== 'throw') u.open = true; }
     state.hp -= dmg;
-    events.push({ type: 'hurt', id: u.id, dmg, blocked, kind: i.kind, from: { q: u.q, r: u.r } });
+    events.push({ type: 'hurt', who: state.me, id: u.id, dmg, blocked, kind: i.kind, from: { q: u.q, r: u.r } });
     if (you.riposte && distance(u.q, u.r, player.q, player.r) <= 1) {
       hurtFoe(state, u, Math.max(1, you.riposte - KINDS[u.kind].armour), events, 'you', { how: 'riposte' });
       you.riposte = 0;
     }
   }
   if (i.kind !== 'throw') {
-    for (const a of allies(state)) if (i.cells.some(c => same(c, a))) {
+    for (const a of allies(side[0].state)) if (i.cells.some(c => same(c, a))) {
       hit = true;
       a.hp -= i.dmg;
       events.push({ type: 'allyHurt', id: a.id, dmg: i.dmg, q: a.q, r: a.r });
@@ -587,20 +629,22 @@ function land(world, state, player, u, you, events, i) {
   return hit;
 }
 
-function resolve(world, state, player, u, you, events, rng) {
+function resolve(world, side, u, events, rng) {
   const { map } = world;
+  const { state } = side[0];
   const i = u.intent || { kind: 'wait', cells: [] };
   const go = path => {
     const walked = [];
     for (const c of path || []) {
-      if (!freeFor(map, state, player, c, u)) break;
+      if (!freeFor(map, side, c, u)) break;
       if (c.q !== u.q) u.facing = c.q > u.q ? 1 : -1;
       u.q = c.q; u.r = c.r;
       walked.push(c);
       // Onto the point of a spear.
-      if (you.brace && distance(u.q, u.r, player.q, player.r) <= you.reach) {
-        hurtFoe(state, u, Math.max(1, you.brace - KINDS[u.kind].armour), events, 'you', { how: 'brace' });
-        you.brace = 0;
+      const spear = side.find(m => m.state.stance?.brace && distance(u.q, u.r, m.player.q, m.player.r) <= m.state.stance.reach);
+      if (spear) {
+        hurtFoe(spear.state, u, Math.max(1, spear.state.stance.brace - KINDS[u.kind].armour), events, 'you', { how: 'brace' });
+        spear.state.stance.brace = 0;
         break;
       }
     }
@@ -623,16 +667,16 @@ function resolve(world, state, player, u, you, events, rng) {
     case 'maul':
     case 'sweep': {
       if (i.cells[0]?.q !== u.q && i.cells[0]) u.facing = i.cells[0].q > u.q ? 1 : -1;
-      const hit = land(world, state, player, u, you, events, i);
+      const hit = land(world, side, u, events, i);
       // A miss leaves it open. The heavy ones are open either way.
       if (alive(u) && i.kind !== 'cover' && (!hit || ['smash', 'sweep'].includes(i.kind))) { u.open = true; if (!hit) events.push({ type: 'miss', id: u.id, cells: i.cells }); }
       break;
     }
     case 'throw': {
       u.reload = 1;
-      const hit = i.cells.some(c => same(c, player));
+      const hit = i.cells.some(c => side.some(m => same(c, m.player)));
       events.push({ type: 'stone', id: u.id, from: { q: u.q, r: u.r }, to: i.cells[0], hit });
-      land(world, state, player, u, you, events, i);
+      land(world, side, u, events, i);
       break;
     }
     case 'flee':
@@ -643,13 +687,14 @@ function resolve(world, state, player, u, you, events, rng) {
       let hit = false;
       const path = [];
       for (const c of i.cells) {
-        if (you.brace && same(c, player)) {
-          hurtFoe(state, u, you.brace + 1 - KINDS[u.kind].armour, events, 'you', { how: 'brace' });
-          you.brace = 0;
+        const met = side.find(m => same(c, m.player));
+        if (met?.state.stance?.brace) {
+          hurtFoe(met.state, u, met.state.stance.brace + 1 - KINDS[u.kind].armour, events, 'you', { how: 'brace' });
+          met.state.stance.brace = 0;
           if (!alive(u)) break;
         }
-        if (same(c, player)) { hit = land(world, state, player, u, you, events, { ...i, cells: [c] }); break; }
-        if (!freeFor(map, state, player, c, u)) break;
+        if (met) { hit = land(world, side, u, events, { ...i, cells: [c] }); break; }
+        if (!freeFor(map, side, c, u)) break;
         path.push(c); u.q = c.q; u.r = c.r;
       }
       if (path.length) events.push({ type: 'moved', id: u.id, path, fast: true });
@@ -666,8 +711,8 @@ function resolve(world, state, player, u, you, events, rng) {
     }
     case 'call': {
       u.called = true;
-      const spots = standingRoom(map, u, 2, new Set([...state.units.filter(alive).map(o => key(o.q, o.r)), key(player.q, player.r)]));
-      for (const s of spots) state.units.push(makeUnit('raider', 'raider', s, { mode: 'guard', home: u.home, engaged: true }, state));
+      const spots = standingRoom(map, u, 2, new Set([...state.units.filter(alive).map(o => key(o.q, o.r)), ...side.map(m => key(m.player.q, m.player.r))]));
+      for (const s of spots) state.units.push(makeUnit('raider', 'raider', s, { mode: 'guard', home: u.home, engaged: u.engaged }, state));
       events.push({ type: 'call', id: u.id });
       break;
     }

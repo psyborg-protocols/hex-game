@@ -174,7 +174,7 @@ export function tapInFight(g, hex) {
     const pick = (aim === 'throw' && mine.find(o => o.do === 'throw')) || mine.find(o => o.do === 'strike' || o.do === 'shoot') || mine.find(o => o.do === 'throw');
     if (pick) return { do: pick.do, id: foe.id };
     const w = weaponOf(state);
-    if (w.reload && state.fight?.reload > 0) return { say: "Your next arrow isn't ready yet." };
+    if (w.reload && state.reload > 0) return { say: "Your next arrow isn't ready yet." };
     // Out of reach: towards it, one step.
     return stepToward(g, hex) || { say: "You can't reach it from here." };
   }

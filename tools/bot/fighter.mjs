@@ -30,7 +30,7 @@ export function chooseWeapon(sim) {
     : ['sword', 'iron_axe', 'iron_hammer', 'spear', 'pickaxe', 'stone_axe', 'stone_hammer', 'bone_knife', 'staff'];
   const near = Math.min(...foes.map(f => distance(f.q, f.r, sim.player.q, sim.player.r)));
   const bow = ['yew_bow', 'bow'].find(b => have.includes(b));
-  if (bow && near >= 2 && (state.fight?.reload || 0) === 0) { wield(state, bow); return; }
+  if (bow && near >= 2 && (state.reload || 0) === 0) { wield(state, bow); return; }
   const best = order.find(w => have.includes(w));
   if (best) wield(state, best);
 }
