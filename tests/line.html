@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!-- line.html: can this browser connect to another one at all? Two bare connections on one page, then two through the library the game uses. -->
+<html lang="en"><head><meta charset="utf-8"><title>Line</title><style>body{font:14px/1.5 ui-monospace,Consolas,monospace;padding:12px;white-space:pre-wrap}</style></head><body><div id="log" role="log"></div>
+<script type="module">
+const out = document.getElementById('log'), t0 = performance.now();
+const say = t => { const d = document.createElement('div'); d.textContent = `${((performance.now() - t0) / 1000).toFixed(1)}  ${t}`; out.appendChild(d); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+say(`RTCPeerConnection: ${typeof RTCPeerConnection}`);
+async function bare(config, what) {
+  const a = new RTCPeerConnection(config), b = new RTCPeerConnection(config), seen = [];
+  a.onicecandidate = e => { if (e.candidate) { seen.push(e.candidate.type + '/' + e.candidate.protocol); b.addIceCandidate(e.candidate).catch(x => say('b: ' + x)); } };
+  b.onicecandidate = e => { if (e.candidate) a.addIceCandidate(e.candidate).catch(x => say('a: ' + x)); };
+  a.onicecandidateerror = e => seen.push(`error ${e.errorCode}`);
+  const ch = a.createDataChannel('x'); let got = null;
+  ch.onopen = () => ch.send('hello');
+  b.ondatachannel = e => { e.channel.onmessage = m => { got = m.data; }; };
+  await a.setLocalDescription(await a.createOffer()); await b.setRemoteDescription(a.localDescription);
+  await b.setLocalDescription(await b.createAnswer()); await a.setRemoteDescription(b.localDescription);
+  for (let i = 0; i < 40 && !got; i++) await sleep(250);
+  say(`${what}: ${got ? 'connected' : 'NOT connected'}; ice ${a.iceConnectionState}, gathering ${a.iceGatheringState}, candidates [${seen.join(', ')}]`);
+  a.close(); b.close();
+}
+await bare({}, 'bare, no servers');
+await bare({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }, 'bare, with the usual server');
+const { openPeer, roomCode, peerIdFor } = await import('../src/net/transport.js');
+const code = roomCode();
+const host = await openPeer(code); say('host is known to the go-between');
+let got = null;
+host.on('connection', c => c.on('data', d => { got = d; }));
+const guest = await openPeer(); say('guest is known to the go-between');
+guest.on('error', e => say(`guest: ${e.type} ${e.message}`));
+const c = guest.connect(peerIdFor(code), { reliable: true });
+c.on('open', () => c.send('hello')); c.on('error', e => say(`conn: ${e.type} ${e.message}`));
+for (let i = 0; i < 60 && !got; i++) await sleep(250);
+say(`through the library: ${got ? 'connected' : 'NOT connected'}; ice ${c.peerConnection?.iceConnectionState}`);
+say('DONE');
+</script></body></html>
