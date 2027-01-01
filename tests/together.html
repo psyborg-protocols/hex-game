@@ -190,12 +190,14 @@ const SCENES = {
     ok(st(0).turn === dawn + 12, `${NAMES[0]} waits at nightfall for the others`);
     await play(() => { for (const i of here()) spend(i, dawn + 12); fightAny(); return here().every(i => st(i).turn >= dawn + 12); }, 60000, 50);
     let lead = 0, met = 0, brought = false;
+    const slept = new Set();          // nobody waits for whoever has gone to bed, and being woken by a raider does not change that
     const door = [...new Map(neighbors(spot.q, spot.r).flatMap(n => neighbors(n.q, n.r)).filter(n => distance(n.q, n.r, spot.q, spot.r) === 2 && home.get(n.q, n.r) && !isWater(home.get(n.q, n.r).terrain)).map(n => [`${n.q},${n.r}`, n])).values()];
     await play(() => {
       // To save the walk, they start at our door.
       if (!brought && st(0).raid?.stage === 'night') { brought = true; st(0).units.filter(u => u.mode === 'raid').forEach((u, k) => { const n = door[k % door.length]; Object.assign(u, { q: n.q, r: n.r, target: { kind: 'structure', q: spot.q, r: spot.r } }); }); game(0).flush(); }
       for (const i of here()) { spend(i, mp(i).party.last()); if (st(i).fight) met = Math.max(met, st(i).fight.members?.length || 1); }
-      const up = here().filter(i => !sim(i).asleep && !st(i).down).map(i => st(i).turn);
+      for (const i of here()) if (sim(i).asleep) slept.add(i);
+      const up = here().filter(i => !slept.has(i) && !st(i).down).map(i => st(i).turn);
       if (up.length > 1 && st(0).raid?.stage === 'night') lead = Math.max(lead, Math.max(...up) - Math.min(...up));
       fightAny();
       return here().every(i => Math.floor(st(i).turn / 24) * 24 > dawn);
