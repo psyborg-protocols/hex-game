@@ -22,7 +22,9 @@
 // (src/net/), and tests play whole games through a function call.
 
 import { distance } from '../world/hexgrid.js';
-import { TURNS_PER_DAY, moonOf } from './state.js';
+import { TURNS_PER_DAY, MIDNIGHT, moonOf, createState } from './state.js';
+import { maxEnergy } from './inventory.js';
+import { WorldMap } from '../world/mapformat.js';
 import { Shared, personalSlice, sharedSlice } from './shared.js';
 import { tickSchedule, stepRaiders, campsLeft } from './raiders.js';
 import { stepAnimals } from './animals.js';
@@ -30,7 +32,6 @@ import { cartsAtNight } from './cart.js';
 import { burnFires } from './fires.js';
 import { farmDawn } from './farm.js';
 import { maxHp } from './gear.js';
-import { MIDNIGHT } from './state.js';
 import * as fight from './fight.js';
 
 const LAST = TURNS_PER_DAY - 1;
@@ -51,6 +52,21 @@ const FIGHTING = ['hp', 'down', 'inventory', 'worn', 'grades', 'ways', 'skills',
 const PUBLIC = new Set(['moved', 'hit', 'hurt', 'allyHurt', 'miss', 'stone', 'arrow', 'stun', 'pushed', 'splash', 'call', 'fell', 'clash', 'ransack', 'destroyed', 'villageRaided', 'rooted', 'crows', 'keptOff', 'handBrought', 'handHungry', 'fireOut', 'cracked', 'smokedOut', 'campBurned', 'won', 'omen', 'raid', 'held', 'dawn', 'feast', 'signal', 'step', 'place', 'helped', 'down', 'fellDown', 'fighterLeft']);
 /** What takes time, and so waits when your day is used up. */
 const TAKES_TIME = ['wait', 'arrive', 'sit', 'prospect', 'harvest', 'catchSwarm', 'sharpen', 'shake', 'craft', 'build', 'pitchTent', 'leaveCart', 'takeCart', 'packTent', 'mend', 'lime', 'feedFire', 'workField', 'sowHere', 'takeWaiting', 'feedHens', 'mendPlace', 'enterPlace', 'favour', 'lesson', 'heal', 'startShift', 'takeFerry', 'takeWayBack', 'hunt', 'burn'];
+
+/** Out of a snapshot: the world as the host has it, and you in it. */
+export function stepInto(snap) {
+  const map = WorldMap.fromJSON(snap.map);
+  const state = { ...createState({ free: snap.free }), ...(snap.personal || {}), ...snap.shared, fight: null };
+  if (!snap.personal || state.turn < snap.dawn) {
+    // Come in at this morning. Whoever has been away a while has slept and eaten somewhere.
+    state.turn = snap.dawn;
+    state.turnProgress = 0;
+    state.hp = Math.max(1, state.hp);
+    state.energy = Math.max(state.energy, Math.round(maxEnergy(state) * 0.8));
+  }
+  state.down = false;
+  return { map, state, player: { ...snap.at }, seed: snap.seed };
+}
 
 const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
@@ -362,6 +378,8 @@ export class Party {
   flush(ev = []) {
     for (const [id, f] of Object.entries(this.state.fights)) if (f.over) delete this.state.fights[id];
     const d = this.shared.diff();
+    // What the host says is so from the moment it says it.
+    if (this.isHost) this.shared.mine.clear();
     if (!d && !ev.length) return;
     this.emit({ t: 'patch', n: this.shared.sent, d: d || [], ev });
   }
