@@ -6,6 +6,7 @@
     tests/together.html?n=2            how many
       &lag=150&drop=40                 a bad line: milliseconds, and about how often it breaks (seconds)
       &do=walk,fight,night,raid,leave  what to go through, in this order
+      &line=tab                        through the browser itself, where it may not connect directly
 
   Every frame is the game as it ships. What is tested is what you would do: open
   the world, follow the link, pick a colour. After that a small player moves each
@@ -36,7 +37,7 @@ const ok = (cond, what) => { if (cond) say(`ok    ${what}`, 'good'); else { fail
 const frames = [];
 function open(i, extra = '') {
   const f = document.createElement('iframe');
-  f.src = `../index.html?me=${NAMES[i]}-${run}&lag=${LAG}&drop=${DROP}${extra}`;
+  f.src = `../index.html?me=${NAMES[i]}-${run}&lag=${LAG}&drop=${DROP}${q.get('line') ? `&line=${q.get('line')}` : ''}${extra}`;
   box.appendChild(f);
   frames[i] = f;
   f.addEventListener('load', () => f.contentWindow.addEventListener('error', e => { fails++; say(`FAIL  ${NAMES[i]}: ${e.message} ${e.filename?.split('/').pop()}:${e.lineno}`, 'bad'); }));

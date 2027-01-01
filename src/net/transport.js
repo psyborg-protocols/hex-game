@@ -12,6 +12,8 @@
 //   plays with friends, so single-player never fetches it.
 // - Loopback: an in-memory hub for tests, so a host and guests can run in one
 //   Node process.
+// - Tabs: pages of one browser talk through the browser itself (`?line=tab`), for
+//   trying the whole game where direct connections are not allowed.
 
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 /** Room ids are short and readable, prefixed so they don't collide with other PeerJS users. */
@@ -50,6 +52,7 @@ export const codeFromPeerId = id => (id?.startsWith(ID_PREFIX) ? id.slice(ID_PRE
  * a random id (guests). Resolves once the broker has registered it.
  */
 export async function openPeer(code = null) {
+  if (new URLSearchParams(globalThis.location?.search || '').get('line') === 'tab') return openTabPeer(code);
   const Peer = await loadPeerJs();
   return new Promise((resolve, reject) => {
     const peer = code ? new Peer(peerIdFor(code)) : new Peer();
@@ -57,6 +60,70 @@ export async function openPeer(code = null) {
     peer.once('open', () => { peer.off('error', fail); resolve(peer); });
     peer.once('error', fail);
   });
+}
+
+// ------------------------------------------------- pages of the same browser
+
+class TabConn {
+  constructor(peer, id, cid) { Object.assign(this, { owner: peer, peer: id, cid, open: false, handlers: {} }); }
+  on(ev, fn) { (this.handlers[ev] ||= []).push(fn); return this; }
+  tell(ev, ...a) { for (const h of this.handlers[ev] || []) h(...a); }
+  send(m) { if (this.open) this.owner.post(this.peer, this.cid, 'data', m); }
+  close(said = false) {
+    if (!this.open) return;
+    this.open = false;
+    this.owner.conns.delete(this.cid);
+    if (!said) this.owner.post(this.peer, this.cid, 'close');
+    this.tell('close');
+  }
+}
+
+class TabPeer {
+  constructor(id) {
+    Object.assign(this, { id, conns: new Map(), handlers: {}, destroyed: false, disconnected: false });
+    this.air = new BroadcastChannel('hexquest-line');
+    this.air.onmessage = e => this.hear(e.data);
+  }
+  on(ev, fn) { (this.handlers[ev] ||= []).push(fn); return this; }
+  tell(ev, ...a) { for (const h of this.handlers[ev] || []) h(...a); }
+  post(to, cid, kind, m) { if (!this.destroyed) this.air.postMessage({ to, from: this.id, cid, kind, m }); }
+  hear({ to, from, cid, kind, m }) {
+    if (to !== this.id || this.destroyed) return;
+    const conn = this.conns.get(cid);
+    if (kind === 'who') this.post(from, cid, 'me');
+    else if (kind === 'hello' && !conn) {
+      const c = new TabConn(this, from, cid);
+      this.conns.set(cid, c);
+      this.tell('connection', c);
+      c.open = true;
+      this.post(from, cid, 'open');
+      setTimeout(() => c.tell('open'));
+    } else if (kind === 'open' && conn) { conn.open = true; conn.tell('open'); }
+    else if (kind === 'data') conn?.tell('data', m);
+    else if (kind === 'close') conn?.close(true);
+  }
+  connect(id) {
+    const c = new TabConn(this, id, Math.random().toString(36).slice(2));
+    this.conns.set(c.cid, c);
+    this.post(id, c.cid, 'hello');
+    setTimeout(() => { if (!c.open && !this.destroyed && this.conns.delete(c.cid)) this.tell('error', Object.assign(new Error(`Could not connect to peer ${id}`), { type: 'peer-unavailable' })); }, 1200);
+    return c;
+  }
+  reconnect() {}
+  destroy() { for (const c of [...this.conns.values()]) c.close(); this.destroyed = true; this.air.close(); }
+}
+
+async function openTabPeer(code) {
+  if (!code) return new TabPeer(`tab-${Math.random().toString(36).slice(2)}`);
+  // Is somebody already at this address?
+  const ask = new BroadcastChannel('hexquest-line'), me = `ask-${Math.random()}`;
+  const taken = await new Promise(done => {
+    ask.onmessage = e => { if (e.data.to === me) done(true); };
+    ask.postMessage({ to: peerIdFor(code), from: me, kind: 'who' });
+    setTimeout(() => done(false), 250);
+  }).finally(() => ask.close());
+  if (taken) throw Object.assign(new Error(`ID "${peerIdFor(code)}" is taken`), { type: 'unavailable-id' });
+  return new TabPeer(peerIdFor(code));
 }
 
 // ------------------------------------------------------------ loopback
