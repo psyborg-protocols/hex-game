@@ -254,4 +254,13 @@ test('a road step is half the work, a wood step half as much again', () => {
   eq(spent(1.5), 6);
 });
 
+test('a boat gets you over water, not up a bank: one step up and two down, in and out of it', () => {
+  // A lake at level 1 with a bank beside it at each height.
+  for (const [h, out, into] of [[1, true, true], [2, true, true], [3, false, true], [4, false, false]]) {
+    const map = plain(9, 9, 1); map.place(3, 4, 'water', 1); map.place(4, 4, 'grass', h);
+    eq([canStep(map, at(3, 4), at(4, 4), { boat: true }), canStep(map, at(4, 4), at(3, 4), { boat: true })], [out, into], `a bank ${h - 1} above the water`);
+    ok(!canStep(map, at(4, 4), at(3, 4)), 'and not at all without one');
+  }
+});
+
 run('pathfinding');

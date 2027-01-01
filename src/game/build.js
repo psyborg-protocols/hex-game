@@ -289,12 +289,12 @@ export function build(world, state, at, recipeId, target, ctx = {}, opts = {}) {
 }
 
 /** Stand a structure on a column. */
-export function place(map, state, col, item, { lime = false } = {}) {
+export function place(map, state, col, item, { lime = false, ends } = {}) {
   let hp = STRUCTURE_HP[item] || 8;
   if (lime) hp *= 2;
   col.feature = {
     type: 'structure', item, name: itemName(item), hp, maxHp: hp,
-    ...(ITEMS[item]?.wall ? { wall: true } : {}),
+    ...(ITEMS[item]?.wall ? { wall: true, ...(ends != null ? { ends } : {}) } : {}),
     ...(ITEMS[item]?.stand ? { stand: true } : {}),
     ...(ITEMS[item]?.stash ? { stash: new Array(ITEMS[item].stash).fill(null) } : {}),
     ...(item === 'coop' ? { feed: 0, eggs: 0 } : {}),

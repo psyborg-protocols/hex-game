@@ -5,6 +5,7 @@
 //
 //   climb at most 1 level    — a 2-high face is a wall until you mine or ladder it
 //   drop at most 2 levels    — you can jump down a bank, not off a cliff
+//                              (and no more than that into a boat, or out of one)
 //   never enter water        — unless a bridge spans it, or you carry a boat
 //
 // Raiders walk by looser rules: they climb and drop further, wade streams, and
@@ -16,9 +17,6 @@ import { isWater } from './tileset.js';
 
 export const MAX_CLIMB = 1;
 export const MAX_DROP = 2;
-
-/** A boat can land on a bank this high above the water. */
-export const BOAT_LANDING = 3;
 
 /**
  * Can a walker step from one column to an adjacent one?
@@ -45,17 +43,9 @@ export function canStep(map, from, to, opts = {}) {
   // A ladder joins its two ends whatever the drop between them.
   if (findLadder(map, from, to)) return true;
 
-  const wetA = isWater(a.terrain) && !deckA;
-  const wetB = isWater(b.terrain) && !deckB;
-
-  if (opts.boat) {
-    if (wetA && wetB) return true;
-    // Landing: a boat noses up to any bank, or bridge, that is not a cliff.
-    if (wetA && !wetB) return climb <= BOAT_LANDING;
-    if (!wetA && wetB) return true;
-  } else if (wetA || wetB) {
-    return false;
-  }
+  // With a boat, water is ground like any other, and the same limit holds getting
+  // in and out of it: one step up, two down. Only a ladder goes further.
+  if (!opts.boat && ((isWater(a.terrain) && !deckA) || (isWater(b.terrain) && !deckB))) return false;
 
   // Along a deck is always level. Stepping on or off one is an ordinary step,
   // measured from the deck: that is what stops a bridge being a way up a cliff.

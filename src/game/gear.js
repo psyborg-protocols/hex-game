@@ -38,8 +38,6 @@ export function weaponsCarried(state) {
 
 export const armourOf = state => ITEMS[ensureWorn(state).body]?.armor || 0;
 export const hasShield = state => !!ITEMS[ensureWorn(state).offhand]?.guard;
-/** Good boots take a steeper step. */
-export const sureFooted = state => !!ITEMS[ensureWorn(state).feet]?.sure;
 
 /** Further each turn from what you wear: boots, a staff in the hand. */
 export function moveBonus(state) {

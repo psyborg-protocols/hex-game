@@ -24,6 +24,8 @@ import { Player } from './game/player.js';
 import { Sim } from './game/sim.js';
 import { offersHere, sleepLabel } from './game/offers.js';
 import { thoughtsAt, unreachable } from './game/thoughts.js';
+import { wallWays, wallArms } from './world/walls.js';
+import { drawWall } from './render/walls.js';
 import { itemWords, counted } from './game/item_words.js';
 import { DISHES } from '../data/game_data.js';
 import { nextSaying, sayingLine } from './game/sayings.js';
@@ -374,14 +376,31 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     return [
       { id: 'say', say: words },
       ...(spot ? [{ id: 'put', label: 'Here', icon: ITEMS[p.item]?.icon, on: true, run: () => putDown(spot) }] : []),
+      // A wall with a loose end can be turned before it goes up (R does the same).
+      ...(spot && waysFor(spot).length > 1 ? [{ id: 'turn', label: 'Turn It', icon: 'icons/hud/turn.svg', run: turnWall }] : []),
       { id: 'no', label: 'Never mind', icon: 'icons/hud/hand.svg', run: () => { g.placing = null; refreshContext(); } },
     ];
+  }
+
+  /** The ways the wall in hand could run on this hex. Nothing else turns. */
+  const waysFor = spot => (ITEMS[g.placing?.item]?.wall ? wallWays(map, map.get(spot.q, spot.r)) : []);
+  function choose(spot) {
+    if (g.placing.chosen !== spot) g.placing.turn = 0;
+    g.placing.chosen = spot;
+    refreshContext();
+  }
+  function turnWall() {
+    const p = g.placing;
+    if (!p?.chosen) return;
+    const n = waysFor(p.chosen).length;
+    if (n > 1) { p.turn = ((p.turn || 0) + 1) % n; refreshContext(); }
   }
 
   function putDown(spot) {
     const p = g.placing;
     if (!p) return;
-    const r = p.tent ? sim.pitchTent(spot) : sim.build(p.recipeId, spot, p.opts);
+    const ends = p.turn ? waysFor(spot)[p.turn] : undefined;
+    const r = p.tent ? sim.pitchTent(spot) : sim.build(p.recipeId, spot, ends === undefined ? p.opts : { ...p.opts, ends });
     if (!r.ok) { game.ui.notify(r.message, 3600, 'bad'); return; }
     g.placing = null;
     player.triggerAction('build', 0.5);
@@ -1124,7 +1143,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       const aim = cliff ? cliff.foot : hit;
       g.preview = aim && !g.placing && !state.fight && !player.moving && !game.ui.touch ? findPath(map, player, aim, pathOpts()) : null;
     }
-    if (g.placing && !game.ui.touch) { const s = spotAt(w); if (s && s !== g.placing.chosen) { g.placing.chosen = s; refreshContext(); } }
+    if (g.placing && !game.ui.touch) { const s = spotAt(w); if (s && s !== g.placing.chosen) choose(s); }
     const col = hit && map.get(hit.q, hit.r);
     canvas.style.cursor = g.fx.hover || g.hoverUnit || cliff || ['village', 'structure', 'camp', 'place', 'field'].includes(col?.feature?.type) || (hit && dropAt(state, hit.q, hit.r)) ? 'pointer' : '';
   }
@@ -1160,7 +1179,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     if (g.placing) {
       const spot = spotAt(w);
       if (!spot) { g.placing = null; return refreshContext(); }
-      if (game.ui.touch && g.placing.chosen !== spot) { g.placing.chosen = spot; return refreshContext(); }
+      if (game.ui.touch && g.placing.chosen !== spot) return choose(spot);
       return putDown(spot);
     }
 
@@ -1270,6 +1289,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       if (k === 't') return barPressed({ act: 'throw' });
       if (/^[1-9]$/.test(k)) { const b = fightBar(sim, g.options, g.aim).filter(x => x.weapon)[Number(k) - 1]; if (b) barPressed(b); return undefined; }
     }
+    if (k === 'r' && g.placing?.chosen) { turnWall(); return undefined; }
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && freeHands) { if (g.placing?.chosen) putDown(g.placing.chosen); else ui.actSelected(); } return undefined; }
     if (e.key === 'ArrowLeft' && freeHands) { e.preventDefault(); ui.spin(-1); }
     if (e.key === 'ArrowRight' && freeHands) { e.preventDefault(); ui.spin(1); }
@@ -1317,6 +1337,14 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
             ctx.save(); ctx.setLineDash([3, 3]); traceTopFace(ctx, base.cx, base.cy); ctx.strokeStyle = 'rgba(217, 180, 91, 0.7)'; ctx.stroke(); ctx.restore();
           }
         }
+      }
+      // A wall is shown as it will stand, joined to what is beside it.
+      const spot = g.placing.chosen, ways = spot ? waysFor(spot) : [];
+      if (ways.length) {
+        const { cx, cy } = tileCenter(spot.q, spot.r, spotHeight(spot, spot));
+        ctx.save(); ctx.globalAlpha = 0.82;
+        drawWall(ctx, cx, cy, g.placing.item, wallArms(map, map.get(spot.q, spot.r), ways[g.placing.turn || 0]));
+        ctx.restore();
       }
       return;
     }

@@ -104,7 +104,7 @@ export const ITEMS = {
   shield:     I('shield', 'Wooden Shield', 'gear', { slot: 'offhand', guard: true }),
   hide_armor: I('hide_armor', 'Hide Armour', 'gear', { slot: 'body', armor: 1 }),
   iron_mail:  I('iron_mail', 'Iron Mail', 'gear', { slot: 'body', armor: 2 }),
-  boots:      I('boots', 'Hide Boots', 'gear', { slot: 'feet', moveBonus: 2, sure: true }),
+  boots:      I('boots', 'Hide Boots', 'gear', { slot: 'feet', moveBonus: 2 }),
   cloak:      I('cloak', 'Hooded Cloak', 'gear', { don: true }),
   whetstone:  I('whetstone', 'Whetstone', 'gear'),
   dog:        I('dog', 'Dog', 'gear'),

@@ -10,6 +10,8 @@ import { drawStructure, drawPlace, drawVillage, drawCamp, drawBridgeDeck, drawLa
 import { drawCampfire } from '../render/resources.js';
 import { drawCrop, drawWeeds, drawCrow } from '../render/farm_art.js';
 import { drawWork, underLight } from '../render/works.js';
+import { drawWall } from '../render/walls.js';
+import { wallArms } from '../world/walls.js';
 import { drawUnit, drawDog, dogPos } from '../render/units.js';
 import { drawLootPile } from '../render/loot.js';
 import { fuelLeft } from '../game/fires.js';
@@ -74,6 +76,11 @@ export function buildFeatures(g) {
             drawCampfire(ctx, x - 5, y + 3, hot(col), !f.cold, now());
             if (f.hp < f.maxHp) hpBar(ctx, x - 5, y - 6, f.hp / f.maxHp);
           });
+          break;
+        }
+        if (f.wall) {
+          const shape = wallArms(map, col);
+          at((ctx, x, y) => { drawWall(ctx, x, y, f.item, shape, { lime: f.lime }); if (f.hp < f.maxHp) hpBar(ctx, x, y - 20, f.hp / f.maxHp, '#d9b45b'); });
           break;
         }
         at((ctx, x, y) => drawStructure(ctx, x, y, f.item, now(), f, {
