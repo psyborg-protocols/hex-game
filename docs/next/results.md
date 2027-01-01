@@ -110,7 +110,8 @@ still loses the hold more often than not, in the best there is.
 ## What it changed
 
 - Food, tools and fields were rebalanced until both paths came out within a few days of
-  each other.
+  each other. The slow Mind has opened that up again: with villages is now about eleven days
+  quicker, and without them is won more often.
 - It stranded itself on an island. There is now always a way home, and it costs you.
 - Fights could stand still for ever. Foes now press if nobody has moved for a while.
 - Raiders could stay on your bank after dawn. They go home.
