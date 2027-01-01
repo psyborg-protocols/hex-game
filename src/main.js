@@ -58,9 +58,10 @@ import { drawIntents, drawForecast, fightBar, tapInFight } from './view/fight_vi
 import { happenings } from './view/happenings.js';
 import { villageScreen } from './view/village_screen.js';
 import { labelFor, fireWords, fieldWords, structureWords } from './view/labels.js';
-import { Friends, clockWords, knock, claimAny, wasIn, forgetIn } from './net/friends.js';
+import { Friends, clockWords, knock, claimAny, wasIn, forgetIn, myId } from './net/friends.js';
 import { joinScreen } from './ui/join_screen.js';
 import { stepInto, aloneCopy } from './game/party.js';
+import { personalSlice } from './game/shared.js';
 
 import { chime, updateMeditationHum, workSound } from './ui/chime.js';
 import { UI } from './ui/ui.js';
@@ -99,6 +100,13 @@ async function loadAssets() {
   return res;
 }
 
+/** What I had on me when I left this room, if this browser remembers it: the host may have heard of it a while before. */
+function asILeft(room) {
+  const mine = loadRoom('left'), { snapshot, mode } = room.welcome;
+  if (mine?.room?.code === room.code && mine.room.me === myId() && (mine.state.turn || 0) >= (snapshot.personal?.turn || 0)) Object.assign(snapshot, { personal: personalSlice(mine.state, mode), at: { q: mine.player.q, r: mine.player.r } });
+  return room;
+}
+
 /** Into a room this browser has been in before, by the same name and in the same colour. Null if nobody is there. */
 async function goBack({ code, move: at = 0, name, color }, from = at, moves = 3, tries = 1) {
   if (!code) return null;
@@ -106,7 +114,7 @@ async function goBack({ code, move: at = 0, name, color }, from = at, moves = 3,
     if (k) await new Promise(r => setTimeout(r, 1500));
     try {
       const found = await knock(code, name, { from, moves: from + moves, instead: true, timeout: 4000 });
-      return { ...found, welcome: await claimAny(found, color) };
+      return asILeft({ ...found, welcome: await claimAny(found, color) });
     } catch { /* nobody there */ }
   }
   return null;
@@ -1706,6 +1714,7 @@ export async function boot() {
   }
   // A friend's link: their world, if they let you in.
   const room = params.get('join') && !sorry ? await joinScreen(params.get('join')) : null;
+  if (room) asILeft(room);
   if (room) { running = start(assets, { restored: stepInto(room.welcome.snapshot), room }); return running; }
   // The map editor's map, to walk about in.
   const tryOut = params.get('playtest') === '1' ? loadPlaytest() : null;

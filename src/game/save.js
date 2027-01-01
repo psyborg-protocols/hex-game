@@ -109,7 +109,8 @@ export function canKeep() {
  * the one you play alone: `room`, the one you opened, with what everybody had;
  * and `left`, a copy of the last one you were a guest in.
  */
-const SLOTS = { room: 'hexquest.next.room', left: 'hexquest.next.left' };
+const own = new URLSearchParams(globalThis.location?.search || '').get('me');       // several of you in one browser, to try it out
+const SLOTS = Object.fromEntries(['room', 'left'].map(k => [k, `hexquest.next.${k}${own ? `:${own}` : ''}`]));
 export function saveRoom(slot, world, state, player, room) {
   try { localStorage.setItem(SLOTS[slot], JSON.stringify({ ...serialize(world, state, player), room })); return true; } catch { return false; }
 }

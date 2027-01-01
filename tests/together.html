@@ -18,16 +18,19 @@
   body { margin: 0; background: #14110c; color: #e8dcc4; font: 13px/1.4 ui-monospace, Consolas, monospace; }
   #frames { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 4px; }
   iframe { inline-size: 100%; block-size: 460px; border: 0; background: #000; }
+  .many iframe { block-size: 330px; }
+  h1 { font-size: 20px; margin: 12px; }
   #log { padding: 8px 12px; white-space: pre-wrap; max-block-size: 300px; overflow: auto; }
   .bad { color: #ff9a8a; } .good { color: #a6e08a; }
 </style></head>
-<body><div id="frames"></div><div id="log" role="log"></div>
+<body><h1 id="head">Playing by itself. Keep this tab in front for two minutes.</h1><div id="frames"></div><div id="log" role="log"></div>
 <script type="module">
 const q = new URLSearchParams(location.search);
 const N = Math.min(4, +q.get('n') || 2), LAG = +q.get('lag') || 0, DROP = +q.get('drop') || 0;
 const DO = (q.get('do') || 'walk,fight,trade,night,raid,reload,leave').split(',');
 const NAMES = ['Ada', 'Ben', 'Cleo', 'Dov'], run = Math.random().toString(36).slice(2, 6);
 const box = document.getElementById('frames'), out = document.getElementById('log');
+box.classList.toggle('many', N > 2);
 const t0 = performance.now();
 const say = (text, cls = '') => { const d = document.createElement('div'); d.className = cls; d.textContent = `${((performance.now() - t0) / 1000).toFixed(1).padStart(6)}  ${text}`; out.appendChild(d); out.scrollTop = 1e9; document.title = text; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -147,6 +150,7 @@ const SCENES = {
   async raid() {
     say('-- the night of a raid');
     closePanels();
+    const kills = here().reduce((n, i) => n + st(i).stats.kills, 0);
     for (const i of here()) { st(i).hp = 10; }
     const home = game(0).map, at = { q: game(0).player.q, r: game(0).player.r };
     // To the last day of this moon, as if the nights between had been quiet.
@@ -161,8 +165,11 @@ const SCENES = {
     await play(() => { spend(0, dawn + 14); fightAny(); return mp(0).party.held; }, 30000, 50);
     ok(st(0).turn === dawn + 12, `${NAMES[0]} waits at nightfall for the others`);
     await play(() => { for (const i of here()) spend(i, dawn + 12); fightAny(); return here().every(i => st(i).turn >= dawn + 12); }, 60000, 50);
-    let lead = 0, met = 0;
+    let lead = 0, met = 0, brought = false;
+    const door = [...new Map(neighbors(spot.q, spot.r).flatMap(n => neighbors(n.q, n.r)).filter(n => distance(n.q, n.r, spot.q, spot.r) === 2 && home.get(n.q, n.r) && !isWater(home.get(n.q, n.r).terrain)).map(n => [`${n.q},${n.r}`, n])).values()];
     await play(() => {
+      // To save the walk, they start at our door.
+      if (!brought && st(0).raid?.stage === 'night') { brought = true; st(0).units.filter(u => u.mode === 'raid').forEach((u, k) => { const n = door[k % door.length]; Object.assign(u, { q: n.q, r: n.r, target: { kind: 'structure', q: spot.q, r: spot.r } }); }); game(0).flush(); }
       for (const i of here()) { spend(i, mp(i).party.last()); if (st(i).fight) met = Math.max(met, st(i).fight.members?.length || 1); }
       const up = here().filter(i => !sim(i).asleep && !st(i).down).map(i => st(i).turn);
       if (up.length > 1 && st(0).raid?.stage === 'night') lead = Math.max(lead, Math.max(...up) - Math.min(...up));
@@ -171,7 +178,7 @@ const SCENES = {
     }, 240000, 60);
     ok(here().every(i => Math.floor(st(i).turn / 24) * 24 === dawn + 24), 'the night passed, and it is morning for everybody');
     ok(lead <= 3, `nobody got more than ${lead} hours ahead while they were about`);
-    say(`      most of them side by side in one fight: ${met}; felled ${st(0).raid?.felled ?? '?'}; falls ${here().map(i => st(i).stats.deaths)}`);
+    say(`      most of them side by side in one fight: ${met}; raiders felled ${here().reduce((n, i) => n + st(i).stats.kills, 0) - kills}; falls ${here().map(i => st(i).stats.deaths)}`);
     await sleep(1500);
     closePanels();
     await same('after the raid');
@@ -284,5 +291,6 @@ try {
   for (const s of DO) if (SCENES[s]) await SCENES[s]();
 } catch (e) { fails++; say(`FAIL  ${e.stack || e}`, 'bad'); }
 say(fails ? `${fails} FAILED` : 'ALL PASSED', fails ? 'bad' : 'good');
+document.getElementById('head').textContent = fails ? `Done: ${fails} things failed.` : 'Done: all passed.';
 window.together = { fails, game, frames };
 </script></body></html>

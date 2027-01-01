@@ -419,7 +419,7 @@ export class Friends {
   touched() { if (this.party) this.party.touched = Date.now(); }
   sendPersonal() { if (!this.party || this.isHost || !this.room) return; this.toldAt = Date.now(); this.party.tell(this.party.hostId, this.party.personal()); }
   /** What a kept game needs, to open the room again. */
-  save() { const { party } = this; return { role: this.room.role, mode: this.mode, code: this.code, move: this.move, name: party.card.name, color: this.g.state.playerColor, seat: party.card.seat, kept: this.isHost ? this.kept : null, friends: [...new Set([...this.roster.map(p => p.id), ...Object.keys(this.kept)])].filter(id => id !== this.me).map(id => this.kept[id]?.name || this.nameOf(id)) }; }
+  save() { const { party } = this; return { role: this.room.role, me: this.me, mode: this.mode, code: this.code, move: this.move, name: party.card.name, color: this.g.state.playerColor, seat: party.card.seat, kept: this.isHost ? this.kept : null, friends: [...new Set([...this.roster.map(p => p.id), ...Object.keys(this.kept)])].filter(id => id !== this.me).map(id => this.kept[id]?.name || this.nameOf(id)) }; }
 
   recolor(color) {
     if (this.taken().includes(color)) return false;

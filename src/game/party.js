@@ -307,9 +307,11 @@ export class Party {
     try {
       const { sim, state } = this, { world } = sim;
       const turns = [...this.present.filter(p => !this.skipped.has(p.id)).map(p => p.turn), state.turn];
-      const lead = Math.min(this.last(), Math.max(...turns));
       const up = [...this.others.map(p => p.turn), ...(this.meDone || sim.asleep ? [] : [state.turn])];
       const slow = up.length ? Math.min(...up) : this.last();
+      // They come at night, and it is not night until it is for everybody.
+      const m = this.raidToday();
+      const lead = Math.min(m && slow < m.duskAt ? m.duskAt - 1 : this.last(), Math.max(...turns));
       if (lead !== this.lead || slow > this.slow || state.raid?.stage === 'night') {
         this.lead = lead;
         const ev = [];
