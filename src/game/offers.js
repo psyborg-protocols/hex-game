@@ -19,7 +19,7 @@ import { cartStops } from './cart.js';
 import { nestHere, beesHome, swarmWants } from './swarm.js';
 import { countItem } from './inventory.js';
 import { maxHp } from './gear.js';
-import { ITEMS, itemName, isNight, isFree } from './state.js';
+import { ITEMS, itemName, isNight, isFree, theirsAt } from './state.js';
 import { warmHere } from './turns.js';
 import { sleepContext } from './sleep.js';
 import { abroad } from './raiders.js';
@@ -113,10 +113,10 @@ export function offersHere(sim) {
   }
 
   // Home, and the fires.
-  const cart = cols.find(c => c.feature?.item === 'cart_set');
+  const cart = cols.find(c => c.feature?.item === 'cart_set' && !theirsAt(state, c));
   if (cart) { add('takeCart', 'Take the Cart', pic('cart'), { col: cart }); add('openCart', 'Open the Cart', 'icons/chest.svg', { col: cart }); }
   if (cartStops(map, state, player)) add('leaveCart', 'Leave the Cart', pic('cart'));
-  const home = cols.find(c => c.feature?.stash && c !== cart);
+  const home = cols.find(c => c.feature?.stash && c.feature.item !== 'cart_set' && !theirsAt(state, c));
   if (home) add('stash', { house: 'Open the House', hut: 'Open the Hut', tent_set: 'Open the Tent' }[home.feature.item] || 'Open the Cave', 'icons/chest.svg', { col: home });
   const fire = cols.find(c => isLitFire(state, c));
   const forge = cols.find(c => BURNABLE.includes(c.feature?.item) || (c.feature?.place === 'cold_forge' && c.feature.done));
@@ -138,7 +138,7 @@ export function offersHere(sim) {
     const id = mendCost(c);
     if (id && (isFree(state) || countItem(state, id) || (id === 'brick' && countItem(state, 'block')))) add('mend', `Mend the ${itemName(c.feature.item)}`, pic(id), { id: `mend:${c.q},${c.r}`, col: c });
     if (countItem(state, 'lime') && !c.feature?.lime && ['stone_wall', 'stone_furnace', 'house', 'shrine'].includes(c.feature?.item)) add('lime', `Lime the ${itemName(c.feature.item)}`, pic('lime'), { id: `lime:${c.q},${c.r}`, col: c });
-    if (c.feature?.item === 'tent_set' && !(c.feature.stash || []).some(Boolean)) add('packTent', 'Roll Up the Tent', pic('tent'), { col: c });
+    if (c.feature?.item === 'tent_set' && !theirsAt(state, c) && !(c.feature.stash || []).some(Boolean)) add('packTent', 'Roll Up the Tent', pic('tent'), { col: c });
   }
 
   if (countItem(state, 'skep_empty') && nestHere(map, state, player)) add('catchSwarm', beesHome(state) ? 'Catch the Swarm' : 'Catch the Swarm Now', pic('skep_empty'), { important: beesHome(state) && !swarmWants(map, state, player) });

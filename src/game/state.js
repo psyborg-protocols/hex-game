@@ -210,14 +210,20 @@ export function moonOf(state) {
 
 // ------------------------------------------------------------- structures
 
+/** `race` and `me` are only there in a race with friends (party.js): then what you build is yours. */
 export function recordBuilt(state, item, q, r) {
-  state.built.push({ item, q, r });
+  state.built.push({ item, q, r, ...(state.race ? { by: state.me } : {}) });
   return state.built[state.built.length - 1];
 }
 
 export function forgetBuilt(state, q, r) {
   state.built = state.built.filter(b => !(b.q === q && b.r === r));
 }
+
+/** In a race: is this mine, or whose is it? */
+export const isMine = (state, b) => !state.race || !b?.by || b.by === state.me;
+export const builtAt = (state, q, r) => state.built.find(b => b.q === q && b.r === r) || null;
+export const theirsAt = (state, col) => { const b = state.race && col ? builtAt(state, col.q, col.r) : null; return b && !isMine(state, b) ? b : null; };
 
 /** Does this structure stand anywhere in the world? */
 export const hasBuilt = (state, item) => state.built.some(b => b.item === item);
@@ -230,4 +236,4 @@ export function builtNear(state, item, at, withinTiles, distanceFn) {
 }
 
 /** The homes you have: a tent, a hut, a house, or a cave you took. */
-export const homes = state => state.built.filter(b => ITEMS[b.item]?.home || b.item === 'cave');
+export const homes = state => state.built.filter(b => (ITEMS[b.item]?.home || b.item === 'cave') && isMine(state, b));

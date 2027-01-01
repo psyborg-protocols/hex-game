@@ -30,7 +30,7 @@ import { itemWords, counted } from './game/item_words.js';
 import { DISHES } from '../data/game_data.js';
 import { nextSaying, sayingLine } from './game/sayings.js';
 import { note, answer } from './game/journal.js';
-import { itemName, RECIPES, ITEMS, dayOf, moonOf, isNight, isFree, worldClock } from './game/state.js';
+import { itemName, RECIPES, ITEMS, dayOf, moonOf, isNight, isFree, worldClock, theirsAt } from './game/state.js';
 import { recomputeEnergy, countItem, foodValue, ensurePackLayout, takeFromPack, takeFromWorn, isWorn, equipFromPack } from './game/inventory.js';
 import { craft, recipeKnown, outputOf } from './game/crafting.js';
 import { ensureVillage, isTrusted, isRaided } from './game/economy.js';
@@ -61,10 +61,11 @@ import { labelFor, fireWords, fieldWords, structureWords } from './view/labels.j
 import { Friends, clockWords, knock, claimAny, wasIn, forgetIn, myId } from './net/friends.js';
 import { joinScreen } from './ui/join_screen.js';
 import { stepInto, aloneCopy } from './game/party.js';
+import { MOVES } from './game/duel.js';
 import { personalSlice } from './game/shared.js';
 
 import { chime, updateMeditationHum, workSound } from './ui/chime.js';
-import { UI } from './ui/ui.js';
+import { UI, escapeHtml } from './ui/ui.js';
 import { packDock } from './ui/panels/inventory.js';
 import { craftingPanel } from './ui/panels/crafting.js';
 import { skillsPanel } from './ui/panels/skills.js';
@@ -272,6 +273,17 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
       ui.setBar([{ id: 'say', say: state.down ? "I'm down. Somebody has to help me up, or win this without me." : party.roundWords() || 'Waiting.' }]);
       return;
     }
+    if (party?.duels?.cur) {
+      // Two of us, both choosing. The bar is the same for both, and so is the clock.
+      ui.clearContext();
+      g.options = [];
+      const { cur } = party.duels, name = game.mp.nameOf(cur.with), hand = party.cards[cur.with]?.hand;
+      ui.setBar(cur.move ? [{ id: 'say', say: `Waiting to see what ${name} does.` }] : [
+        { id: 'say', say: `${name}${hand ? `, with the ${itemName(hand).toLowerCase()}` : ''}:` },
+        ...Object.entries(MOVES).map(([id, m]) => ({ id: `duel:${id}`, label: m.name, title: m.tip, icon: { strike: 'icons/sword.svg', lunge: 'icons/spear.svg', guard: 'icons/shield.svg', back: 'icons/hud/hand.svg' }[id], run: () => { player.triggerAction(id === 'strike' || id === 'lunge' ? 'attack' : 'forage', 0.3); party.duels.pick(id); refreshContext(); } })),
+      ]);
+      return;
+    }
     if (state.fight) {
       ui.clearContext();
       g.options = sim.fightOptions();
@@ -285,7 +297,14 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
     ui.setBar(null);
     if (g.village) { ui.setContext(village.offers(), player, o => o.run()); return; }
     const offers = offersHere(sim);
-    for (const p of game.mp.beside()) offers.push({ id: `swap:${p.id}`, kind: 'swap', who: p.id, label: `Trade with ${p.name}`, icon: 'icons/market_stall.svg' });
+    for (const p of game.mp.beside()) {
+      offers.push({ id: `swap:${p.id}`, kind: 'swap', who: p.id, label: `Trade with ${p.name}`, icon: 'icons/market_stall.svg' });
+      if (party?.duels && !party.duels.why(p.id)) offers.push({ id: `duel:${p.id}`, kind: 'duel', who: p.id, label: `Fight ${p.name}`, icon: 'icons/hud/fighter.svg' });
+    }
+    if (state.race) for (const c of [player, ...neighbors(player.q, player.r)].map(n => map.get(n.q, n.r))) {
+      const theirs = theirsAt(state, c);
+      if (theirs && c.feature) offers.push({ id: `down:${c.q},${c.r}`, kind: 'breakDown', col: c, label: `Break Down ${game.mp.nameOf(theirs.by)}'s ${itemName(theirs.item)}`, icon: 'icons/hammer.svg' });
+    }
     if (!offers.length) { ui.clearContext(); return; }
     ui.setContext(offers, player, take);
   }
@@ -348,6 +367,8 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
       case 'sleep': return game.doSleep();
       case 'wait': return game.doWaitTurn();
       case 'swap': return game.mp.openTrade(o.who);
+      case 'duel': return goFor(o.who);
+      case 'breakDown': { const r = did(sim.breakDown(o.col)); player.triggerAction('chop', 0.5); return r; }
       default: return undefined;
     }
   }
@@ -641,9 +662,12 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
 
   function showVictory() {
     const trusted = Object.values(state.trust).filter(t => t.done).length;
+    const { party } = game.mp, scores = state.race && party ? Object.entries(party.scores()).sort((a, b) => b[1] - a[1]) : null;
+    const won = state.wonBy === party?.me;
     game.ui.openPanel('message', {
-      title: 'The valley is quiet',
-      html: `<p class="lede">I've burned the last of their camps. There's nobody left to come over the river tonight.</p>
+      title: scores ? (won ? 'I won' : `${game.mp.nameOf(state.wonBy)} has won`) : 'The valley is quiet',
+      html: `<p class="lede">${scores ? "The last of the camps has burned, and nobody's left to come over the river tonight." : party ? "The last of their camps has burned. There's nobody left to come over the river tonight." : "I've burned the last of their camps. There's nobody left to come over the river tonight."}</p>
+        ${scores ? `<ul class="roster">${scores.map(([id, n]) => `<li><b>${escapeHtml(id === party.me ? 'Me' : game.mp.nameOf(id))}</b><span class="dim">${n} ${n === 1 ? 'point' : 'points'} for camps burned</span></li>`).join('')}</ul>` : ''}
         <div class="stats">
           <div><b>${dayOf(state).day}</b><span>days</span></div>
           <div><b>${state.stats.kills}</b><span>raiders felled</span></div>
@@ -1027,6 +1051,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
   /** Set off along a route. */
   function go(route, then = refreshContext) {
     const { party } = game.mp;
+    if (party?.duels?.cur) return refreshContext();
     if (party && (party.held || party.cutOff())) { game.ui.notify(party.waitWords(), 4200); return refreshContext(); }
     g.follow = true;
     g.preview = null;
@@ -1120,6 +1145,14 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
       if (d <= 10 && (!best || d < best.d)) best = { u, d };
     }
     return best?.u || null;
+  }
+
+  /** In a race: go for somebody. */
+  function goFor(id) {
+    const o = game.mp.others.get(id), r = game.mp.party.duels.open(id);
+    if (!r.ok) return game.ui.notify(r.message, 3600);
+    if (o) player.faceToward(o.q, o.r);
+    return flush();
   }
 
   /** Somebody else's traveller under the pointer. */
@@ -1275,7 +1308,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
     if (g.village) return village.click(hex, w);
     if (working) return game.ui.notify("You're working. Press Stop if you want to leave early.");
     if (resting) return endRest();
-    if (night || g.acting || game.ui.busy) return;
+    if (night || g.acting || game.ui.busy || game.mp.party?.duels?.cur) return;
 
     if (state.fight) {
       const u = unitAt(w);
@@ -1551,7 +1584,8 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
     if (night) stepNight(dt); else if (resting) stepRest(dt);
     const { party } = mp;
     if (!party || now - heardAt < 60) return;
-    const words = `${party.held}|${party.cutOff()}|${state.fight?.id}|${state.fight?.acted}|${state.down}|${party.waitingFor().map(p => `${p.id}${p.idle}`)}|${mp.beside().map(p => p.id)}|${clockWords(Math.min(...party.others.map(p => p.turn), 999))}`;
+    const d = party.duels?.cur;
+    const words = `${d ? `${d.id}${d.n}${d.move}` : ''}|${party.held}|${party.cutOff()}|${state.fight?.id}|${state.fight?.acted}|${state.down}|${party.waitingFor().map(p => `${p.id}${p.idle}`)}|${mp.beside().map(p => p.id)}|${clockWords(Math.min(...party.others.map(p => p.turn), 999))}`;
     const waiting = sim.events.length || party.changed || words !== mp.words;
     if (!waiting) return;
     heardAt = now;

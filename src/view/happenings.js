@@ -17,6 +17,7 @@ import { FIND_WORDS } from '../game/thoughts.js';
 import { unitPos } from '../render/units.js';
 import { tileCenter, distance } from '../world/hexgrid.js';
 import { PLACES } from '../../data/game_data.js';
+import { MOVES } from '../game/duel.js';
 import { answer } from '../game/journal.js';
 import { SAID } from '../../data/words.js';
 
@@ -189,6 +190,33 @@ export function happenings(g) {
         case 'morning': movers.settle(); break;
         case 'overtaken': say("I must have dozed off where I was. It's morning, and the others were up before me.", { ms: 6400 }); break;
         case 'say': game.ui.notify(e.text, 3600, 'bad'); break;
+        case 'duel': {
+          const o = game.mp.others.get(e.with), name = game.mp.nameOf(e.with);
+          player.stop(); player.seated = false;
+          if (o) player.faceToward(o.q, o.r);
+          chime('raid', 0.05);
+          say(e.began ? `I'm going for ${name}.` : `${name} is coming at me!`, { tone: e.began ? undefined : 'bad', ms: 4200 });
+          break;
+        }
+        case 'duelRound': {
+          const o = game.mp.others.get(e.with), them = () => o?.pos || me();
+          float(me, MOVES[e.moves[0]].name, 'dim', 1100);
+          float(them, MOVES[e.moves[1]].name, 'dim', 1100);
+          if (o) { o.faceToward(player.q, player.r); if (['strike', 'lunge'].includes(e.moves[1])) o.triggerAction('attack', 0.3); }
+          later(320, () => {
+            if (e.hurt[0]) { float(me, `\u2212${e.hurt[0]}`, 'bad', 1300); player.playEmote('hurt'); }
+            if (e.hurt[1]) { float(them, `\u2212${e.hurt[1]}`, 'gain', 1300); o?.playEmote('hurt'); }
+          });
+          break;
+        }
+        case 'duelOver': {
+          const name = game.mp.nameOf(e.with);
+          if (e.why === 'apart') later(500, () => say(e.by === 'me' ? `I got away from ${name}.` : `${name} got away.`, { ms: 4200 }));
+          else if (e.why === 'busy') say(`${name} is busy with something else.`, { ms: 3600 });
+          else if (e.why === 'gone') say(`${name} isn't there any more.`, { ms: 3600 });
+          else if (e.won) later(500, () => say(`${name} is down. Half of what they had is on the ground.`, { tone: 'good', ms: 6000 }));
+          break;
+        }
         // Those who came to help, when it is not my fight.
         case 'clash': { const u = unitOf(e.id); if (u && !quiet) { u.hitAt = performance.now(); float(overUnit(u), `\u2212${e.dmg}`, u.faction === 'ally' ? 'bad' : 'blow', 900); } break; }
         case 'fighterSoon': if (e === events.find(x => x.type === 'fighterSoon')) say("The fighters will be going home soon. If I want them longer I'll have to feed them, or pay them.", { ms: 7000 }); break;
@@ -226,6 +254,7 @@ export function happenings(g) {
         }
         case 'destroyed': {
           rebuilt = true;
+          if (e.broke) { const theirs = game.mp.nameOf(e.mineOf), what = itemName(e.item).toLowerCase(); if (e.broke === state.me) say(`${theirs}'s ${what} is down.`, { tone: 'good', ms: 5000 }); else if (e.mineOf === state.me) say(`${game.mp.nameOf(e.broke)} has broken down my ${what}.`, { tone: 'bad', ms: 7000 }); break; }
           const mine = `The ${itemName(e.item).toLowerCase()} is down`;
           say(e.by === 'dogs' ? 'The dogs got into the coop, and all the hens are gone.' : `${mine}${e.loot?.length ? ", and they've taken everything that was in it" : ''}.`, { tone: 'bad', ms: 6000 });
           break;

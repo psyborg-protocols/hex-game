@@ -36,7 +36,7 @@ import { chime } from './chime.js';
 /** Everybody in the world with you, and where they are in their day. */
 function friendsLine(mp) {
   const rows = mp?.rows() || [];
-  return rows.length ? `<div class="hud-roster">${rows.map(r => `<div class="who${r.resting ? ' waiting' : ''}"><i class="pip" style="--pip:${r.color.cloak.l};--pip-edge:${r.color.cloak.o}"></i><span>${escapeHtml(r.name)}</span><span class="dim">${r.down ? 'down!' : r.when}</span></div>`).join('')}</div>` : '';
+  return rows.length ? `<div class="hud-roster">${rows.map(r => `<div class="who${r.resting ? ' waiting' : ''}"><i class="pip" style="--pip:${r.color.cloak.l};--pip-edge:${r.color.cloak.o}"></i><span>${escapeHtml(r.name)}</span><span class="dim">${r.down ? 'down!' : r.when}</span>${r.score != null ? `<b class="n" title="Points for camps burned">${r.score}</b>` : ''}</div>`).join('')}</div>` : '';
 }
 
 export class UI {

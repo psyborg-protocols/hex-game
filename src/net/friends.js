@@ -438,13 +438,14 @@ export class Friends {
     const { party } = this;
     if (!party) return [];
     const say = (turn, doing, p) => (p?.shaky ? 'connecting\u2026' : doing === 'asleep' ? 'asleep' : doing === 'done' ? 'waiting' : clockWords(turn));
-    return this.roster.map(p => { const me = p.id === this.me, c = party.cards[p.id]; return { id: p.id, name: me ? `${p.name} (you)` : p.name, color: cloakColor(p.color), when: me ? say(this.g.state.turn, party.doing) : say(c?.turn || 0, c?.doing, c), resting: me ? party.doing !== 'up' : c?.doing !== 'up', hp: me ? null : c ? c.hp / Math.max(1, c.maxHp) : 1, down: !!c?.down }; });
+    const scores = this.mode === 'race' ? party.scores() : null;
+    return this.roster.map(p => { const me = p.id === this.me, c = party.cards[p.id]; return { id: p.id, name: me ? `${p.name} (you)` : p.name, color: cloakColor(p.color), when: me ? say(this.g.state.turn, party.doing) : say(c?.turn || 0, c?.doing, c), resting: me ? party.doing !== 'up' : c?.doing !== 'up', hp: me ? null : c ? c.hp / Math.max(1, c.maxHp) : 1, down: !!c?.down, score: scores ? scores[p.id] || 0 : null }; });
   }
 
   // --------------------------------------------------------------- trading
 
   /** Somebody beside you whom you could trade with. */
-  beside() { const { party, g } = this; return party && !this.cutOff ? party.present.filter(p => !p.shaky && distance(p.q, p.r, g.player.q, g.player.r) <= 1 && p.doing !== 'asleep' && !p.down) : []; }
+  beside() { const { party, g } = this; return party && !this.cutOff ? party.present.filter(p => !p.shaky && distance(p.q, p.r, g.player.q, g.player.r) <= 1 && p.doing !== 'asleep' && !p.down && !(p.fight < 0)) : []; }
   toTrade(id, m) { this.party.tell(id, { t: 'trade', ...m }); }
   openTrade(withId) {
     if (['open', 'ready'].includes(this.trade?.status)) return;

@@ -434,6 +434,7 @@ export function spoilsOf(unit, rng, hides = () => 0) {
 /** Torch a camp whose guards are all down. */
 export function burnCamp(state, camp) {
   camp.feature.burned = true;
+  if (state.race) camp.feature.by = state.me;
   state.stats.campsBurned = (state.stats.campsBurned || 0) + 1;
   for (const u of state.units) if (u.home?.q === camp.q && u.home?.r === camp.r && u.mode === 'return') u.home = null;
   const gold = camp.feature.boss ? 40 : 16;

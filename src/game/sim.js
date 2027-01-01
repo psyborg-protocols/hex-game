@@ -12,7 +12,8 @@ import { neighbors, distance } from '../world/hexgrid.js';
 import { findPath, canStep, walkEffort, isBridged } from '../world/pathfinding.js';
 import { isWater } from '../world/tileset.js';
 import { farBank } from '../world/banks.js';
-import { createState, worldClock, dayOf, isFree, homes, TURNS_PER_DAY, DAY_TURNS, itemName, ITEMS } from './state.js';
+import { createState, worldClock, dayOf, isFree, homes, isMine, theirsAt, TURNS_PER_DAY, DAY_TURNS, itemName, ITEMS } from './state.js';
+import { destroyStructure } from './build.js';
 import { countItem, removeItem, addItem, walkOneStep, spend, canSpend, maxEnergy, lentCount } from './inventory.js';
 import { maxHp, weaponOf } from './gear.js';
 import { levelOf, learnGather, learnWork, firstTime } from './skills.js';
@@ -706,10 +707,28 @@ export class Sim {
     if (!raiders.campsLeft(this.map).length && !this.state.won) {
       this.state.won = true;
       this.state.wonOn = dayOf(this.state).day;
+      if (this.state.race) this.state.wonBy = this.world.party.winner();
       this.emit({ type: 'won' });
     }
     this.passAction(2);
     return { ok: true, gold };
+  }
+
+  /** In a race: somebody else's, and in my way. An hour's work at it, and what was in it is on the ground. */
+  breakDown(col) {
+    const theirs = theirsAt(this.state, col);
+    if (!theirs || this.state.fight || distance(col.q, col.r, this.player.q, this.player.r) > 1) return no('');
+    const f = col.feature, heavy = ['iron_axe', 'iron_hammer', 'stone_axe', 'stone_hammer', 'pickaxe'].some(id => countItem(this.state, id) > 0);
+    f.hp = (f.hp ?? 4) - (heavy ? 5 : 2);
+    this.emit({ type: 'ransack', q: col.q, r: col.r });
+    let down = null;
+    if (f.hp <= 0) {
+      down = destroyStructure(this.world, this.state, col);
+      if (down.loot.length) addDrop(this.state, col.q, col.r, { items: down.loot });
+      this.emit({ type: 'destroyed', item: down.item, q: col.q, r: col.r, mineOf: theirs.by, broke: this.state.me });
+    }
+    this.passAction(3);
+    return { ok: true, down: !!down };
   }
 
   // ----------------------------------------------------------------- nights
@@ -739,7 +758,7 @@ export class Sim {
 
   /** Where you come to: the nearest place that is yours, or the old camp. */
   wakeSpot() {
-    const mine = [...homes(this.state), ...this.state.built.filter(b => ['hearth', 'brick_furnace', 'shrine'].includes(b.item))]
+    const mine = [...homes(this.state), ...this.state.built.filter(b => ['hearth', 'brick_furnace', 'shrine'].includes(b.item) && isMine(this.state, b))]
       .map(b => ({ b, d: distance(b.q, b.r, this.player.q, this.player.r) })).sort((x, y) => x.d - y.d);
     for (const { b } of mine) {
       const c = [b, ...neighbors(b.q, b.r)].map(n => this.map.get(n.q, n.r))

@@ -6,6 +6,7 @@
     tests/together.html?n=2            how many
       &lag=150&drop=40                 a bad line: milliseconds, and about how often it breaks (seconds)
       &do=walk,fight,trade,night,raid,reload,pocket,leave   what to go through, in this order
+      &mode=race                       against each other (with do=walk,duel,night,reload)
       &seed=abcd                       the same world again
       &line=tab                        through the browser itself, where it may not connect directly
 
@@ -57,7 +58,7 @@ const [{ sharedSlice }, { neighbors, distance }, { isWater }, { makeUnit, campsL
 const sorted = v => (v && typeof v === 'object' ? (Array.isArray(v) ? v.map(sorted) : Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])]))) : v);
 const SCREEN = new Set(['leg', 'hitAt', 'swungAt']);
 function world(i) {
-  const s = sharedSlice(st(i), 'coop');
+  const s = sharedSlice(st(i), q.get('mode') || 'coop');
   const o = { cols: Object.fromEntries([...game(i).map].map(c => [`${c.q},${c.r}`, { h: c.h, t: c.terrain, f: c.feature }])) };
   for (const [k, v] of Object.entries(s)) o[k] = Array.isArray(v) ? Object.fromEntries(v.map((x, j) => [x.id ?? (x.item ? `${x.item}${x.q},${x.r}` : j), x])) : v;
   return sorted(JSON.parse(JSON.stringify(o, (k, v) => (SCREEN.has(k) ? undefined : v))));
@@ -187,6 +188,35 @@ const SCENES = {
     await same('after the raid');
   },
 
+  async duel() {
+    say('-- two of them fight each other, by the buttons');
+    closePanels();
+    const [a, b] = here(), pa = game(a).player, pb = game(b).player;
+    for (const s of [st(a), st(b)]) { s.hp = 10; s.units.length = 0; s.animals.length = 0; }
+    const beside = neighbors(pa.q, pa.r).map(n => game(a).map.get(n.q, n.r)).find(c => c && !isWater(c.terrain) && Math.abs(c.h - game(a).map.get(pa.q, pa.r).h) < 2);
+    pb.stop(); pb.q = beside.q; pb.r = beside.r;
+    const press = (i, re) => { const x = [...frames[i].contentDocument.querySelectorAll('.context-button, #fight-bar button')].find(e => re.test(e.textContent)); if (x) x.click(); return x; };
+    game(a).ui.selectedId = `duel:${mp(b).me}`;
+    await till(() => mp(a).party.duels && !mp(a).party.duels.why(mp(b).me), 'the two of them side by side');
+    game(a).mp.party.duels.open(mp(b).me); game(a).flush();
+    await till(() => mp(b).party.duels.cur, 'the other to be in it');
+    let rounds = 0, slowest = 0, at = Date.now();
+    const moves = [/^\s*Strike/, /^\s*Lunge/, /^\s*Guard/];
+    await play(() => {
+      const ca = mp(a).party.duels.cur, cb = mp(b).party.duels.cur;
+      if (!ca && !cb) return true;
+      if (ca && cb && ca.n > rounds) { rounds = ca.n; slowest = Math.max(slowest, Date.now() - at); at = Date.now(); }
+      if (ca && !ca.move) press(a, moves[Math.floor(Math.random() * 3)]);
+      if (cb && !cb.move) press(b, moves[Math.floor(Math.random() * 3)]);
+      return false;
+    }, 60000, 120);
+    await sleep(600 + LAG * 3);
+    ok(st(a).stats.deaths + st(b).stats.deaths > 0 && !mp(a).party.duels.cur, `it ended after ${rounds} rounds, the slowest ${(slowest / 1000).toFixed(1)} s; ${st(a).stats.deaths ? NAMES[a] : ''} ${st(b).stats.deaths ? NAMES[b] : ''} fell`);
+    await same('after that');
+    await sleep(700);
+    fightAny();
+  },
+
   async trade() {
     say('-- two of them trade');
     closePanels();
@@ -272,6 +302,8 @@ try {
   // As anybody would: the menu, the name, the button.
   game(0).ui.openPanel('friends');
   const d0 = frames[0].contentDocument;
+  d0.querySelector('#mp-name').value = NAMES[0];
+  if (q.get('mode')) d0.querySelector(`[name=mp-mode][value=${q.get('mode')}]`).click();
   d0.querySelector('#mp-name').value = NAMES[0];
   d0.querySelector('#mp-host').click();
   const link = await till(() => d0.querySelector('#mp-link')?.value, 'the world to open');

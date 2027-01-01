@@ -33,6 +33,7 @@ import { burnFires } from './fires.js';
 import { farmDawn } from './farm.js';
 import { maxHp } from './gear.js';
 import * as fight from './fight.js';
+import { Duels } from './duel.js';
 
 const LAST = TURNS_PER_DAY - 1;
 /** How far ahead of the slowest of you the night of a raid lets you get. */
@@ -51,7 +52,7 @@ const FIGHTING = ['hp', 'down', 'inventory', 'worn', 'grades', 'ways', 'skills',
 /** What the others should see of what happens. */
 const PUBLIC = new Set(['moved', 'hit', 'hurt', 'allyHurt', 'miss', 'stone', 'arrow', 'stun', 'pushed', 'splash', 'call', 'fell', 'clash', 'ransack', 'destroyed', 'villageRaided', 'rooted', 'crows', 'keptOff', 'handBrought', 'handHungry', 'fireOut', 'cracked', 'smokedOut', 'campBurned', 'won', 'omen', 'raid', 'held', 'dawn', 'feast', 'signal', 'step', 'place', 'helped', 'down', 'fellDown', 'fighterLeft']);
 /** What takes time, and so waits when your day is used up. */
-const TAKES_TIME = ['wait', 'arrive', 'sit', 'prospect', 'harvest', 'catchSwarm', 'sharpen', 'shake', 'craft', 'build', 'pitchTent', 'leaveCart', 'takeCart', 'packTent', 'mend', 'lime', 'feedFire', 'workField', 'sowHere', 'takeWaiting', 'feedHens', 'mendPlace', 'enterPlace', 'favour', 'lesson', 'heal', 'startShift', 'takeFerry', 'takeWayBack', 'hunt', 'burn'];
+const TAKES_TIME = ['wait', 'arrive', 'sit', 'prospect', 'harvest', 'catchSwarm', 'sharpen', 'shake', 'craft', 'build', 'pitchTent', 'leaveCart', 'takeCart', 'packTent', 'mend', 'lime', 'feedFire', 'workField', 'sowHere', 'takeWaiting', 'feedHens', 'mendPlace', 'enterPlace', 'favour', 'lesson', 'heal', 'startShift', 'takeFerry', 'takeWayBack', 'hunt', 'burn', 'breakDown'];
 
 /** Out of a snapshot: the world as the host has it, and you in it. */
 export function stepInto(snap) {
@@ -106,8 +107,11 @@ export class Party {
     const base = (me.seat || 0) * 1e6;
     for (const k of ['unitSeq', 'dropSeq', 'fightSeq']) state[k] = Math.max(state[k] || 0, base);
     // Not part of a saved game.
-    for (const [k, v] of [['me', me.id], ['party', this.cards]]) Object.defineProperty(state, k, { value: v, enumerable: false, configurable: true, writable: true });
+    for (const [k, v] of [['me', me.id], ['party', this.cards], ['race', mode === 'race']]) Object.defineProperty(state, k, { value: v, enumerable: false, configurable: true, writable: true });
     world.party = this;
+    this.duels = mode === 'race' ? new Duels(this) : null;
+    // What stood here before the race is the host's, who built it.
+    if (mode === 'race' && this.isHost) for (const b of state.built) b.by ||= me.id;
     this.undo = [];
     for (const verb of TAKES_TIME) {
       const was = sim[verb];
@@ -134,6 +138,8 @@ export class Party {
     delete state.busy;
     delete state.me;
     delete state.party;
+    delete state.race;
+    for (const b of state.built) delete b.by;
     delete world.party;
     for (const u of state.units) delete u.leader;
   }
@@ -180,6 +186,7 @@ export class Party {
       case 'dawn': return this.onDawn(m.turn);
       case 'without': this.skipped = new Set(m.ids); return undefined;
       case 'personal': return this.onPersonal(m.from, m);
+      case 'duel': return this.duels?.on(m);
       default: return this.onSay(m);
     }
   }
@@ -209,6 +216,18 @@ export class Party {
   }
 
   get present() { return Object.values(this.cards).filter(p => !p.away); }
+  /** In a race: how many camps each of you has burned. The Warlord's counts for two. */
+  scores() {
+    const out = { [this.me]: 0 };
+    for (const c of this.sim.map) if (c.feature?.type === 'camp' && c.feature.burned && c.feature.by) out[c.feature.by] = (out[c.feature.by] || 0) + (c.feature.boss ? 2 : 1);
+    return out;
+  }
+  /** Who has it, at the end: the most camps, and if that is a tie, whoever burned the Warlord's. */
+  winner() {
+    const s = this.scores(), most = Math.max(...Object.values(s)), top = Object.keys(s).filter(id => s[id] === most);
+    const hold = [...this.sim.map].find(c => c.feature?.boss && c.feature.by)?.feature.by;
+    return top.length > 1 && top.includes(hold) ? hold : top[0];
+  }
   nameOf(id) { return id === this.me ? 'You' : this.cards[id]?.name || 'Somebody'; }
 
   /** How my own day is going: 'up', 'asleep', or 'done' with it. */
@@ -222,7 +241,7 @@ export class Party {
 
   at() {
     const { state, player } = this;
-    return { q: player.q, r: player.r, turn: state.turn, doing: this.doing, hp: state.hp, maxHp: maxHp(state), down: !!state.down, fight: state.fight?.id || 0, levels: Object.values(state.skills).reduce((n, s) => n + s.level, 0), idle: this.now() - this.touched > IDLE_MS };
+    return { q: player.q, r: player.r, turn: state.turn, doing: this.doing, hp: state.hp, maxHp: maxHp(state), down: !!state.down, fight: state.fight?.id || (this.duels?.cur ? -1 : 0), hand: state.worn?.hand || null, levels: Object.values(state.skills).reduce((n, s) => n + s.level, 0), idle: this.now() - this.touched > IDLE_MS };
   }
   /** Say where I am, if it has changed or it is a while since I did. `look` is for the eye only (net/). */
   sayWhere(look = null, force = false) {
@@ -658,6 +677,7 @@ export class Party {
       this.settleRound(f);
     }
     if (!f && !sim.asleep && !state.down) this.joinNear();
+    this.duels?.tick();
     this.flush();
   }
 

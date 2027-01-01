@@ -7,7 +7,7 @@
 // go and find more? Better food packs more energy into each slot.
 
 import { ITEMS, DISHES } from '../../data/game_data.js';
-import { isFree, BASE_SLOTS, BASE_MAX_ENERGY, WORN_SLOTS, createWorn, hasBuilt, fatigueOf, FATIGUE, dayOf } from './state.js';
+import { isFree, BASE_SLOTS, BASE_MAX_ENERGY, WORN_SLOTS, createWorn, hasBuilt, fatigueOf, FATIGUE, dayOf, isMine } from './state.js';
 
 export const MAX_BITES_PER_TURN = 1;
 
@@ -420,7 +420,7 @@ const ROOF_REST = { house: 8, hut: 6, cave: 4, tent_set: 2 };
 /** Max energy when well rested. */
 export function restedMaxEnergy(state) {
   let roof = 0;
-  for (const b of state.built || []) roof = Math.max(roof, ROOF_REST[b.item] || 0);
+  for (const b of state.built || []) if (isMine(state, b)) roof = Math.max(roof, ROOF_REST[b.item] || 0);
   return BASE_MAX_ENERGY + roof;
 }
 
