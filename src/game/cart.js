@@ -98,7 +98,7 @@ export function cartsAtNight(world, state, player, rng) {
   if (!about) return;
   for (const b of state.built.filter(x => x.item === 'cart_set')) {
     const col = world.map.get(b.q, b.r);
-    if (!col?.feature?.stash?.some(Boolean) || distance(b.q, b.r, player.q, player.r) <= 2 || !cartExposed(state, b)) continue;
+    if (!col?.feature?.stash?.some(Boolean) || (world.party ? world.party.closest(b) : distance(b.q, b.r, player.q, player.r)) <= 2 || !cartExposed(state, b)) continue;
     if (rng.next() >= about) continue;
     const camp = campsLeft(world.map).sort((x, y) => distance(x.q, x.r, b.q, b.r) - distance(y.q, y.r, b.q, b.r))[0];
     const loot = camp && rifleStash(col.feature.stash);

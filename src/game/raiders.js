@@ -108,7 +108,9 @@ export function garrisonCamps(map, state) {
 }
 
 /** Left alone, a camp grows. */
-function growCamps(map, state, moon) {
+function growCamps(map, state, moon, players = 1) {
+  // With friends, one more at each fire for every one of you.
+  if (moon > 1 && players > 1) for (const camp of campsLeft(map)) { const n = guardsAt(state, camp); if (n && n < Math.min(7, (camp.feature.boss ? HOLD : GARRISON).length + players - 1)) addGuard(map, state, camp, 'raider'); }
   if (moon <= 1 || (moon - 1) % T.campGrowsEvery) return;
   for (const camp of campsLeft(map)) {
     if (guardsAt(state, camp) >= 7) continue;
@@ -130,8 +132,9 @@ export function ensureRaidState(state) {
  * four, five, seven, and eight at most; a slinger for every three, a brute for every
  * four from the second moon. Each camp burned takes a quarter off it.
  */
-export function raidBand(moon, burned = 0) {
-  const size = Math.max(1, Math.round(Math.min(T.raidMost, T.raidBase + T.raidPerMoon * moon) * Math.max(0.25, 1 - 0.25 * burned)));
+export function raidBand(moon, burned = 0, players = 1) {
+  // With friends, a third more for each of them.
+  const size = Math.max(1, Math.min(12, Math.round(Math.min(T.raidMost, T.raidBase + T.raidPerMoon * moon) * Math.max(0.25, 1 - 0.25 * burned) * (1 + 0.3 * (players - 1)))));
   const band = Array(size).fill('raider');
   const slingers = moon >= 2 ? Math.floor(size / 3) : 0;
   const brutes = moon >= 2 ? Math.floor(size / 4) : 0;
@@ -188,7 +191,7 @@ export function tickSchedule(world, state, events, rng) {
       endNight(state, raid, events, 'dawn');
     }
     Object.assign(raid, freshRaid(m.moon));
-    growCamps(map, state, m.moon);
+    growCamps(map, state, m.moon, world.party ? world.party.present.length + 1 : 1);
   }
 
   const camps = campsLeft(map).filter(c => !c.feature.boss);
@@ -204,7 +207,7 @@ export function tickSchedule(world, state, events, rng) {
     const from = sources[Math.floor(rng.next() * sources.length)];
     raid.from = { q: from.q, r: from.r, name: from.feature.name };
     raid.target = chooseTarget(map, state, from, rng);
-    raid.band = raidBand(m.moon, allCamps(map).length - campsLeft(map).length);
+    raid.band = raidBand(m.moon, allCamps(map).length - campsLeft(map).length, world.party ? world.party.present.length + 1 : 1);
     raid.stage = 'omen';
     raid.routeAt = 0;
     raid.startAt = m.duskAt + Math.floor(rng.next() * 3);
@@ -306,16 +309,17 @@ export function hack(world, state, u, col, events, dmg = KINDS[u.kind].hack) {
 /**
  * A turn of everyone who is not fighting you just now.
  * @param stop  (unit) => boolean: near enough to you that beats should take over
+ * @param opts  with friends: `mine`, which of them go by your hours, and not to turn the moon
  */
-export function stepRaiders(world, state, player, events, rng, stop = () => false) {
+export function stepRaiders(world, state, player, events, rng, stop = () => false, { mine = () => true, schedule = true } = {}) {
   const { map } = world;
-  tickSchedule(world, state, events, rng);
+  if (schedule) tickSchedule(world, state, events, rng);
   for (const u of [...state.units]) {
-    if (!alive(u) || u.engaged) continue;
+    if (!alive(u) || u.engaged || !mine(u)) continue;
     u.bashing = null;
     // A thief nobody is fighting has gone, with whatever is still in his hands.
     if (u.mode === 'thief') { u.hp = 0; u.gone = true; events.push({ type: 'gotAway', unit: u }); continue; }
-    if (u.faction === 'ally') { stepFighter(map, state, player, u, events); continue; }
+    if (u.faction === 'ally') { stepFighter(map, state, world.party?.leaderOf(u) || player, u, events); continue; }
     if (u.mode === 'guard') {
       if (u.home && distance(u.q, u.r, u.home.q, u.home.r) > 2) moved(events, u, march(map, state, u, besideHex(map, u, u.home), T.foeHexesPerTurn));
       continue;
@@ -346,8 +350,8 @@ export function stepRaiders(world, state, player, events, rng, stop = () => fals
     if (u.target.kind === 'village') pillage(state, u, map.get(u.target.q, u.target.r), events);
     else hack(world, state, u, map.get(u.target.q, u.target.r), events);
   }
-  clashes(world, state, player, events);
-  towers(state, events);
+  clashes(world, state, player, events, mine);
+  towers(state, events, 2, mine);
   sweepUnits(state);
 }
 
@@ -369,10 +373,10 @@ function pillage(state, u, col, events) {
 }
 
 /** Watchtowers loose an arrow a turn at the nearest raider in range. */
-export function towers(state, events, dmg = 2) {
+export function towers(state, events, dmg = 2, mine = () => true) {
   for (const b of state.built) {
     if (b.item !== 'watchtower') continue;
-    const foe = hostiles(state).map(u => ({ u, d: distance(u.q, u.r, b.q, b.r) })).filter(x => x.d <= TOWER_RANGE).sort((a, c) => a.d - c.d)[0];
+    const foe = hostiles(state).filter(mine).map(u => ({ u, d: distance(u.q, u.r, b.q, b.r) })).filter(x => x.d <= TOWER_RANGE).sort((a, c) => a.d - c.d)[0];
     if (!foe) continue;
     foe.u.hp -= dmg;
     events.push({ type: 'arrow', from: { q: b.q, r: b.r }, id: foe.u.id, to: { q: foe.u.q, r: foe.u.r }, dmg });
@@ -403,7 +407,7 @@ export function answerSignal(world, state, player, trusting) {
 }
 export function muster(world, state, at, n, days = 1) {
   const spots = standingRoom(world.map, at, n, new Set([...occupied(state), key(at.q, at.r)]));
-  for (const s of spots) state.units.push(makeUnit('militia', 'ally', s, { mode: 'follow', until: worldClock(state) + days * TURNS_PER_DAY }, state));
+  for (const s of spots) state.units.push(makeUnit('militia', 'ally', s, { mode: 'follow', until: worldClock(state) + days * TURNS_PER_DAY, ...(state.me ? { leader: state.me } : {}) }, state));
   return spots.length;
 }
 

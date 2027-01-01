@@ -105,7 +105,17 @@ export function advanceTurn(world, state, player, ctx = {}) {
 
   const events = [];
   let changed = [];
-  if (world?.map) {
+  if (world?.map && world.party) {
+    // With friends: what is near you goes by your hours, and the rest is party.js's to see to.
+    changed.push(...growCrops(world, state));
+    if (becameDawn) shrines(world, state, events);
+    const mine = world.party.mine(player);
+    stepAnimals(world, state, player, events, rng, { stop: ctx.stop, sleeping: ctx.sleeping, mine, rounds: false });
+    stepRaiders(world, state, player, events, rng, ctx.stop, { mine, schedule: false });
+    const lapsed = checkErrandDeadline(state);
+    if (lapsed) events.push({ type: 'errandLapsed', errand: lapsed });
+    for (const h of checkHired(state, world.map)) events.push({ type: 'hireLapsed', hired: h });
+  } else if (world?.map) {
     changed.push(...growCrops(world, state));
     changed.push(...burnFires(world, state, events));
     if (becameDawn) { changed.push(...farmDawn(world, state, events, rng)); shrines(world, state, events); }
@@ -144,6 +154,8 @@ export function addTurnProgress(world, state, player, delta, ctx = {}) {
   state.turnProgress = Math.max(0, (state.turnProgress || 0) + delta);
   const turns = [];
   while (state.turnProgress >= 1 - 1e-9) {
+    // With friends, morning waits for everybody (party.js). Until then this hour is spent and the next has not come.
+    if (world.party && !world.party.mayPass(state)) { state.turnProgress = 1; break; }
     state.turnProgress = Math.max(0, state.turnProgress - 1);
     const t = advanceTurn(world, state, player, ctx);
     turns.push(t);

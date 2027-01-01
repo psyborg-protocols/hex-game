@@ -148,6 +148,7 @@ export function engage(world, state, player, list, { surprise = false } = {}) {
     state.fightSeq = (state.fightSeq || 0) + 1;
     state.fight = { id: state.fightSeq, beat: 0, since: 0, chase: 0, startedAt: worldClock(state) };
     state.reload = 0;
+    world.party?.opened(state.fight);
   }
   for (const u of list) { u.engaged = state.fight.id; u.open = surprise; u.intent = null; u.idle = 0; }
   if (fresh) events.push({ type: 'fight', foes: list.map(u => u.id), surprise });
@@ -178,6 +179,7 @@ export function endFight(state) {
 const freeFor = (map, side, at, u) => {
   if (side.some(m => same(at, m.player))) return false;
   const { state } = side[0];
+  if (friendAt(state, at)) return false;
   const all = [...state.units, ...(state.animals || [])];
   return !all.some(o => o !== u && alive(o) && same(o, at)) && !map.get(at.q, at.r)?.feature?.wall;
 };
@@ -432,10 +434,15 @@ export function options(world, state, player) {
       out.push({ do: 'throw', id: u.id, q: u.q, r: u.r, dmg, kills: dmg >= u.hp, risk: risk(player, { without: dmg >= u.hp ? u.id : null }) });
     }
   }
+  // Somebody of yours is down beside you: a hand up is your beat.
+  for (const f of fallenBeside(state, player)) out.push({ do: 'help', who: f.id, q: f.q, r: f.r, risk: risk(player) });
   out.push({ do: 'guard', risk: risk(player, { guard: true }) });
   out.push({ do: 'wait', risk: risk(player) });
   return out;
 }
+
+/** Friends who have gone down in this fight, within reach. */
+const fallenBeside = (state, at) => (state.fight?.down || []).map(id => state.party?.[id]).filter(p => p && !p.away && distance(p.q, p.r, at.q, at.r) <= 1);
 
 // ----------------------------------------------------------------- one beat
 
@@ -480,6 +487,9 @@ export function act(world, state, player, a, rng) {
       const wore = useTool(state, w.id, rng, 0.5);
       if (wore) events.push(wore.dull ? { type: 'dulled', who: state.me, item: w.id } : { type: 'broke', who: state.me, item: w.id, left: wore.left });
     }
+  } else if (a.do === 'help') {
+    if (!fallenBeside(state, player).some(p => p.id === a.who) || !world.party?.helpUp(a.who)) return { ok: false, events, message: "I can't reach them." };
+    events.push({ type: 'helped', who: a.who, by: state.me });
   } else if (a.do === 'guard') guard = true;
   state.stance = { guard, shield: guard && hasShield(state), riposte: guard ? w.riposte || 0 : 0, brace: guard ? w.brace || 0 : 0, reach: w.reach || 1 };
   return { ok: true, events };
@@ -500,7 +510,7 @@ export function answer(world, f, side, rng, events = []) {
   }
   f.beat += 1;
   for (const m of side) {
-    if (!countItem(m.state, 'dog') || f.beat % 2) continue;
+    if (!countItem(m.state, 'dog') || f.beat % 2 || m.state.hp <= 0) continue;
     const { player } = m;
     const foe = foes(state).filter(u => distance(u.q, u.r, player.q, player.r) <= 3).sort((x, y) => x.hp - y.hp)[0];
     if (foe) { hurtFoe(m.state, foe, 1, events, 'dog'); const { dog } = m.state; if (dog) { dog.q = player.q; dog.r = player.r; dog.bite = { q: foe.q, r: foe.r }; } }
@@ -556,7 +566,7 @@ export function answer(world, f, side, rng, events = []) {
 
   state.units = state.units.filter(alive);
   state.animals = (state.animals || []).filter(alive);
-  for (const m of side) if (m.state.hp <= 0) events.push({ type: 'down', who: m.state.me });
+  for (const m of side) if (m.state.hp <= 0 && !m.state.down) { if (world.party) m.state.down = true; events.push({ type: 'down', who: m.state.me }); }
   if (!up.length) { endFight(state); return { ok: true, events, turn: false }; }
   if (!foes(state).length) { endFight(state); events.push({ type: 'fightOver' }); }
   else planAll(world, up);

@@ -116,15 +116,15 @@ export const deerNear = (state, at, n) => (state.animals || []).filter(a => a.ki
 // ------------------------------------------------------------- each turn
 
 /** A turn of the wild things that are not at your throat. */
-export function stepAnimals(world, state, player, events, rng, { stop = () => false, sleeping = false } = {}) {
+export function stepAnimals(world, state, player, events, rng, { stop = () => false, sleeping = false, mine = () => true, rounds = true } = {}) {
   const { map } = world;
   const night = isNight(state);
   const turnInDay = dayOf(state).turnInDay;
-  if (turnInDay === 13) nightVisitors(map, state, events, rng);
+  if (rounds && turnInDay === 13) nightVisitors(map, state, events, rng);
   if (night && !sleeping) prowlers(map, state, player, events, rng);
 
   for (const a of [...state.animals]) {
-    if (!alive(a) || a.engaged) continue;
+    if (!alive(a) || a.engaged || !mine(a)) continue;
     if (a.kind === 'deer') { if (rng.next() < 0.35) moved(events, a, ambles(map, a, rng, c => isEdge(map, c) || wooded(c))); continue; }
     if (a.kind === 'bear') { smokeOut(world, state, a, events); continue; }
     if (a.leaving || (!night && a.kind === 'wild_dog')) { a.hp = 0; a.gone = true; continue; }
@@ -141,7 +141,7 @@ export function stepAnimals(world, state, player, events, rng, { stop = () => fa
   }
   state.animals = state.animals.filter(alive);
   // The woods fill up again, slowly.
-  if (turnInDay === 0) {
+  if (rounds && turnInDay === 0) {
     for (const [kind, most] of [['deer', DEER], ['boar', BOAR]]) {
       if (state.animals.filter(a => a.kind === kind).length >= most || rng.next() > 0.5) continue;
       const cells = [...map].filter(c => (kind === 'deer' ? isEdge(map, c) : wooded(c)) && dry(c) && distance(c.q, c.r, player.q, player.r) > 10);

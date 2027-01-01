@@ -112,6 +112,8 @@ function restUntilDawn(world, state, player, ctx, rng, goldSpent, passedOut = fa
 
   function step() {
     if (result) return { done: true, result };
+    // With friends, the morning is everybody's (party.js): you sleep on until they are done too.
+    if (world.party && !world.party.mayPass(state)) return { done: false, waiting: true };
     const turn = advanceTurn(world, state, player, { sleeping: true, rng });
     slept += 1;
     changed.push(...turn.changed);

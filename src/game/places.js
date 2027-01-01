@@ -93,6 +93,19 @@ export function finishPlace(world, state, col) {
   return { ok: true, message: p.done, gained, revealed, column: col, mindLevels: levels, place: p.id };
 }
 
+/** With friends: one of you has put it right, and what there is to understand or to see from it is there for all. */
+export function alsoMine(world, state, id) {
+  const p = PLACES[id], col = [...world.map].find(c => c.feature?.type === 'place' && c.feature.place === id);
+  if (!p || !col || state.mind.places[id] === 'done') return null;
+  state.mind.places[id] = 'done';
+  let levels = [], revealed = [];
+  if (id === 'standing_stones') { state.extraInsights = (state.extraInsights || 0) + 1; levels = addXp(state, 'mind', 10); }
+  if (id === 'lost_garden') levels = addXp(state, 'mind', 6);
+  if (id === 'old_tower') revealed = revealAround(world.map, state, col.q, col.r, 9);
+  answer(state, `place:${id}`, p.done);
+  return { levels, revealed };
+}
+
 /** How far off you notice one: further, if it stands above you. */
 const NOTICE = 5;
 const NOTICE_HIGH = 9;

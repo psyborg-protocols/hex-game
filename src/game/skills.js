@@ -36,6 +36,8 @@ export function wantsBreadth(state, skill) {
   return s.xp >= xpToNext(s.level, skill) && short > 0 ? short : 0;
 }
 
+const lagging = state => { const mine = Object.values(state.skills).reduce((n, s) => n + s.level, 0); return Object.values(state.party).some(p => !p.away && p.levels >= mine + 3); };
+
 /**
  * Award xp, rolling over as many levels as it earns.
  * @returns {number[]} the levels reached, for the UI to announce.
@@ -44,6 +46,8 @@ export function addXp(state, skill, xp) {
   const s = state.skills[skill];
   if (!s) return [];
   const gained = [];
+  // Somebody who came late learns quicker beside friends who know more, until they have caught up.
+  if (state.party && lagging(state)) xp *= 1.5;
   s.xp += xp || 0;
   while (s.level < MAX_LEVEL && s.xp >= xpToNext(s.level, skill)
     && worksIn(state, skill) >= worksForNext(s.level, skill)) {

@@ -22,14 +22,15 @@ export const MOST_EXTRA = 3;
 
 const near = (u, at, n) => distance(u.q, u.r, at.q, at.r) <= n;
 export const fighters = state => (state.units || []).filter(u => u.kind === 'militia' && u.hp > 0);
-export const following = state => fighters(state).filter(u => !u.post);
+/** Those who walk with you. Somebody else's walk with them. */
+export const following = state => fighters(state).filter(u => !u.post && (!u.leader || u.leader === state.me));
 /** Hours until the first of these goes home. */
 export const hoursLeft = (state, who = fighters(state)) => (who.length ? Math.max(0, Math.min(...who.map(u => u.until)) - worldClock(state)) : 0);
 
 /** Those who walk with you, and those at each place: [{ post, who, hours, near }]. */
 export function companies(state, player) {
   const by = new Map();
-  for (const u of fighters(state)) { const k = u.post ? `${u.post.q},${u.post.r}` : ''; (by.get(k) || by.set(k, []).get(k)).push(u); }
+  for (const u of fighters(state)) { if (!u.post && u.leader && u.leader !== state.me) continue; const k = u.post ? `${u.post.q},${u.post.r}` : ''; (by.get(k) || by.set(k, []).get(k)).push(u); }
   return [...by].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, who]) => ({ post: who[0].post || null, who, hours: hoursLeft(state, who), near: who.some(u => near(u, player, SPEAK_RANGE)) }));
 }
 
@@ -52,7 +53,7 @@ export function station(state, at, n = Infinity) {
 export function recall(state, player, post) {
   const who = fighters(state).filter(u => u.post && (!post || (u.post.q === post.q && u.post.r === post.r)));
   if (!who.some(u => near(u, player, SPEAK_RANGE))) return 0;
-  for (const u of who) delete u.post;
+  for (const u of who) { delete u.post; if (state.me) u.leader = state.me; }
   return who.length;
 }
 
@@ -103,8 +104,8 @@ export function stepFighter(map, state, player, u, events) {
 export const beset = (state, f) => fighters(state).some(u => distance(u.q, u.r, f.q, f.r) <= 1);
 
 /** Blows traded this hour wherever you are not in it. Both sides strike at once. */
-export function clashes(world, state, player, events) {
-  const theirs = abroad(state).filter(f => !f.engaged), mine = fighters(state);
+export function clashes(world, state, player, events, ours = () => true) {
+  const theirs = abroad(state).filter(f => !f.engaged && ours(f)), mine = fighters(state);
   if (!theirs.length || !mine.length) return;
   const weakest = list => list.sort((a, b) => a.hp - b.hp || a.id - b.id)[0];
   const blows = [];

@@ -118,14 +118,40 @@ export class Sim {
   /** Has anything seen you? Then it is a fight. */
   watch() {
     const { world, state, player } = this;
+    // With friends, whoever settles the fight sees to who joins it.
+    if (world.party && (state.fight || this.asleep)) return !!state.fight;
     const seen = fight.noticing(world, state, player);
-    if (!seen.length) return !!state.fight;
+    if (!seen.length) return !!state.fight || !!world.party?.joinNear();
     for (const e of fight.engage(world, state, player, seen)) this.emit(e);
     return true;
   }
 
-  passMove(share = 1) { return this.settle(spendMoveStep(this.world, this.state, this.player, this.turnCtx(), share)); }
+  passMove(share = 1) { return this.settle(spendMoveStep(this.world, this.state, this.player, this.turnCtx(), share)) || !!this.world.party?.held; }
   passAction(cost = 1) { return this.settle(spendAction(this.world, this.state, this.player, cost, this.turnCtx())); }
+  /** With friends: the hour I was held back from may come now (party.js). */
+  passHeld() { if (this.state.turnProgress >= 1) this.settle(addTurnProgress(this.world, this.state, this.player, 0, this.turnCtx())); }
+  /** With friends: morning came while I was nowhere near done. I slept where I was, and no harm came of it. */
+  overtaken(last) {
+    const { state, world, player } = this;
+    state.turn = Math.max(state.turn, last);
+    state.turnProgress = 0;
+    state.sleptNight = dayOf(state).day;
+    const t = advanceTurn(world, state, player, { sleeping: true, rng: this.rng });
+    state.energy = Math.max(state.energy, Math.round(maxEnergy(state) * 0.8));
+    this.emit({ type: 'overtaken' });
+    this.settle([t]);
+  }
+  /** With friends: what happened where somebody else was. */
+  others(events, from) {
+    const { state } = this;
+    for (const e of events) {
+      e.other = from;
+      if (['omen', 'held', 'dawn'].includes(e.type)) { if (e.type !== 'omen' && !e.lost) state.stats.nightsHeld = (state.stats.nightsHeld || 0) + 1; this.happened(e); continue; }
+      if (e.type === 'place' && this.world.party?.mode !== 'race') e.mine = places.alsoMine(this.world, state, e.place);
+      if (e.type === 'campBurned') answer(state, `camp:${e.q},${e.r}`, 'We burned it down.');
+      this.emit(e);
+    }
+  }
   /** Wait a turn, or several, until something happens. */
   wait(n = 1) {
     for (let i = 0; i < n; i++) if (this.settle(addTurnProgress(this.world, this.state, this.player, 1, { ...this.turnCtx(), resting: true }))) return { ok: true, stopped: true };
@@ -584,13 +610,18 @@ export class Sim {
 
   fightOptions() { return this.state.fight ? fight.options(this.world, this.state, this.player) : []; }
   act(a) {
+    if (this.world.party) return this.world.party.act(a);
     const res = fight.beat(this.world, this.state, this.player, a, this.rng);
     if (!res.ok) return res;
     this.fought(res);
     return res;
   }
   fought(res) {
+    const { party } = this.world;
     for (const e of res.events) {
+      // With friends, what somebody did is theirs to see to: the loot, and what they learnt by it.
+      const mine = !party || (e.who ? e.who === this.state.me : !res.remote);
+      if (!mine) { this.emit(e); continue; }
       if (e.type === 'fell') this.felled(e);
       if (e.type === 'gotAway') this.gotAway(e);
       // Two of these, in no more than a shirt, and you start to think about it (thoughts.js).
@@ -598,8 +629,9 @@ export class Sim {
       if (e.type === 'letGo') addDrop(this.state, e.q, e.r, { gold: e.gold, items: e.items });
       this.emit(e);
     }
-    if (this.state.hp <= 0) { this.fall(); return; }
-    if (res.turn) this.settle([advanceTurn(this.world, this.state, this.player, this.turnCtx())]);
+    // Down, but a friend is still up: that is not the end of it (party.js).
+    if (party ? res.fell || (this.state.hp <= 0 && !(this.state.fight?.members.length > 1)) : this.state.hp <= 0) { this.fall(); return; }
+    if (res.turn && !this.state.down && (!party || party.mayPass(this.state))) this.settle([advanceTurn(this.world, this.state, this.player, this.turnCtx())]);
   }
   /** Strike first, at somebody who has not seen you. */
   surprise(id, how = 'strike') {
@@ -684,8 +716,13 @@ export class Sim {
 
   canSleep() { return sleep.canSleep(this.map, this.state, this.player); }
   /** Lie down. The browser steps it a turn at a time; nightOver() settles what came of it. */
-  lieDown(passedOut = false) { return (passedOut ? sleep.beginPassOut : sleep.beginSleep)(this.world, this.state, this.player, { rng: this.rng }); }
+  lieDown(passedOut = false) {
+    const n = (passedOut ? sleep.beginPassOut : sleep.beginSleep)(this.world, this.state, this.player, { rng: this.rng });
+    this.asleep = n.ok;
+    return n;
+  }
   nightOver(result) {
+    this.asleep = false;
     for (const e of result.events) this.happened(e);
     if (result.cold) this.state.stats.coldNights = (this.state.stats.coldNights || 0) + 1;
     if (result.changed.length) this.emit({ type: 'art', columns: result.changed });
@@ -718,6 +755,8 @@ export class Sim {
     this.fallen = true;
     const { state, player } = this;
     fight.endFight(state);
+    state.down = false;
+    const { party } = this.world;
     for (const a of state.animals) if (a.kind === 'wild_dog') a.leaving = true;
     const from = { q: player.q, r: player.r };
     const { lost, gold } = actions.penaltyOnDeath(state);
@@ -727,7 +766,9 @@ export class Sim {
     state.stats.deaths += 1;
     player.q = spot.q; player.r = spot.r;
     state.hp = Math.ceil(maxHp(state) / 2);
-    const left = TURNS_PER_DAY - (dayOf(state).turnInDay);
+    // With friends the day goes on without you, and you sleep out the rest of it.
+    if (party) { state.turn = party.last(); state.turnProgress = 0; }
+    const left = party ? 0 : TURNS_PER_DAY - (dayOf(state).turnInDay);
     for (let i = 0; i < left; i++) {
       const t = advanceTurn(this.world, state, player, { sleeping: true, rng: this.rng });
       for (const e of t.events) this.happened(e);
