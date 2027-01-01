@@ -31,6 +31,7 @@ import * as places from './places.js';
 import * as sleep from './sleep.js';
 import * as bandit from './bandit.js';
 import * as ways from './ways.js';
+import { walkOptsOf, leaveCart, takeCart, cartNear, cartNews } from './cart.js';
 import { KNIFE, hidesFrom, readyKnife, useTool, grindstone, isDull } from './ways.js';
 import { TUNING } from './tuning.js';
 import { note, answer } from './journal.js';
@@ -131,7 +132,7 @@ export class Sim {
 
   // -------------------------------------------------------------- walking
 
-  walkOpts() { return { boat: countItem(this.state, 'boat') > 0 }; }
+  walkOpts() { return walkOptsOf(this.state, this.map, this.player); }
   path(to, limit = 6000) { return findPath(this.map, this.player, to, { ...this.walkOpts(), limit }); }
   canStep(to) { return canStep(this.map, this.player, to, this.walkOpts()); }
 
@@ -304,6 +305,16 @@ export class Sim {
     return n;
   }
   pitchTent(target) { return this.simple(actions.pitchTent(this.world, this.state, this.player, target)); }
+  /** Stand the cart here, with what is in it, or take hold of it again. */
+  leaveCart() { return this.state.fight ? no('Not now.') : this.simple(leaveCart(this.world, this.state, this.player), 0.5); }
+  takeCart(col) {
+    if (this.state.fight) return no('Not now.');
+    const news = cartNews(col || cartNear(this.map, this.player));
+    if (news) this.emit({ type: 'cartRobbed', ...news });
+    return this.simple(takeCart(this.world, this.state, this.player, col), 0.5);
+  }
+  /** Look in it. What is missing is told then. */
+  openCart(col) { const news = cartNews(col); if (news) this.emit({ type: 'cartRobbed', ...news }); }
   packTent(col) { return this.simple(actions.packTent(this.world, this.state, col)); }
   mend(col) { return this.simple(actions.mend(this.state, col)); }
   lime(col) { return this.simple(actions.limeWall(this.state, col)); }

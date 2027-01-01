@@ -10,7 +10,7 @@ const grid = (slots, side) => slots.map((s, i) => (s
   ? `<button class="slot" data-${side}="${i}" title="${escapeHtml(itemName(s.id))}">${icon(ITEMS[s.id], 28)}${s.qty > 1 ? `<span class="qty">${s.qty}</span>` : ''}</button>`
   : '<div class="slot empty"></div>')).join('');
 
-const NAMES = { tent_set: 'In the Tent', hut: 'In the Hut', house: 'In the House' };
+const NAMES = { tent_set: 'In the Tent', hut: 'In the Hut', house: 'In the House', cart_set: 'In the Cart' };
 
 export const stashPanel = {
   title: props => NAMES[props.col?.feature?.item] || 'In the Cave',
@@ -20,7 +20,9 @@ export const stashPanel = {
     const s = game.state;
     const put = col.feature.stash || [];
     const helper = col.feature.item === 'house' ? '<p class="dim">Whoever lives here reaps, weeds and sows the fields nearby, and feeds the hens. They eat from this, so leave them something.</p>' : '';
-    return `<p class="dim">Tap a stack to move it. What is here is safe if I fall. If they burn the roof, it goes with them.</p>${helper}
+    const safe = col.feature.item === 'cart_set' ? 'Tap a stack to move it. The cart stays here until you come back for it. From the third night after a raid, thieves may go through a cart left in the open.'
+      : 'Tap a stack to move it. You keep what is in here if you fall, but if raiders burn the building it is lost.';
+    return `<p class="dim">${safe}</p>${helper}
       <div class="trade-cols">
         <div><h3>My pack <span class="dim">${usedSlots(s)}/${capacity(s)}</span></h3><div class="slots">${grid(s.inventory.slice(0, capacity(s)), 'pack')}</div></div>
         <div><h3>Put by <span class="dim">${put.filter(Boolean).length}/${put.length}</span></h3><div class="slots">${grid(put, 'stash')}</div></div>

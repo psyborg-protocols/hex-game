@@ -346,7 +346,7 @@ export function packTent(world, state, col) {
 /** Mend what the raiders knocked about, with what it is made of. */
 const MEND_WITH = {
   palisade: 'log', stone_wall: 'block', watchtower: 'plank', hut: 'log', house: 'block', hearth: 'brick', brick_furnace: 'brick',
-  stone_furnace: 'block', coop: 'branch', shrine: 'block', tent_set: 'hide',
+  stone_furnace: 'block', coop: 'branch', shrine: 'block', tent_set: 'hide', cart_set: 'plank',
 };
 export const mendCost = col => (col?.feature?.type === 'structure' && col.feature.hp < col.feature.maxHp ? MEND_WITH[col.feature.item] || null : null);
 export function mend(state, col) {

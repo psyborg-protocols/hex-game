@@ -60,7 +60,7 @@ test('nothing lies on top of anything else, on a computer or a phone', () => {
   }
 });
 test('everything has both its voices, and nobody dresses a stone', () => {
-  for (const i of Object.values(ITEMS)) { ok(SAYS[i.id], `the Wanderer has nothing to say of ${i.id}`); ok(CLEAR[i.id] || i.id === 'tent_set' || Object.values(RECIPES).some(r => i.id in r.output && CLEAR[r.id]), `nothing clear on ${i.id}`); }
+  for (const i of Object.values(ITEMS)) { ok(SAYS[i.id], `the Wanderer has nothing to say of ${i.id}`); ok(CLEAR[i.id] || ['tent_set', 'cart_set'].includes(i.id) || Object.values(RECIPES).some(r => i.id in r.output && CLEAR[r.id]), `nothing clear on ${i.id}`); }
   for (const r of Object.values(RECIPES)) ok(CLEAR[r.id] || CLEAR[Object.keys(r.output)[0]], r.id);
   const all = [...Object.values(CLEAR), ...NODES.flatMap(n => [n.does, n.how, n.name])].join(' ');
   ok(!/\b(dress(ed)?|haft|beat)\b/i.test(all), all.match(/.{20}\b(dress(ed)?|haft|beat)\b.{20}/i)?.[0]);

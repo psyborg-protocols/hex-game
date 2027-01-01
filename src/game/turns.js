@@ -18,6 +18,7 @@ import { TUNING } from './tuning.js';
 import { distance } from '../world/hexgrid.js';
 import { growCrops, farmDawn } from './farm.js';
 import { stepRaiders } from './raiders.js';
+import { cartsAtNight } from './cart.js';
 import { stepAnimals } from './animals.js';
 import { checkErrandDeadline } from './jobs.js';
 import { checkHired } from './economy.js';
@@ -109,12 +110,13 @@ export function advanceTurn(world, state, player, ctx = {}) {
     changed.push(...burnFires(world, state, events));
     if (becameDawn) { changed.push(...farmDawn(world, state, events, rng)); shrines(world, state, events); }
     if (player) {
+      cartsAtNight(world, state, player, rng);
       stepAnimals(world, state, player, events, rng, { stop: ctx.stop, sleeping: ctx.sleeping });
       stepRaiders(world, state, player, events, rng, ctx.stop);
     }
     const lapsed = checkErrandDeadline(state);
     if (lapsed) events.push({ type: 'errandLapsed', errand: lapsed });
-    for (const h of checkHired(state)) events.push({ type: 'hireLapsed', hired: h });
+    for (const h of checkHired(state, world.map)) events.push({ type: 'hireLapsed', hired: h });
   }
   return { turn: state.turn, dayInfo, eaten, changed, events, becameNight, becameDawn, fatigued, brokenSleep, warn, passOut };
 }

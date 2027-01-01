@@ -119,6 +119,7 @@ export const ITEMS = {
   brick_furnace: I('brick_furnace', 'Brick Furnace', 'structure', { hp: 10, iconId: 'kiln' }),
   stone_furnace: I('stone_furnace', 'Stone Furnace', 'structure', { hp: 22, iconId: 'stone_oven' }),
   tent_set:      I('tent_set', 'Tent', 'structure', { hp: 6, iconId: 'tent', home: true, stash: 6 }),
+  cart_set:      I('cart_set', 'Cart', 'structure', { hp: 6, iconId: 'cart', stash: 14 }),
   hut:           I('hut', 'Hut', 'structure', { hp: 14, iconId: 'cabin', home: true, stash: 16 }),
   house:         I('house', 'House', 'structure', { hp: 30, iconId: 'stone_house', home: true, stash: 32 }),
   field:         I('field', 'Field', 'structure', { hp: 4 }),

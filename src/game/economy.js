@@ -12,7 +12,8 @@
 
 import { Rng } from '../core/rng.js';
 import { ITEM_BASE_PRICES, ITEMS, VILLAGE_KINDS, FAVOUR_POOL, VILLAGE_JOBS, LESSON_PRICE, WAYS } from '../../data/game_data.js';
-import { isBuilding, itemName, isFree, TURNS_PER_DAY, worldClock, dayOf, moonOf } from './state.js';
+import { isBuilding, itemName, isFree, TURNS_PER_DAY, worldClock, dayOf, moonOf, forgetBuilt } from './state.js';
+import { addDrop } from './drops.js';
 import { addItem, removeItem, hasItem, hasRoomFor, countItem, canPart, lentBy, lentCount } from './inventory.js';
 import { beTaught, knowsWay } from './ways.js';
 import { maxHp } from './gear.js';
@@ -233,24 +234,31 @@ export function returnHired(state, col) {
   const key = villageKey(col.q, col.r);
   const mine = (state.hired || []).filter(h => h.village === key);
   if (!mine.length) return { ok: false, message: '' };
+  if (mine.every(h => h.left)) return { ok: false, message: `The ${itemName(mine[0].id).toLowerCase()} is still standing where you left it. Fetch it first.` };
   let late = 0;
-  for (const h of mine) {
+  for (const h of mine.filter(x => !x.left)) {
     state.hired = state.hired.filter(x => x !== h);
     removeItem(state, h.id, 1);
     if (worldClock(state) > h.due) late += Math.min(state.gold, h.price);
   }
   state.gold -= late;
-  return { ok: true, returned: mine.map(h => h.id), late, message: late ? `A day late: that is ${late} coin.` : 'You hand it back in good order.' };
+  return { ok: true, returned: mine.filter(h => !h.left).map(h => h.id), late, message: late ? `A day late: that is ${late} coin.` : 'You hand it back in good order.' };
 }
 export const hiredFrom = (state, col) => (state.hired || []).filter(h => h.village === villageKey(col.q, col.r));
 
 /** Two days past the time, they come and get it, and will not hire to you for a while. */
-export function checkHired(state) {
+export function checkHired(state, map = null) {
   const gone = [];
   for (const h of [...(state.hired || [])]) {
     if (worldClock(state) <= h.due + 2 * TURNS_PER_DAY) continue;
     state.hired = state.hired.filter(x => x !== h);
-    if (countItem(state, h.id)) removeItem(state, h.id, 1);
+    const left = h.left && map?.get(h.left.q, h.left.r);
+    if (left?.feature?.item === 'cart_set') {
+      // They tip out what was in it, and wheel it home.
+      addDrop(state, left.q, left.r, { items: left.feature.stash.filter(Boolean) });
+      forgetBuilt(state, left.q, left.r);
+      delete left.feature;
+    } else if (countItem(state, h.id)) removeItem(state, h.id, 1);
     (state.hireBarred ||= {})[h.village] = worldClock(state) + 6 * TURNS_PER_DAY;
     gone.push(h);
   }

@@ -271,6 +271,26 @@ function woodpile(ctx, x, y, n) {
   }
 }
 
+/** A cart standing on its own: side-on, the shafts down on the ground in front. */
+const CART = [
+  '...OOOOO.........',
+  '..OAABBCO........',
+  '.OAaBbbCcO.......',
+  'OOOOOOOOOOO......',
+  'OwwwwwwwwwO......',
+  'OWdWWWdWWWOO.....',
+  'OOOOOOOOOOOwO....',
+  '...OOO....OOwO...',
+  '..OEDEO.....OWO..',
+  '..ODIDO......OWO.',
+  '..OEDEO.......OWO',
+  '...OOO.........O.',
+];
+const CART_INK = {
+  O: INK, w: '#d29a62', W: '#9a6238', d: '#5e3a22', E: '#c2d0de', D: '#7a8ca4', I: '#46526a',
+  A: '#e2d0a2', a: '#b89b62', B: '#9fbf72', b: '#5f8048', C: '#cf9150', c: '#8a5630',
+};
+
 const DRAW = {
   /**
    * A small stone oven: cut blocks laid in courses, the top stepped in to a
@@ -495,6 +515,13 @@ const DRAW = {
 
   /** Hides over a ridge pole: home for as long as you like it here. */
   tent_set(ctx, x, y) { drawWork(ctx, 'tent_set', x, y); },
+
+  /** The cart, let down on its handles, with whatever is in it. */
+  cart_set(ctx, x, y, t = 0, cold = false, opts = {}) {
+    px(ctx, 'rgba(20, 16, 30, 0.32)', x - 8, y + 1, 17, 1);
+    px(ctx, 'rgba(20, 16, 30, 0.32)', x - 6, y + 2, 12, 1);
+    if (opts.full === false) stamp(ctx, x - 8, y - 6, CART.slice(3), CART_INK); else stamp(ctx, x - 8, y - 9, CART, CART_INK);
+  },
 
   coop(ctx, x, y, t = 0, cold = false, opts = {}) {
     // The hens themselves, about their business: one behind, the rest in front.

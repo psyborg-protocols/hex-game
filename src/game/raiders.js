@@ -139,7 +139,7 @@ export function raidBand(moon, burned = 0) {
   return band;
 }
 
-const WORTH = { house: 7, hut: 5, brick_furnace: 4.5, stone_furnace: 4, hearth: 3.5, coop: 3.5, field: 3, tent_set: 3, hive: 2, watchtower: 2, campfire: 2, net_set: 0.5 };
+const WORTH = { house: 7, hut: 5, brick_furnace: 4.5, stone_furnace: 4, hearth: 3.5, coop: 3.5, field: 3, tent_set: 3, hive: 2, watchtower: 2, campfire: 2, net_set: 0.5, cart_set: 1.5 };
 
 /** Off limits: they will not come near a shrine. */
 export const sheltered = (state, at) => state.built.some(s => s.item === 'shrine' && distance(s.q, s.r, at.q, at.r) <= SHRINE_RADIUS);

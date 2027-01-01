@@ -126,6 +126,7 @@ function packMenu(game, idx, x, y) {
     : () => game.doTossFromPack(idx, qty));
   game.ui.showMenu(x, y, [
     ...arrange,
+    ...(slot.id === 'cart' ? [{ label: 'Leave the Cart here', run: () => game.doLeaveCart() }] : []),
     { label: many ? `Drop one ${name}` : `Drop ${name}`, run: () => game.doDropFromPack(idx, 1) },
     ...(many ? [{ label: `Drop all ${slot.qty}`, run: () => game.doDropFromPack(idx, slot.qty) }] : []),
     { label: many ? 'Toss one' : `Toss ${name}`, bad: true, run: toss(1) },
@@ -139,6 +140,7 @@ function wornMenu(game, slotKey, x, y) {
   if (!id) return;
   const lender = lentBy(game.state, id);
   game.ui.showMenu(x, y, [
+    ...(id === 'cart' ? [{ label: 'Leave the Cart here', run: () => game.doLeaveCart() }] : []),
     { label: 'Take off', run: () => unequip(game, slotKey) },
     lender
       ? { label: `Lent by ${lender}: return it`, disabled: true }

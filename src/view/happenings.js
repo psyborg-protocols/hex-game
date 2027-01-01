@@ -189,6 +189,7 @@ export function happenings(g) {
           break;
         case 'chill': say(e.high ? 'The wind has nothing to stop it up here. A night in the open would go right through me. I want a fire, or lower ground.' : 'The cold comes up out of the ground on this side of the river. I would want a fire tonight.', { tone: 'bad', ms: 8000 }); break;
         case 'robbed': chime('copper', 0.05); game.ui.nudge('journal'); g.think('robbed', 'Tracks, going down to the river. I know whose camp has my things. A clearer head would have woken.', 9000); break;
+        case 'cartRobbed': chime('copper', 0.05); game.ui.nudge('journal'); say(`Somebody's been through the cart. There's ${lootWords(e)} missing, and the tracks go down to the river.`, { tone: 'bad', ms: 8000 }); break;
         case 'letGo': later(160, () => { float(over(e.q, e.r), 'drops it, and runs', 'gain', 2200); }); break;
         case 'gotAway':
           if (e.loot?.gold || e.loot?.items?.length) { later(200, () => say(`He is away into the dark with ${lootWords(e.loot)}. I know whose camp that is.`, { tone: 'bad', ms: 7000 })); game.ui.nudge('journal'); }

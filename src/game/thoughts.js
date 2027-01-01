@@ -15,6 +15,8 @@ import { levelOf } from './skills.js';
 import { dayOf, homes, hasBuilt, isNight, DAY_TURNS } from './state.js';
 import { distance } from '../world/hexgrid.js';
 import { isWater } from '../world/tileset.js';
+import { findPath } from '../world/pathfinding.js';
+import { hasCart } from './cart.js';
 import { insightsFree } from './ways.js';
 import { fireWithin } from './fires.js';
 import { cropsToSow } from './farm.js';
@@ -83,6 +85,10 @@ export const THOUGHT_IDS = THOUGHTS.map(t => t[0]);
 
 /** Why you cannot get there, in the Wanderer's words, and what would do it. */
 export function unreachable(state, map, player, col) {
+  // With the cart left behind there would be a way.
+  if (col && hasCart(state) && findPath(map, player, col, { boat: has(state, 'boat') })) {
+    return { text: has(state, 'boat') && !findPath(map, player, col, {}) ? "The cart won't fit in the boat. I'd have to leave it on the bank and come back for it." : "I can't get the cart up a ladder. I'd have to leave it at the bottom and come back for it.", cart: true };
+  }
   if (col && isWater(col.terrain)) {
     return { note: 'river', text: has(state, 'plank', 4) ? 'Too deep to wade. With enough planks I could lay a bridge where it narrows.' : 'Too deep to wade. A boat would carry me over. Or a friend with one.' };
   }

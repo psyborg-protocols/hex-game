@@ -36,6 +36,7 @@ function sources(id) {
   if (id === 'egg') out.push({ how: 'coop', skill: 'homesteading', tool: 'coop' });
   if (id === 'dog') out.push({ how: 'feed a wild dog', skill: 'mind', tool: '' });
   if (id === 'tent_set') out.push({ how: 'pitch the tent', skill: 'homesteading', tool: 'tent' });
+  if (id === 'cart_set') out.push({ how: 'leave the cart', skill: 'woodcrafting', tool: 'cart' });
   return out;
 }
 
@@ -140,6 +141,7 @@ function reach({ ways, village = false, places = [] }) {
     if (lv.homesteading >= 2 && have.has('campfire')) { have.add('ore'); have.add('stone'); }
     if (lv.homesteading >= 1) for (const c of Object.values(CROPS)) if (have.has(c.item)) work('homesteading', `sow:${c.id}`);
     if (have.has('tent')) have.add('tent_set');
+    if (have.has('cart')) have.add('cart_set');
     if (have.has('stone_axe')) have.add('axe_head');
     for (const r of all) {
       if (r.way && !ways.includes(r.way)) continue;

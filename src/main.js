@@ -275,6 +275,9 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       case 'takeWaiting': return timed('Gathering', 500, 'forage', () => { const r = sim.takeWaiting(o.col); did(r, { gain: r.message }); g.thinkOf((r.gained || []).map(x => x.id)); });
       case 'feedHens': return timed('Scattering grain', 500, 'forage', () => did(sim.feedHens(o.col)));
       case 'stash': return game.ui.openPanel('stash', { col: o.col });
+      case 'openCart': sim.openCart(o.col); flush(); return game.ui.openPanel('stash', { col: o.col });
+      case 'takeCart': return timed('Taking hold of it', 400, 'build', () => did(sim.takeCart(o.col)));
+      case 'leaveCart': return game.doLeaveCart();
       case 'cook': return game.ui.openPanel('crafting', { skill: 'ready' });
       case 'forge': return game.ui.openPanel('crafting', { skill: 'forging' });
       case 'feedFire': return game.doFeedFire(o.col);
@@ -853,6 +856,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       game.ui.notify(`I put down ${counted(r.qty, r.id, itemName(r.id))}.`, 2600);
       afterChange();
     },
+    doLeaveCart() { timed('Setting it down', 400, 'build', () => did(sim.leaveCart())); },
     doTossFromPack(index, qty = null) {
       const r = takeFromPack(state, index, qty);
       if (!r.ok) return game.ui.notify(r.reason, 3600, 'bad');
@@ -954,6 +958,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
   function cannotReach(col) {
     const u = unreachable(state, map, player, col);
     game.ui.notify(u.text, 5200);
+    if (!u.note) return;
     note(state, u.note, u.note === 'river' ? 'The river. Too deep to wade. The other side has more of everything, and more of them.' : 'Ground I cannot climb to. Whatever is up there, nobody has picked it over.', { q: col.q, r: col.r });
   }
 
@@ -1076,6 +1081,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
   /** What a building does when you go up to it. */
   function useStructure(col) {
     const f = col.feature;
+    if (f.item === 'cart_set') return take({ kind: 'openCart', col });
     if (f.stash) return game.ui.openPanel('stash', { col });
     if (isFire(f)) return f.cold ? game.doFeedFire(col) : game.ui.openPanel('crafting', { skill: f.item === 'brick_furnace' ? 'forging' : 'ready' });
     if (f.item === 'stone_furnace') return game.ui.openPanel('crafting', { skill: 'forging' });

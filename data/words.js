@@ -119,6 +119,7 @@ export const SAYS = {
   brick_furnace: "I can melt iron in this, and it still bakes my bread. I'm pretty proud of it.",
   stone_furnace: "It gets hot enough for iron, but it eats so much wood. I can't cook on it, either, it burns everything.",
   tent_set: 'Home, for now.',
+  cart_set: "I hope everything's still in there.",
   hut: 'I built this! I can leave my things here, and shut the door, and actually sleep.',
   house: "I can't get over how big it is. And there's a friend here to look after things when I'm away.",
   field: "My own field. I always get more out of it when I come back and weed it.",

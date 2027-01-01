@@ -15,6 +15,7 @@ import { isTrusted, isRaided } from './economy.js';
 import { waitingIn, cropsToSow } from './farm.js';
 import { isFire, isLitFire, isOldCamp, feedable } from './fires.js';
 import { mendCost } from './build.js';
+import { cartStops } from './cart.js';
 import { countItem } from './inventory.js';
 import { maxHp } from './gear.js';
 import { ITEMS, itemName, isNight, isFree } from './state.js';
@@ -111,7 +112,10 @@ export function offersHere(sim) {
   }
 
   // Home, and the fires.
-  const home = cols.find(c => c.feature?.stash);
+  const cart = cols.find(c => c.feature?.item === 'cart_set');
+  if (cart) { add('takeCart', 'Take the Cart', pic('cart'), { col: cart }); add('openCart', 'Open the Cart', 'icons/chest.svg', { col: cart }); }
+  if (cartStops(map, state, player)) add('leaveCart', 'Leave the Cart', pic('cart'));
+  const home = cols.find(c => c.feature?.stash && c !== cart);
   if (home) add('stash', { house: 'Open the House', hut: 'Open the Hut', tent_set: 'Open the Tent' }[home.feature.item] || 'Open the Cave', 'icons/chest.svg', { col: home });
   const fire = cols.find(c => isLitFire(state, c));
   const forge = cols.find(c => BURNABLE.includes(c.feature?.item) || (c.feature?.place === 'cold_forge' && c.feature.done));

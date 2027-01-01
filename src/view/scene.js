@@ -87,6 +87,7 @@ export function buildFeatures(g) {
           // A hearth's woodpile is the wood it has left; a coop's hens are its hens.
           ...(['hearth', 'brick_furnace'].includes(f.item) ? { logs: Math.ceil(fuelLeft(state, col) / (2 * TURNS_PER_DAY)) } : {}),
           ...(f.item === 'coop' ? { hens: f.hens ?? 2 } : {}),
+          ...(f.item === 'cart_set' ? { full: f.stash.some(Boolean) } : {}),
         }));
         break;
       default:

@@ -50,14 +50,28 @@ export function banditRisk(map, state, at, ctx) {
 /** The chance that you wake while he is at it. */
 export const wakeChance = state => Math.min(0.97, (T.banditWake[levelOf(state, 'mind')] ?? 0.9) + (countItem(state, 'dog') ? T.banditDog : 0));
 
+/** The best pile of plain goods among some slots, or as much of it as he can carry: { id, qty }. */
+function bestPile(slots, lent = () => 0) {
+  const piles = new Map();
+  for (const s of slots) if (s && TAKES.has(ITEMS[s.id]?.kind)) piles.set(s.id, (piles.get(s.id) || 0) + s.qty);
+  return [...piles].map(([id, n]) => [id, n - lent(id)]).filter(([, n]) => n > 0)
+    .map(([id, n]) => { const worth = ITEM_BASE_PRICES[id] || 1; const qty = Math.max(1, Math.min(Math.ceil(n / 2), Math.floor(T.banditWorth / worth))); return { id, qty, worth: worth * qty }; })
+    .sort((a, b) => b.worth - a.worth)[0] || null;
+}
+
+/** Out of a cart that was left standing (cart.js). Takes it from the slots, and says what it was, or null. */
+export function rifleStash(slots) {
+  const best = bestPile(slots);
+  if (!best) return null;
+  let left = best.qty;
+  slots.forEach((s, i) => { if (s?.id !== best.id || !left) return; const n = Math.min(left, s.qty); s.qty -= n; left -= n; if (!s.qty) slots[i] = null; });
+  return { gold: 0, items: [{ id: best.id, qty: best.qty }] };
+}
+
 /** Out of the pack: some coin, and the best pile of plain goods, or a part of it. Never a tool, or anything lent. */
 function rifle(state) {
   const gold = Math.min(T.banditCoin, Math.ceil((state.gold || 0) / 3));
-  const piles = new Map();
-  for (const s of state.inventory) if (s && TAKES.has(ITEMS[s.id]?.kind)) piles.set(s.id, countItem(state, s.id) - lentCount(state, s.id));
-  const best = [...piles].filter(([, n]) => n > 0)
-    .map(([id, n]) => { const worth = ITEM_BASE_PRICES[id] || 1; const qty = Math.max(1, Math.min(Math.ceil(n / 2), Math.floor(T.banditWorth / worth))); return { id, qty, worth: worth * qty }; })
-    .sort((a, b) => b.worth - a.worth)[0];
+  const best = bestPile(state.inventory, id => lentCount(state, id));
   if (best) removeItem(state, best.id, best.qty);
   state.gold = (state.gold || 0) - gold;
   return { gold, items: best ? [{ id: best.id, qty: best.qty }] : [] };
@@ -101,11 +115,11 @@ export function lootWords({ gold = 0, items = [] }) {
 }
 
 /** He got away with it. It is not lost: it is in his camp. */
-export function gone(state, loot, camp) {
+export function gone(state, loot, camp, { quiet = false } = {}) {
   if (!loot.gold && !loot.items.length) return;
   state.stats.robbed = (state.stats.robbed || 0) + 1;
   (state.stolen ||= []).push({ gold: loot.gold, items: loot.items.map(s => ({ ...s })), q: camp.q, r: camp.r, day: dayOf(state).day });
-  note(state, `stolen:${dayOf(state).day}`, `Robbed in the night: ${lootWords(loot)}. The tracks go down to the river, towards ${camp.name || 'their camp'}.`, { q: camp.q, r: camp.r });
+  if (!quiet) note(state, `stolen:${dayOf(state).day}`, `Robbed in the night: ${lootWords(loot)}. The tracks go down to the river, towards ${camp.name || 'their camp'}.`, { q: camp.q, r: camp.r });
 }
 
 /** What a camp had of yours, when it has burned. The last of them has the rest. */

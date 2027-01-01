@@ -20,7 +20,7 @@ export const MAX_DROP = 2;
 
 /**
  * Can a walker step from one column to an adjacent one?
- * @param opts {{boat?:boolean, raider?:boolean, breakWalls?:boolean}}
+ * @param opts {{boat?:boolean, cart?:boolean, raider?:boolean, breakWalls?:boolean}}
  */
 export function canStep(map, from, to, opts = {}) {
   const a = map.get(from.q, from.r);
@@ -40,8 +40,8 @@ export function canStep(map, from, to, opts = {}) {
     return climb <= 2 && -climb <= 3;
   }
 
-  // A ladder joins its two ends whatever the drop between them.
-  if (findLadder(map, from, to)) return true;
+  // A ladder joins its two ends whatever the drop between them, but not for a cart.
+  if (findLadder(map, from, to)) return !opts.cart || (climb <= MAX_CLIMB && -climb <= MAX_DROP);
 
   // With a boat, water is ground like any other, and the same limit holds getting
   // in and out of it: one step up, two down. Only a ladder goes further.

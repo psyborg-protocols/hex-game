@@ -44,6 +44,7 @@ export function structureWords(map, state, col) {
     case 'coop': return `Coop. ${f.eggs ? `${f.eggs} egg${f.eggs > 1 ? 's' : ''}. ` : ''}${f.feed ? `Grain for ${f.feed} day${f.feed > 1 ? 's' : ''}.` : 'They want grain.'}${hurt}`;
     case 'hive':
     case 'net_set': { const w = waitingIn(col); return `${itemName(f.item)}. ${w ? `${w.qty} ${itemName(w.id).toLowerCase()}.` : 'Nothing in it yet.'}${hurt}`; }
+    case 'cart_set': { const n = f.stash.filter(Boolean).length; return `My cart. ${n ? `There ${n === 1 ? 'is one thing' : `are ${n} things`} in it.` : 'It\'s empty.'}${hurt}`; }
     default: return `${itemName(f.item)}.${hurt || (f.stash ? ` ${f.stash.filter(Boolean).length} things put by.` : '')}`;
   }
 }

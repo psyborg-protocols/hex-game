@@ -63,6 +63,7 @@ export const TUNING = {
   banditTrees: 0.5,       // and less among trees, in the dark
   banditWake: [0.10, 0.25, 0.42, 0.60, 0.78, 0.95],  // the chance you wake, by your Mind
   banditOff: 0.35,        // and the chance that he is already running when you do
+  banditCart: 0.5,        // the same chances again, by half, for a cart left standing out in the open
   banditDog: 0.10,        // and a little more if there is a dog beside you
   banditCoin: 12, banditWorth: 24,        // the most coin he takes (a third of it, if less), and the most in goods
 };

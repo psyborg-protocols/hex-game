@@ -25,6 +25,7 @@ import { levelOf } from './skills.js';
 import { useTool, wears } from './ways.js';
 import { fireWithin } from './fires.js';
 import { isNight, worldClock, isFree } from './state.js';
+import { walkOptsOf } from './cart.js';
 
 export const TURN_BEATS = 6;
 export const THROW = { dmg: 1, ranged: [2, 3] };
@@ -392,7 +393,7 @@ export function options(world, state, player) {
     }, 0);
   };
   for (const n of neighbors(player.q, player.r)) {
-    if (!canStep(map, player, n, { boat: countItem(state, 'boat') > 0 }) || foeAt(state, n.q, n.r)) continue;
+    if (!canStep(map, player, n, walkOptsOf(state, map, player)) || foeAt(state, n.q, n.r)) continue;
     if (allies(state).some(a => same(a, n))) continue;
     if (map.get(n.q, n.r)?.feature?.type === 'village' || map.get(n.q, n.r)?.feature?.type === 'camp') continue;
     out.push({ do: 'step', q: n.q, r: n.r, risk: risk(n) });
