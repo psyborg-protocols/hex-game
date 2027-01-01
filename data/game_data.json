@@ -6,8 +6,8 @@
       "kind": "raw",
       "stack": 30,
       "icon": "icons/berries.svg",
-      "food": 1,
-      "desc": "Wild berries. I could probably live on these for a while..."
+      "desc": "Restores 1 energy. You can eat them raw.",
+      "food": 1
     },
     "grain": {
       "id": "grain",
@@ -15,9 +15,9 @@
       "kind": "raw",
       "stack": 40,
       "icon": "icons/grain.svg",
+      "desc": "Bake it into bread, sow it in a field, or feed it to hens. Raw, it only restores 1 energy.",
       "food": 1,
-      "seed": "grain",
-      "desc": "Bread, seed for a field, and what hens live on."
+      "seed": "grain"
     },
     "beans": {
       "id": "beans",
@@ -25,9 +25,9 @@
       "kind": "raw",
       "stack": 40,
       "icon": "icons/beans.svg",
+      "desc": "Cook them in a stew, or sow them to make tired soil good again. Raw, they only restore 1 energy.",
       "food": 1,
-      "seed": "beans",
-      "desc": "Good in a pot. Where they grow, the ground is better for it."
+      "seed": "beans"
     },
     "pumpkin": {
       "id": "pumpkin",
@@ -35,9 +35,9 @@
       "kind": "raw",
       "stack": 5,
       "icon": "icons/pumpkin.svg",
+      "desc": "Restores 3 energy without being cooked. Sow it, or put it in a stew instead of beans.",
       "food": 3,
-      "seed": "pumpkin",
-      "desc": "Heavy, and it keeps for ever. I could eat this without a fire."
+      "seed": "pumpkin"
     },
     "herb": {
       "id": "herb",
@@ -45,8 +45,8 @@
       "kind": "raw",
       "stack": 20,
       "icon": "icons/herb.svg",
-      "seed": "herb",
-      "desc": "A healing herb. It grows in the shade, or near water."
+      "desc": "Goes into salve, broth and shrines. It can be sown beside trees or water.",
+      "seed": "herb"
     },
     "honey": {
       "id": "honey",
@@ -54,8 +54,8 @@
       "kind": "raw",
       "stack": 20,
       "icon": "icons/honey.svg",
-      "food": 3,
-      "desc": "Wild honey. I could eat it all now..."
+      "desc": "Restores 3 energy. You can eat it raw, or bake it into a cake.",
+      "food": 3
     },
     "egg": {
       "id": "egg",
@@ -63,8 +63,8 @@
       "kind": "raw",
       "stack": 12,
       "icon": "icons/egg.svg",
-      "food": 1,
-      "desc": "Still warm."
+      "desc": "Restores 1 energy. You can eat it, or bake it into a cake instead of honey.",
+      "food": 1
     },
     "meat": {
       "id": "meat",
@@ -72,8 +72,8 @@
       "kind": "raw",
       "stack": 20,
       "icon": "icons/meat.svg",
-      "food": 2,
-      "desc": "Raw meat. I should probably cook this..."
+      "desc": "Restores 2 energy raw and 4 roasted. You need it for stew.",
+      "food": 2
     },
     "fish": {
       "id": "fish",
@@ -81,8 +81,8 @@
       "kind": "raw",
       "stack": 20,
       "icon": "icons/fish.svg",
-      "food": 2,
-      "desc": "A fresh fish. It would be better cooked..."
+      "desc": "Restores 2 energy raw and 4 roasted. It works in a stew instead of meat.",
+      "food": 2
     },
     "branch": {
       "id": "branch",
@@ -90,7 +90,7 @@
       "kind": "raw",
       "stack": 30,
       "icon": "icons/branch.svg",
-      "desc": "A dry branch. I could probably start a fire with a few of these..."
+      "desc": "For fires, handles, and almost everything you make early on."
     },
     "log": {
       "id": "log",
@@ -98,7 +98,7 @@
       "kind": "raw",
       "stack": 20,
       "icon": "icons/log.svg",
-      "desc": "Wood. I could do anything with this!"
+      "desc": "For planks, huts, palisades and boats. It also burns for a whole day."
     },
     "reed": {
       "id": "reed",
@@ -106,7 +106,7 @@
       "kind": "raw",
       "stack": 30,
       "icon": "icons/reed.svg",
-      "desc": "Reeds. I could probably twist these into cord..."
+      "desc": "Twist it into cord, or weave it into a basket."
     },
     "stone": {
       "id": "stone",
@@ -114,7 +114,7 @@
       "kind": "raw",
       "stack": 30,
       "icon": "icons/stone.svg",
-      "desc": "A good throwing size."
+      "desc": "For tools, and for cutting into blocks. Keep one in your pack to sharpen a knife."
     },
     "flint": {
       "id": "flint",
@@ -122,7 +122,7 @@
       "kind": "raw",
       "stack": 20,
       "icon": "icons/flint.svg",
-      "desc": "A sharp flintstone. With this and dry wood, I can have a fire anywhere."
+      "desc": "You need it to light a fire. It also makes spear points and whetstones."
     },
     "clay": {
       "id": "clay",
@@ -130,7 +130,7 @@
       "kind": "raw",
       "stack": 30,
       "icon": "icons/clay.svg",
-      "desc": "River clay. I could probably shape a pot out of this..."
+      "desc": "Fire it into pots and bricks."
     },
     "bone": {
       "id": "bone",
@@ -138,7 +138,7 @@
       "kind": "raw",
       "stack": 20,
       "icon": "icons/bone.svg",
-      "desc": "A long bone, picked clean. It would hold an edge, or make a hook."
+      "desc": "For a knife, a fishing rod or a broth."
     },
     "hide": {
       "id": "hide",
@@ -146,7 +146,7 @@
       "kind": "raw",
       "stack": 20,
       "icon": "icons/hide.svg",
-      "desc": "A tough hide. It takes a knife to get one off whole."
+      "desc": "For a tent, boots, armour and shields. You can only take one off an animal if you have a knife."
     },
     "ore": {
       "id": "ore",
@@ -154,7 +154,7 @@
       "kind": "raw",
       "stack": 20,
       "icon": "icons/ore.svg",
-      "desc": "Iron ore. It wants a furnace, and something to hold it with."
+      "desc": "Smelt two of these into one iron ingot."
     },
     "cord": {
       "id": "cord",
@@ -162,7 +162,7 @@
       "kind": "material",
       "stack": 30,
       "icon": "icons/cord.svg",
-      "desc": "Cord. I could probably set a snare with this..."
+      "desc": "Ties things together. Most tools and gear need some, and one length makes a snare."
     },
     "plank": {
       "id": "plank",
@@ -170,7 +170,7 @@
       "kind": "material",
       "stack": 30,
       "icon": "icons/plank.svg",
-      "desc": "Good straight planks."
+      "desc": "For ladders, shields, boats, watchtowers and houses."
     },
     "block": {
       "id": "block",
@@ -178,8 +178,8 @@
       "kind": "material",
       "stack": 30,
       "icon": "icons/stone_block.svg",
-      "iconId": "stone_block",
-      "desc": "Dressed stone. It stands where you put it."
+      "desc": "For furnaces, walls, shrines and houses.",
+      "iconId": "stone_block"
     },
     "brick": {
       "id": "brick",
@@ -187,7 +187,7 @@
       "kind": "material",
       "stack": 30,
       "icon": "icons/brick.svg",
-      "desc": "Fired clay. It holds the heat."
+      "desc": "Fires three bricks at a time, for a hearth or a brick furnace. They may crack in the fire, less often as your Forging goes up."
     },
     "ingot": {
       "id": "ingot",
@@ -195,7 +195,7 @@
       "kind": "material",
       "stack": 20,
       "icon": "icons/ingot.svg",
-      "desc": "Iron. It took everything I know to get this."
+      "desc": "For every iron tool, the sword, iron mail and the cart."
     },
     "axe_head": {
       "id": "axe_head",
@@ -203,7 +203,7 @@
       "kind": "material",
       "stack": 5,
       "icon": "icons/axe_head.svg",
-      "desc": "The head is the hard part. Tied to a branch, it is an axe again."
+      "desc": "Tie it to a branch and you have your axe back."
     },
     "lime": {
       "id": "lime",
@@ -211,8 +211,8 @@
       "kind": "material",
       "stack": 20,
       "icon": "icons/lime.svg",
-      "only": "masons",
-      "desc": "The masons burn it. A wall laid in lime stands twice as long."
+      "desc": "Work it into a stone wall, a stone furnace, a shrine or a house, and it takes twice as much to break down. Only the masons make it.",
+      "only": "masons"
     },
     "meal": {
       "id": "meal",
@@ -220,9 +220,9 @@
       "kind": "food",
       "stack": 20,
       "icon": "icons/cooked_meat.svg",
+      "desc": "Restores 4 energy.",
       "food": 4,
-      "iconId": "cooked_meat",
-      "desc": "A hot meal. It smells wonderful."
+      "iconId": "cooked_meat"
     },
     "bread": {
       "id": "bread",
@@ -230,9 +230,9 @@
       "kind": "food",
       "stack": 20,
       "icon": "icons/bread.svg",
+      "desc": "Restores 4 energy. If it is the first dish you eat in a day, you walk a third further all day.",
       "food": 4,
-      "dish": "bread",
-      "desc": "Light to carry. On a day that starts with bread, I walk further."
+      "dish": "bread"
     },
     "stew": {
       "id": "stew",
@@ -240,9 +240,9 @@
       "kind": "food",
       "stack": 10,
       "icon": "icons/stew.svg",
+      "desc": "Restores 7 energy. If it is the first dish you eat in a day, you get 3 more hearts for the day and heal 3.",
       "food": 7,
-      "dish": "stew",
-      "desc": "It sticks to the ribs. A good thing to have eaten before a fight."
+      "dish": "stew"
     },
     "cake": {
       "id": "cake",
@@ -250,9 +250,9 @@
       "kind": "food",
       "stack": 10,
       "icon": "icons/cake.svg",
+      "desc": "Restores 5 energy. If it is the first dish you eat in a day, you get four jobs done in the time three would take.",
       "food": 5,
-      "dish": "cake",
-      "desc": "Grain and something sweet. The work goes quicker after."
+      "dish": "cake"
     },
     "broth": {
       "id": "broth",
@@ -260,9 +260,9 @@
       "kind": "food",
       "stack": 10,
       "icon": "icons/broth.svg",
+      "desc": "Restores 3 energy. If it is the first dish you eat in a day, you can stay up all night without getting tired, and enemies have to be closer to notice you.",
       "food": 3,
-      "dish": "broth",
-      "desc": "Bitter, and it keeps you awake. For a night abroad."
+      "dish": "broth"
     },
     "salve": {
       "id": "salve",
@@ -270,8 +270,8 @@
       "kind": "food",
       "stack": 10,
       "icon": "icons/salve.svg",
-      "heal": 5,
-      "desc": "For wounds. I will use it when I need it."
+      "desc": "Heals 5 hearts. You use it automatically in a fight when you are badly hurt.",
+      "heal": 5
     },
     "bone_knife": {
       "id": "bone_knife",
@@ -279,13 +279,13 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/bone_knife.svg",
+      "desc": "Takes whole hides off the animals you kill. Without a knife you only get the meat and bones. You need hides for a tent, boots and armour. It goes blunt with use, and any stone in your pack sharpens it again.",
       "slot": "hand",
       "weapon": {
         "dmg": 1,
         "open": 5,
         "wears": true
-      },
-      "desc": "Bone, ground thin and bound to a handle. It will take a hide off whole."
+      }
     },
     "stone_axe": {
       "id": "stone_axe",
@@ -293,12 +293,12 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/stone_axe.svg",
+      "desc": "Fells trees for logs, which you need for planks, huts, boats and bridges. Hits for 3. It wears out and breaks, but the more of them you make, the longer they last.",
       "slot": "hand",
       "weapon": {
         "dmg": 3,
         "wears": true
-      },
-      "desc": "A stone axe. It will bring down a tree, if it holds."
+      }
     },
     "stone_hammer": {
       "id": "stone_hammer",
@@ -306,13 +306,13 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/stone_hammer.svg",
+      "desc": "Cuts stone blocks, breaks stone out of a cliff and digs ore slowly. Hits for 2 and stuns. It can break, but less often the more of them you make.",
       "slot": "hand",
       "weapon": {
         "dmg": 2,
         "stun": true,
         "wears": true
-      },
-      "desc": "A stone hammer. I could probably square a block with this..."
+      }
     },
     "fishing_rod": {
       "id": "fishing_rod",
@@ -320,7 +320,7 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/fishing_rod.svg",
-      "desc": "I should find a good fishing spot."
+      "desc": "Catch fish from any bank. A spot needs a while to recover after you fish it."
     },
     "pot": {
       "id": "pot",
@@ -328,7 +328,7 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/pot.svg",
-      "desc": "For stew, broth and salve."
+      "desc": "You need it to cook stew and broth, and to mix salve. It may crack in the fire, less often as your Forging goes up."
     },
     "wood_tongs": {
       "id": "wood_tongs",
@@ -336,8 +336,8 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/bone_tongs.svg",
-      "iconId": "bone_tongs",
-      "desc": "Green wood does not burn at once. Good for a few heats."
+      "desc": "Hold hot metal, so you can smelt ore and make iron tongs or a hammer. They burn through after three uses.",
+      "iconId": "bone_tongs"
     },
     "iron_tongs": {
       "id": "iron_tongs",
@@ -345,8 +345,8 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/tongs.svg",
-      "iconId": "tongs",
-      "desc": "They will not burn. It took tongs to make them."
+      "desc": "Hold hot metal, and never burn through. You need them to forge a sword or iron mail.",
+      "iconId": "tongs"
     },
     "iron_hammer": {
       "id": "iron_hammer",
@@ -354,13 +354,13 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/hammer.svg",
+      "desc": "Hits for 3 and stuns, cuts blocks, digs ore, and never breaks. You need it to build a house and to forge a sword or iron mail.",
       "slot": "hand",
       "iconId": "hammer",
       "weapon": {
         "dmg": 3,
         "stun": true
-      },
-      "desc": "A forged hammer. With this I could raise a proper house."
+      }
     },
     "iron_axe": {
       "id": "iron_axe",
@@ -368,12 +368,12 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/axe.svg",
+      "desc": "Fells two logs at a time and never breaks. It hits for 4, the hardest hit of any weapon.",
       "slot": "hand",
       "iconId": "axe",
       "weapon": {
         "dmg": 4
-      },
-      "desc": "It does not break. Two logs where there was one."
+      }
     },
     "pickaxe": {
       "id": "pickaxe",
@@ -381,12 +381,12 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/pickaxe.svg",
+      "desc": "Mines ore three times faster than a hammer, and takes twice the stone out of a cliff. Hits for 3, straight through armour.",
       "slot": "hand",
       "weapon": {
         "dmg": 3,
         "pierce": true
-      },
-      "desc": "It goes through rock, and mail."
+      }
     },
     "saw": {
       "id": "saw",
@@ -394,7 +394,7 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/saw.svg",
-      "desc": "Four planks out of a log instead of two."
+      "desc": "Saws a log into four planks instead of two. No axe needed."
     },
     "bellows": {
       "id": "bellows",
@@ -402,8 +402,8 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/bellows.svg",
-      "only": "smiths",
-      "desc": "Only the smiths make these. The iron runs better for it."
+      "desc": "Keep it in your pack and every smelt gives you one more ingot. Only the smiths make it.",
+      "only": "smiths"
     },
     "boat": {
       "id": "boat",
@@ -411,7 +411,7 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/boat.svg",
-      "desc": "I can carry it, and it can carry me."
+      "desc": "Carry it and you can row across rivers and lakes."
     },
     "basket": {
       "id": "basket",
@@ -419,9 +419,9 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/basket.svg",
+      "desc": "Wear it for 6 more pack slots. You also pick a few more berries, grain and beans.",
       "slot": "pack",
-      "slots": 6,
-      "desc": "A woven basket. I can carry more now."
+      "slots": 6
     },
     "cart": {
       "id": "cart",
@@ -429,9 +429,9 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/cart.svg",
+      "desc": "14 more pack slots, and you travel roads with half the effort. You can't take it up a ladder, but you can leave it anywhere with everything in it and come back for it.",
       "slot": "pack",
-      "slots": 14,
-      "desc": "It carries half a house, and rolls well on a road."
+      "slots": 14
     },
     "staff": {
       "id": "staff",
@@ -439,14 +439,14 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/staff.svg",
+      "desc": "Walk 2 more hexes each turn while you hold it. In a fight it hits for 1 and pushes an enemy back a step.",
       "slot": "hand",
       "moveBonus": 2,
       "iconId": "staff",
       "weapon": {
         "dmg": 1,
         "push": true
-      },
-      "desc": "A good stick. It helps on the road, and keeps things at a distance."
+      }
     },
     "spear": {
       "id": "spear",
@@ -454,13 +454,13 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/spear.svg",
+      "desc": "Hits for 2 from two hexes away. Guard with it, and anything that charges you runs onto the point and takes 3.",
       "slot": "hand",
       "weapon": {
         "dmg": 2,
         "reach": 2,
         "brace": 3
-      },
-      "desc": "Longer than their arms."
+      }
     },
     "bow": {
       "id": "bow",
@@ -468,6 +468,7 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/bow.svg",
+      "desc": "Shoots for 2 at anything 2 to 4 hexes away, then takes a turn to reload. Hunt deer before they run, and rabbits without spending cord.",
       "slot": "hand",
       "weapon": {
         "dmg": 2,
@@ -476,8 +477,7 @@
           4
         ],
         "reload": 1
-      },
-      "desc": "For what will not let me come near."
+      }
     },
     "yew_bow": {
       "id": "yew_bow",
@@ -485,6 +485,7 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/yew_bow.svg",
+      "desc": "Shoots for 3 at anything 2 to 6 hexes away, then takes a turn to reload. Only the woodcutters make it.",
       "slot": "hand",
       "only": "woodcutters",
       "iconId": "yew_bow",
@@ -495,8 +496,7 @@
           6
         ],
         "reload": 1
-      },
-      "desc": "The woodcutters season the yew for years. There is no bow like it."
+      }
     },
     "sword": {
       "id": "sword",
@@ -504,12 +504,12 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/sword.svg",
+      "desc": "Hits for 3. Guard when someone swings at you and you hit straight back for 3.",
       "slot": "hand",
       "weapon": {
         "dmg": 3,
         "riposte": 3
-      },
-      "desc": "It answers."
+      }
     },
     "shield": {
       "id": "shield",
@@ -517,9 +517,9 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/shield.svg",
+      "desc": "Worn on your other arm. While you guard, it stops one hit completely every turn.",
       "slot": "offhand",
-      "guard": true,
-      "desc": "Behind this, one blow in a beat is no blow at all."
+      "guard": true
     },
     "hide_armor": {
       "id": "hide_armor",
@@ -527,9 +527,9 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/hide_armor.svg",
+      "desc": "Takes 1 off every hit while you wear it.",
       "slot": "body",
-      "armor": 1,
-      "desc": "Stiff, and it smells. Every blow lands softer."
+      "armor": 1
     },
     "iron_mail": {
       "id": "iron_mail",
@@ -537,9 +537,9 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/iron_mail.svg",
+      "desc": "Takes 2 off every hit while you wear it.",
       "slot": "body",
-      "armor": 2,
-      "desc": "Heavy, and worth it."
+      "armor": 2
     },
     "boots": {
       "id": "boots",
@@ -547,10 +547,9 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/boots.svg",
+      "desc": "Walk 2 more hexes each turn.",
       "slot": "feet",
-      "moveBonus": 2,
-      "sure": true,
-      "desc": "Good stitching. I can take a steeper step in these."
+      "moveBonus": 2
     },
     "cloak": {
       "id": "cloak",
@@ -558,8 +557,8 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/cloak.svg",
-      "don": true,
-      "desc": "A wool cloak and hood, dyed your colour. Put it on and it is yours for good. It keeps off the night chill."
+      "desc": "A wool cloak and hood, dyed your colour. Put it on and it is yours for good: the cold can't hurt you when you sleep outside.",
+      "don": true
     },
     "whetstone": {
       "id": "whetstone",
@@ -567,7 +566,7 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/whetstone.svg",
-      "desc": "An iron edge starts on this. Any edge I have lasts longer for it."
+      "desc": "Keep it in your pack and every edge lasts longer, and hits harder right after an enemy has swung and missed. You need one to make an iron axe or a sword. It is never used up."
     },
     "dog": {
       "id": "dog",
@@ -575,7 +574,7 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/dog.svg",
-      "desc": "A friend. It hears things before I do."
+      "desc": "Follows you, bites in a fight, guards your field if you ask, and wakes you when something comes in the night."
     },
     "tent": {
       "id": "tent",
@@ -583,9 +582,9 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/tent.svg",
+      "desc": "A home you can carry. Pitch it anywhere flat to sleep out of the cold, and pack it up again in the morning. It won't keep a thief out.",
       "placeable": true,
-      "iconId": "tent",
-      "desc": "A home I can roll up and take with me."
+      "iconId": "tent"
     },
     "hen": {
       "id": "hen",
@@ -593,8 +592,8 @@
       "kind": "gear",
       "stack": 2,
       "icon": "icons/hen.svg",
-      "only": "farmers",
-      "desc": "They want a coop, and grain, and something between them and the dogs."
+      "desc": "You need two to fill a coop. They lay an egg a day for a handful of grain. Only the farmers sell them.",
+      "only": "farmers"
     },
     "skep": {
       "id": "skep",
@@ -602,8 +601,25 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/skep.svg",
-      "only": "herbalists",
-      "desc": "It hums. I should set it down somewhere with flowers."
+      "desc": "Set it down by your fields for a hive: honey every other day, and one more from every field beside it. A meadow beside it gives you more honey. Only the herbalists sell it.",
+      "only": "herbalists"
+    },
+    "skep_empty": {
+      "id": "skep_empty",
+      "name": "Empty Skep",
+      "kind": "gear",
+      "stack": 1,
+      "icon": "icons/skep_empty.svg",
+      "desc": "An empty hive woven from reeds, for catching wild bees in."
+    },
+    "wild_skep": {
+      "id": "wild_skep",
+      "name": "Skep of Wild Bees",
+      "kind": "gear",
+      "stack": 1,
+      "icon": "icons/skep_wild.svg",
+      "desc": "A swarm you caught yourself. Set it down by your fields.",
+      "iconId": "skep_wild"
     },
     "net": {
       "id": "net",
@@ -611,8 +627,8 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/net.svg",
-      "only": "fishers",
-      "desc": "Set across narrow water, it fishes while I sleep."
+      "desc": "Set it across narrow water and it catches two fish every night. Only the fishers sell it.",
+      "only": "fishers"
     },
     "campfire": {
       "id": "campfire",
@@ -620,9 +636,9 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/hearth.svg",
+      "desc": "Cook on it, fire clay in it, and sleep beside it without freezing. Beasts stay away from it, but raiders can see it from 7 hexes off. It burns for about 14 hours.",
       "hp": 3,
-      "iconId": "hearth",
-      "desc": "Warmth, a roast, and light. Others can see the light too."
+      "iconId": "hearth"
     },
     "hearth": {
       "id": "hearth",
@@ -630,9 +646,9 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/clay_oven.svg",
+      "desc": "A fire you can keep burning for good. Bake bread and cake here, cook, and rest beside it. If you fall, this is where you wake up.",
       "hp": 8,
-      "iconId": "clay_oven",
-      "desc": "A fire that stays. This is where I wake."
+      "iconId": "clay_oven"
     },
     "brick_furnace": {
       "id": "brick_furnace",
@@ -640,9 +656,9 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/kiln.svg",
+      "desc": "Built up from a hearth. It smelts ore into iron, and you can still cook and bake on it.",
       "hp": 10,
-      "iconId": "kiln",
-      "desc": "Hot enough for iron, and it still bakes bread."
+      "iconId": "kiln"
     },
     "stone_furnace": {
       "id": "stone_furnace",
@@ -650,9 +666,9 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/stone_oven.svg",
+      "desc": "Smelts ore into iron without needing any bricks. It burns twice the wood of a brick furnace, and you can't cook on it.",
       "hp": 22,
-      "iconId": "stone_oven",
-      "desc": "Hot enough for iron. It eats wood, and cooks nothing."
+      "iconId": "stone_oven"
     },
     "tent_set": {
       "id": "tent_set",
@@ -660,11 +676,22 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/tent.svg",
+      "desc": "",
       "hp": 6,
       "iconId": "tent",
       "home": true,
-      "stash": 6,
-      "desc": "Home, for now."
+      "stash": 6
+    },
+    "cart_set": {
+      "id": "cart_set",
+      "name": "Cart",
+      "kind": "structure",
+      "stack": 30,
+      "icon": "icons/cart.svg",
+      "desc": "",
+      "hp": 6,
+      "iconId": "cart",
+      "stash": 14
     },
     "hut": {
       "id": "hut",
@@ -672,11 +699,11 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/cabin.svg",
+      "desc": "Home. Sleep here and no thief or cold can reach you. You wake with 8 hearts back and 6 more energy for the day. It also holds 16 slots of your things.",
       "hp": 14,
       "iconId": "cabin",
       "home": true,
-      "stash": 16,
-      "desc": "A door that shuts. Home."
+      "stash": 16
     },
     "house": {
       "id": "house",
@@ -684,11 +711,11 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/stone_house.svg",
+      "desc": "Turns your hut into a house. You heal fully overnight, wake with 8 more energy, store 32 slots, and can keep fields up to 3 hexes away. Somebody moves in and looks after the farm while you are gone, as long as there is food in the store.",
       "hp": 30,
       "iconId": "stone_house",
       "home": true,
-      "stash": 32,
-      "desc": "Stone below, timber above, and somebody else at the table."
+      "stash": 32
     },
     "field": {
       "id": "field",
@@ -696,8 +723,8 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/field.svg",
-      "hp": 4,
-      "desc": "What I put in the ground, and what the ground gives back."
+      "desc": "Sow two grain, beans, pumpkins or herbs, and harvest two or three days later. It has to be within 2 hexes of your home, and good soil gives more.",
+      "hp": 4
     },
     "coop": {
       "id": "coop",
@@ -705,9 +732,9 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/coop.svg",
+      "desc": "Home for two hens. Bring them grain and they lay an egg every day, and the fields beside them get richer. Wild dogs will come after them.",
       "hp": 5,
-      "iconId": "coop",
-      "desc": "Hens. They pay for their grain."
+      "iconId": "coop"
     },
     "hive": {
       "id": "hive",
@@ -715,9 +742,9 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/skep.svg",
+      "desc": "Gives you honey every other day, and every field beside it grows one more of whatever you sowed. With a meadow beside it you get one more honey each time.",
       "hp": 4,
-      "iconId": "skep",
-      "desc": "Everything nearby flowers better."
+      "iconId": "skep"
     },
     "net_set": {
       "id": "net_set",
@@ -725,9 +752,9 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/net.svg",
+      "desc": "Catches two fish every night. It needs narrow water, with land on at least two sides.",
       "hp": 3,
-      "iconId": "net",
-      "desc": "It fishes while I sleep."
+      "iconId": "net"
     },
     "palisade": {
       "id": "palisade",
@@ -735,10 +762,10 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/wood_fence.svg",
+      "desc": "A wall that animals can't get past. Raiders have to stop and chop through it. Put it where they would come: a gap, a bridge, the edge of a field.",
       "hp": 9,
       "iconId": "wood_fence",
-      "wall": true,
-      "desc": "Nothing on legs comes through this without an axe."
+      "wall": true
     },
     "stone_wall": {
       "id": "stone_wall",
@@ -746,10 +773,10 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/stone_wall.svg",
+      "desc": "A wall twice as tough as a palisade. You can climb up and fight from the top, where you hit harder and get hit softer.",
       "hp": 20,
       "wall": true,
-      "stand": true,
-      "desc": "I can stand on it. They cannot."
+      "stand": true
     },
     "watchtower": {
       "id": "watchtower",
@@ -757,8 +784,8 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/watchtower.svg",
-      "hp": 12,
-      "desc": "I see them light their fires the day before."
+      "desc": "Shoots any raider within 3 hexes, and warns you of raids a day early. The higher the ground, the more you see from it.",
+      "hp": 12
     },
     "shrine": {
       "id": "shrine",
@@ -766,8 +793,8 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/shrine.svg",
-      "hp": 16,
-      "desc": "A quiet place. They will not come near it."
+      "desc": "Raiders won't come within 3 hexes of it. Every morning it teaches you a little Mind and finds something in the land around it, further off the higher it stands.",
+      "hp": 16
     },
     "ladder": {
       "id": "ladder",
@@ -775,7 +802,7 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/ladder.svg",
-      "desc": "Up."
+      "desc": "Climb a cliff face you could not otherwise. It reaches 3 steps up at Wood Crafting 3, 5 steps at level 4, and any cliff at level 5."
     },
     "bridge": {
       "id": "bridge",
@@ -783,7 +810,7 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/bridge.svg",
-      "desc": "Across. It works both ways."
+      "desc": "Spans the river for good, from one bank to the other. Raiders can use it too."
     }
   },
   "ITEM_BASE_PRICES": {
@@ -848,7 +875,9 @@
     "tent": 26,
     "hen": 10,
     "skep": 20,
-    "net": 16
+    "net": 16,
+    "skep_empty": 5,
+    "wild_skep": 12
   },
   "RECIPES": {
     "cord_reed": {
@@ -879,6 +908,20 @@
       "tools": [
         "bone_knife"
       ]
+    },
+    "weave_skep": {
+      "id": "weave_skep",
+      "name": "Weave a Skep",
+      "skill": "woodcrafting",
+      "level": 1,
+      "inputs": {
+        "reed": 6,
+        "cord": 1
+      },
+      "output": {
+        "skep_empty": 1
+      },
+      "xp": 4
     },
     "basket": {
       "id": "basket",
@@ -1175,7 +1218,7 @@
     },
     "cut_block": {
       "id": "cut_block",
-      "name": "Dress a Block",
+      "name": "Cut a Block",
       "skill": "stoneworking",
       "level": 1,
       "inputs": {
@@ -1290,7 +1333,7 @@
     },
     "master_block": {
       "id": "master_block",
-      "name": "Dress a Block, Nothing Wasted",
+      "name": "Cut a Block, Nothing Wasted",
       "skill": "stoneworking",
       "level": 5,
       "inputs": {
@@ -1626,6 +1669,20 @@
       "level": 2,
       "inputs": {
         "skep": 1
+      },
+      "output": {
+        "hive": 1
+      },
+      "xp": 10,
+      "category": "build"
+    },
+    "hive_wild": {
+      "id": "hive_wild",
+      "name": "Set the Wild Hive",
+      "skill": "homesteading",
+      "level": 2,
+      "inputs": {
+        "wild_skep": 1
       },
       "output": {
         "hive": 1
@@ -1972,120 +2029,18 @@
   },
   "SKILL_INFO": {
     "woodcrafting": {
-      "0": [
-        "Gather branches and reeds. Twist cord, and set a snare with it."
-      ],
-      "1": [
-        "Basket, fishing rod, staff. A spear, with a knife."
-      ],
-      "2": [
-        "Split planks with an axe. Palisades. Prop an old mine."
-      ],
-      "3": [
-        "Ladders, for a cliff up to three high.",
-        "Bow and shield. Green-wood tongs, if you know your hearth."
-      ],
-      "4": [
-        "A boat. A watchtower.",
-        "Ladders up to five high."
-      ],
-      "5": [
-        "A bridge over the river. A cart.",
-        "A ladder up anything."
-      ],
       "name": "Wood Crafting"
     },
     "stoneworking": {
-      "0": [
-        "Gather stone and flint."
-      ],
-      "1": [
-        "A whetstone: an iron edge wants one.",
-        "Dress stone into blocks, with a hammer."
-      ],
-      "2": [
-        "The Stone Furnace, and a hearth of blocks.",
-        "Split planks with wedges, without an axe."
-      ],
-      "3": [
-        "Stone walls.",
-        "Mend the old bridge. The footings of a house."
-      ],
-      "4": [
-        "A shrine, with a quiet mind."
-      ],
-      "5": [
-        "A block from every stone."
-      ],
       "name": "Stoneworking"
     },
     "homesteading": {
-      "0": [
-        "Light a fire anywhere. Roast meat and fish.",
-        "A bone knife, once you know the way of it."
-      ],
-      "1": [
-        "Read the Land: your Mind now sees what the ground is hiding.",
-        "Sow a field near home. A tent, with a knife."
-      ],
-      "2": [
-        "A hut. A brick hearth: bread, and stew in a pot.",
-        "Boots. Keep hens, if you find them, and bees.",
-        "With Mind 2: crack rock with fire."
-      ],
-      "3": [
-        "Turn the hearth into a Brick Furnace.",
-        "Sweet cake, bone broth, hide armour."
-      ],
-      "4": [
-        "Make the hut a house, and someone comes to live there."
-      ],
-      "5": [
-        "A feast, for every village that knows you."
-      ],
       "name": "Homesteading"
     },
     "forging": {
-      "0": [
-        "Dig clay. Fire a pot, if it does not crack."
-      ],
-      "1": [
-        "Bricks."
-      ],
-      "2": [
-        "Smelt iron. Iron tongs, iron hammer."
-      ],
-      "3": [
-        "Saw and pickaxe. An iron axe, with a whetstone to edge it."
-      ],
-      "4": [
-        "Mail. A sword, with a whetstone."
-      ],
-      "5": [
-        "One ingot more from every smelt."
-      ],
       "name": "Forging"
     },
     "mind": {
-      "0": [
-        "Stand still, and look around you."
-      ],
-      "1": [
-        "An insight: work out one tool for yourself."
-      ],
-      "2": [
-        "Salve. A wild dog may trust you."
-      ],
-      "3": [
-        "Read the Rock: ore shows itself.",
-        "A second insight."
-      ],
-      "4": [
-        "You see a good deal further from a height."
-      ],
-      "5": [
-        "A third insight."
-      ],
       "name": "Mind"
     }
   },
@@ -2095,6 +2050,7 @@
     "brick_furnace": 10,
     "stone_furnace": 22,
     "tent_set": 6,
+    "cart_set": 6,
     "hut": 14,
     "house": 30,
     "field": 4,

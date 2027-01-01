@@ -137,7 +137,7 @@ on the village road has to make one. Flint keeps its own work: fire, spears, the
 | Forging | exploring | the cold smithy, and its iron tongs |
 | Stoneworking | Homesteading 2 + Mind 2 | fire-setting: a fire against rock cracks it, no hammer |
 | Stoneworking | knife | grinding an edge on a stone counts as a work in stone |
-| Stoneworking | Forging 2 | an iron hammer dresses blocks with no Hammer Way |
+| Stoneworking | Forging 2 | an iron hammer cuts blocks with no Hammer Way |
 | Wood Crafting | Stone 2 | wedges split planks with no axe |
 | Wood Crafting | Forging 3 | a saw: four planks a log; an iron axe needs no Way |
 | Homesteading | Forging 1 | bricks make the hearth |
@@ -181,7 +181,7 @@ Smaller (radius 22, about 1,500 hexes, was 2,100) and deeper.
 | **House** (from a hut) | a hand who keeps field, coop and fire; fields three hexes out | where the fields are | feeds two mouths; the first thing raiders want | Home 4, Stone 3, Forging 2 |
 | **Field** | bread, beans, pumpkins, herbs | soil, water, near home, near the coop | seed, days, and something always wants to eat it | see below |
 | **Coop** | an egg a day for each handful of grain; dung for the next field | beside a field | grain; wild dogs come for it | farmers only |
-| **Hive** | honey every other day; the fields round it set better | among fields and meadow | nothing, but boar love it | the herbalists' bees, or a wild swarm you caught, at half the honey |
+| **Hive** | honey every other day; the fields round it set better | among fields and meadow | nothing, but boar love it | the herbalists' bees, or a wild swarm you caught, just as good |
 | **Net** | two fish every dawn | narrow water | it is swept away by a raid crossing there | fishers only |
 | **Palisade** | keeps out boar and raiders; joins whatever wall is beside it | a gap, a bridge, a pass, not a ring | two logs a hex, and it burns | Wood 2 |
 | **Stone wall** | the same, and you can stand on it: high ground where you want it | where you mean to fight | blocks | Stone 3 |
@@ -415,7 +415,7 @@ From your fourth round of notes:
     be within four hexes to give them orders.
 25. Wild bees take Homesteading 3, a woven skep, a fire beside the nest, and an evening (85 in 100; 45 in
     the middle of the day). The nest is gone either way. They help the fields as much as the herbalists'
-    bees and make honey half as often, so the herbalists still have something to sell.
+    bees and make as much honey (you asked for that). What the herbalists sell is not having to catch them.
 26. Which way a wall runs is only how it looks: it fills its hex whichever way it faces.
 27. Tips are said at most three times, never two days running, and never about a thing you have.
 28. Two voices: the Wanderer in the pack and the world, and plain words that say "you" in menus and

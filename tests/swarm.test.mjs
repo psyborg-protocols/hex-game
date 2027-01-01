@@ -43,13 +43,13 @@ test('in the evening you mostly get them, at midday you mostly do not, and the t
   ok(swarmChance(game(10, { level: 5 }).state) > swarmChance(game(10).state));
 });
 
-test('wild bees help the fields as much as any, and make honey half as often', () => {
+test('wild bees help the fields as much as any, and make as much honey', () => {
   const sim = game(), s = sim.state;
   const two = [...sim.map].filter(c => !c.feature && c.terrain === 'grass').slice(0, 2);
   place(sim.map, s, two[0], 'hive'); place(sim.map, s, two[1], 'hive', { wild: true });
   const got = [0, 0];
   for (let d = 0; d < 8; d++) { s.turn += TURNS_PER_DAY; farmDawn(sim.world, s, [], sim.rng); two.forEach((c, i) => { const per = c.feature.honey; if (per) got[i]++; c.feature.honey = 0; }); }
-  eq(got, [4, 2]);
+  eq(got, [4, 4]);
   const own = game(); addItem(own.state, 'wild_skep', 1);
   const open = [...own.map].find(c => c.terrain === 'grass' && !c.feature && neighbors(c.q, c.r).every(n => own.map.get(n.q, n.r)?.terrain === 'grass')); own.player.q = open.q; own.player.r = open.r;
   const spot = own.sites('hive_wild').find(c => own.canBuild('hive_wild', c).ok);

@@ -193,7 +193,7 @@ export const CLEAR = {
   hide_armor: 'Takes 1 off every hit while you wear it.',
   coop: 'Home for two hens. Bring them grain and they lay an egg every day, and the fields beside them get richer. Wild dogs will come after them.',
   hive: 'Gives you honey every other day, and every field beside it grows one more of whatever you sowed. With a meadow beside it you get one more honey each time.',
-  hive_wild: 'Sets down the swarm you caught. Every field beside it grows one more of whatever you sowed. Wild bees are slower than the herbalists\u2019: honey every fourth day.',
+  hive_wild: 'Sets down the swarm you caught. You get honey every other day, and every field beside it grows one more of whatever you sowed. With a meadow beside it you get one more honey each time.',
   net_set: 'Catches two fish every night. It needs narrow water, with land on at least two sides.',
   house: 'Turns your hut into a house. You heal fully overnight, wake with 8 more energy, store 32 slots, and can keep fields up to 3 hexes away. Somebody moves in and looks after the farm while you are gone, as long as there is food in the store.',
   feast: 'Every village that trusts you sends people. You get all your hearts and energy back, and up to 8 fighters stay with you for two days. Tell them to follow you or to hold a place, and give them food or gold to keep them longer.',
