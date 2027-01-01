@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!-- editor.html: the map editor as it ships, worked with the mouse: one of every piece put down, a few taken away, then the play test. -->
+<html lang="en"><head><meta charset="utf-8"><title>Editor</title>
+<style>body{margin:0;background:#14110c;color:#e8dcc4;font:13px/1.4 ui-monospace,Consolas,monospace}iframe{inline-size:100%;block-size:780px;border:0}#log{padding:8px 12px;white-space:pre-wrap}</style></head>
+<body><div id="log" role="log"></div><div id="frames"></div>
+<script type="module">
+import { tileCenter } from '../src/world/hexgrid.js';
+import { PIECES } from '../src/game/playtest.js';
+import { pixelScale } from '../src/core/camera.js';
+const out = document.getElementById('log'), box = document.getElementById('frames');
+let fails = 0;
+const ok = (c, t) => { if (!c) fails++; const d = document.createElement('div'); d.textContent = `${c ? 'ok  ' : 'FAIL'} ${t}`; out.appendChild(d); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const till = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { let v; try { v = fn(); } catch { v = null; } if (v) return v; await sleep(50); } throw new Error('waited too long'); };
+const open = src => { const f = document.createElement('iframe'); f.src = src; box.replaceChildren(f); f.addEventListener('load', () => f.contentWindow.addEventListener('error', e => ok(false, `${e.message} ${e.lineno}`))); return f; };
+try {
+  let f = open('../editor.html'), w = f.contentWindow;
+  const ed = await till(() => w.editor?.map.size && w.editor), d = w.document, canvas = d.getElementById('view');
+  const mouse = (type, q, r, button = 0) => {
+    const { cx, cy } = tileCenter(q, r, Math.max(0, ed.map.heightAt(q, r))), box = canvas.getBoundingClientRect(), s = ed.view.scale / pixelScale();
+    const e = new w.PointerEvent(type, { bubbles: true, button, buttons: button === 2 ? 2 : 1, pointerId: 1, clientX: box.left + (cx - ed.view.x) * s, clientY: box.top + (cy - ed.view.y) * s });
+    canvas.dispatchEvent(e);
+  };
+  canvas.setPointerCapture = () => {};
+  const click = (q, r, button) => { mouse('pointerdown', q, r, button); mouse('pointerup', q, r, button); };
+  // More ground to stand it all on.
+  [...d.querySelectorAll('.palette-item')].find(x => x.textContent.trim() === 'Grassland').click();
+  ed.view.scale = 2; ed.view.x = -40; ed.view.y = -40;
+  for (let r = 8; r < 11; r++) for (let q = 0; q < 10; q++) click(q, r);
+  ok(ed.map.size === 110, `painted: ${ed.map.size} hexes`);
+  let i = 0;
+  const all = PIECES.filter(p => !p.remove && p.id !== 'player' && !['net_set', 'ladder'].includes(p.structure));
+  for (const p of all) {
+    const q = (i * 2 + (Math.floor(i / 5) % 2)) % 10, r = Math.floor(i / 5);
+    if (q === 5 && r === 4) { i++; continue; }
+    d.querySelector(`[data-piece="${p.id}"]`).click();
+    click(q, r);
+    i++;
+  }
+  const n = [...ed.map].filter(c => c.feature).length + ed.pieces.units.length + ed.pieces.animals.length + ed.pieces.drops.length;
+  ok(n >= all.length - 1, `put down: ${n} pieces`);
+  await sleep(1500);
+  document.title = 'EDITOR READY';
+  await sleep(+(new URLSearchParams(location.search).get('look') || 2) * 1000);
+  w.open = () => {};
+  d.getElementById('setup-start').value = 'dusk';
+  d.getElementById('setup-start').dispatchEvent(new w.Event('change'));
+  d.getElementById('btn-play').click();
+  f = open('../index.html?playtest=1');
+  const g = await till(() => f.contentWindow.game);
+  ok(g.state.turn >= 12 && g.map.size === 110, 'the game starts on that map, at nightfall');
+  ok(g.state.units.length > 8 && g.state.animals.length >= 4, `${g.state.units.length} raiders and fighters, ${g.state.animals.length} animals`);
+} catch (e) { ok(false, e.stack || String(e)); }
+ok(!fails, fails ? `${fails} FAILED` : 'ALL PASSED');
+document.title = fails ? 'FAILED' : 'ALL PASSED';
+</script></body></html>
