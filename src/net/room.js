@@ -24,6 +24,7 @@ export const PATIENCE = 20000;
 const BEAT = 1500;          // something is said at least this often
 const SILENT = 6000;        // and when nothing has been heard for this long, the line is dead
 const AGAIN = 1200;         // between tries to connect
+const RINGS = 6000;         // and how long one of them may take
 const BRB = 9000;           // for somebody whose page closed: they may only be loading it again
 const NOBODY = 8000;        // there is nobody at the host's address, and has not been for this long
 
@@ -179,7 +180,7 @@ export class GuestRoom extends Emitter {
   constructor({ peer, hostId, me }) {
     super();
     Object.assign(this, { role: 'guest', peer, hostId, meCard: me, me: me.id, roster: [], mode: null, line: null, conn: null, over: false, nobody: 0 });
-    peer.on('error', e => { if (/unavailable/i.test(`${e?.type}`) && `${e.message}`.endsWith(hostId) && this.line && !this.line.up) this.nobody += 1; });
+    peer.on('error', e => { if (/unavailable/i.test(`${e?.type}`) && `${e.message}`.endsWith(hostId) && this.line && !this.line.up) { this.nobody += 1; this.conn = null; } });
     this.clock = setInterval(() => this.watch(), 400);
   }
   /** Connect and say hello. Resolves with { taken, mode, roster, before }. */
@@ -249,8 +250,12 @@ export class GuestRoom extends Emitter {
     if (line.up && now() - line.heardAt > SILENT) { const c = line.conn; line.conn = null; this.conn = null; this.lostAt = now(); c.close(); this.say('shaky'); }
     if (line.up) return;
     const lost = now() - (this.lostAt || line.heardAt);
-    if (lost > PATIENCE || (lost > NOBODY && this.nobody > 2)) { this.finish('gone'); return; }
-    if (now() - (this.triedAt || 0) < AGAIN) return;
+    if (lost > PATIENCE || (lost > NOBODY && this.nobody > 1)) { this.finish('gone'); return; }
+    // A call that is still ringing is left to ring: on a slow line it takes its time.
+    if (now() - (this.triedAt || 0) < (this.conn ? RINGS : AGAIN)) return;
+    const old = this.conn;
+    this.conn = null;
+    old?.close();
     this.triedAt = now();
     if (this.peer.disconnected && !this.peer.destroyed) this.peer.reconnect?.();
     const conn = this.dial();
