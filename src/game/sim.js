@@ -180,7 +180,7 @@ export class Sim {
   walkTo(to, { limit = 6000, near = 0 } = {}) {
     if (distance(this.player.q, this.player.r, to.q, to.r) <= near) return { ok: true };
     const p = this.path(to, limit);
-    if (!p) return no("I can't find a way there.");
+    if (!p) return no("There's no way there on foot.");
     for (const c of p.slice(1, near ? p.length - near : undefined)) {
       if (this.state.fight) return { ok: false, stopped: true };
       if (!this.canStep(c)) return { ok: false, stopped: true };

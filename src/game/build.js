@@ -263,7 +263,7 @@ export function build(world, state, at, recipeId, target, ctx = {}, opts = {}) {
     newField(map, state, col, opts.crop);
     firstTime(state, `crop:${opts.crop}`, `The first ${opts.crop}`);
     recordBuilt(state, 'field', col.q, col.r);
-    return done("That's the field dug over and sown.");
+    return done("I've dug the field over and sown it.");
   }
 
   if (RECIPES[recipeId].on) {
@@ -281,11 +281,11 @@ export function build(world, state, at, recipeId, target, ctx = {}, opts = {}) {
     col.feature = fireFeature(state, item, item === 'campfire' ? T.campfireTurns : T.logTurns * 2);
     state.stats.firesLit = (state.stats.firesLit || 0) + 1;
     recordBuilt(state, item, col.q, col.r);
-    return done(item === 'campfire' ? "That's caught. I've got a fire going." : "The hearth's built, and I've lit it.");
+    return done(item === 'campfire' ? "The spark's caught, and I've got a fire going." : "The hearth's built, and I've lit it.");
   }
 
   place(map, state, col, item, { ...opts, wild: recipeId === 'hive_wild' });
-  return done(`That's the ${itemName(item).toLowerCase()} finished.`);
+  return done(`I've finished the ${itemName(item).toLowerCase()}.`);
 }
 
 /** Stand a structure on a column. */
@@ -355,7 +355,7 @@ export function mend(state, col) {
   const alt = id === 'brick' && countItem(state, 'brick') < 1 ? 'block' : id;
   if (!isFree(state) && !removeItem(state, alt, 1)) return { ok: false, message: `You need a ${itemName(id).toLowerCase()} to mend it.` };
   col.feature.hp = Math.min(col.feature.maxHp, col.feature.hp + Math.ceil(col.feature.maxHp / 2));
-  return { ok: true, message: "That's mended.", column: col };
+  return { ok: true, message: "I've mended it.", column: col };
 }
 
 /** A structure falls. A field goes back to grass; what a home held is theirs now. */

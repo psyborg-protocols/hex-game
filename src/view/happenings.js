@@ -53,7 +53,7 @@ export function happenings(g) {
         case 'turn': {
           if (e.changed?.length) rebuilt = true;
           if (quiet) break;
-          if (e.becameNight) say(state.stats.firesLit ? 'Night falls over the valley.' : "Night falls over the valley, and I don't have a fire.", { ms: 4600 });
+          if (e.becameNight) say(state.stats.firesLit ? 'Night falls over the valley.' : "It's getting dark, and I don't have a fire.", { ms: 4600 });
           else if (e.becameDawn) say('Dawn breaks across the valley.', { tone: 'good', ms: 4200 });
           if (e.fatigued === 1) say(e.brokenSleep ? "I never got back to sleep after that. I'm going to be tired tomorrow." : "It's past midnight and I'm still up. I'm going to be tired tomorrow.", { tone: 'bad', ms: 5600 });
           else if (e.fatigued === 2) say("I've been up most of the night. I'm going to be exhausted tomorrow.", { tone: 'bad', ms: 5600 });
@@ -185,7 +185,7 @@ export function happenings(g) {
         case 'omen': {
           const what = !e.target ? '' : e.target.kind === 'village' ? "I think they're going for one of the villages." : "I think they're coming for something I built.";
           game.ui.ping({ kind: 'raid', title: `Fires at ${e.from.name}` });
-          say(`${e.tower ? 'From the tower I can see fires at' : "There's smoke over"} ${e.from.name}. It looks like ${e.size === 1 ? 'just one' : e.size} of them. ${what}`, { tone: 'bad', ms: 9000 });
+          say(`${e.tower ? 'From the tower I can see fires at' : "There's smoke over"} ${e.from.name}. It looks like there ${e.size === 1 ? "is only one of them" : `are ${e.size} of them`}. ${what}`, { tone: 'bad', ms: 9000 });
           game.ui.nudge('journal');
           break;
         }
@@ -202,7 +202,7 @@ export function happenings(g) {
           else if (!quiet) later(200, () => say('He ran off, and he got nothing.', { tone: 'good', ms: 4600 }));
           break;
         case 'recovered': say(`I found my things in there: ${lootWords(e)}.`, { tone: 'good', ms: 7000 }); break;
-        case 'raid': chime('raid'); say(`They're across the river, ${e.size === 1 ? 'just the one' : `${e.size} of them`}.`, { tone: 'bad', ms: 6000 }); break;
+        case 'raid': chime('raid'); say(`They're across the river. ${e.size === 1 ? "There's just one of them." : `There are ${e.size} of them.`}`, { tone: 'bad', ms: 6000 }); break;
         case 'held':
         case 'dawn': {
           const felled = e.felled ? ` ${e.felled} of them didn't make it home.` : '';

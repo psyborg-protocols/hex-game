@@ -106,7 +106,7 @@ export function weed(state, col) {
   if (!f?.crop || f.ripe) return { ok: false, message: '' };
   f.weeded = Math.min(2, (f.weeded || 0) + 1);
   f.weededOn = dayOf(state).day;
-  return { ok: true, message: "That's the weeds out. I'll get more from it now." };
+  return { ok: true, message: "I've pulled the weeds out. I'll get more from it now." };
 }
 
 /** Sow a bare field again. Seeds come from `take`, your pack unless said. */
@@ -305,5 +305,5 @@ export function feedHens(state, col, n = 4) {
   if (put <= 0) return { ok: false, message: 'You need grain to feed them.' };
   removeItem(state, 'grain', put);
   f.feed = (f.feed || 0) + put;
-  return { ok: true, message: put === 1 ? "That's the hens fed." : `That's the hens fed for ${put} day${put > 1 ? 's' : ''}.` };
+  return { ok: true, message: put === 1 ? "The hens are fed." : `The hens have enough grain for ${put} day${put > 1 ? 's' : ''}.` };
 }

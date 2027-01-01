@@ -333,11 +333,11 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
   function lessons() {
     if (!state.fight) return;
     const foes = [...state.units, ...state.animals].filter(u => u.engaged && u.hp > 0);
-    if (g.think('fight_1', "They only move when I do. The red ground is where they're about to hit.", 9000)) return;
-    if (foes.some(u => u.open) && g.think('fight_open', "It swung and missed. Now's the time to hit it.", 6000)) return;
-    if (foes.some(u => !u.open && u.intent?.dmg && !g.options.some(o => o.do === 'wait' && o.risk === 0)) && g.think('fight_step', "If I move off the red ground they'll hit nothing. The number on a hex is how badly I'd get hurt there.", 9000)) return;
-    if (foes.some(u => map.surfaceAt(u.q, u.r) < map.surfaceAt(player.q, player.r)) && g.think('fight_high', "I'm higher up than they are, so I hit harder, and they can't hit me as hard.", 7000)) return;
-    if (foes.some(u => u.intent && KINDS[u.kind].reads > levelOf(state, 'mind')) && g.think('fight_unread', "I can't tell what that one's about to do. I'd need a higher Mind for that.", 7000)) return;
+    if (g.think('fight_1', "They only move when you do. The red ground is where they're about to hit.", 9000)) return;
+    if (foes.some(u => u.open) && g.think('fight_open', "It swung and missed. Hit it now, before it gets its balance back.", 6000)) return;
+    if (foes.some(u => !u.open && u.intent?.dmg && !g.options.some(o => o.do === 'wait' && o.risk === 0)) && g.think('fight_step', "Step off the red ground and they'll hit nothing. The number on a hex is how badly you'd get hurt there.", 9000)) return;
+    if (foes.some(u => map.surfaceAt(u.q, u.r) < map.surfaceAt(player.q, player.r)) && g.think('fight_high', "You're higher up than they are, so you hit harder, and they can't hit you as hard.", 7000)) return;
+    if (foes.some(u => u.intent && KINDS[u.kind].reads > levelOf(state, 'mind')) && g.think('fight_unread', "You can't tell what that one's about to do. You need a higher Mind for that.", 7000)) return;
   }
 
   function strikeFirst(u, how) {
@@ -676,7 +676,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     const r = sim.endShift();
     chime('gold', 0.05);
     [`+${r.gold} gold`, ...(r.goods || []).map(x => `+${x.qty} ${itemName(x.id)}`)].forEach((t, i) => g.after(i * 420, () => game.ui.floatText(me, t, 'gain')));
-    game.ui.murmur(`That's the work done, and the ${job.master} paid me${r.goods?.length ? ' and gave me something from the oven, too' : ''}.`, { tone: 'good', ms: 5200 });
+    game.ui.murmur(`The work's finished, and the ${job.master} paid me${r.goods?.length ? ' and gave me something from the oven, too' : ''}.`, { tone: 'good', ms: 5200 });
     if (job.skill && !teaches(state, job)) g.think(`jobcap:${job.id}`, milestoneLine(job, 'capped'));
     jobRank(job, r);
     if (r.errand) game.ui.murmur(`An errand for ${col.feature.name}. ${milestoneLine(job, 'errand', { ...r.errand, when: dueText(state, r.errand.due) })}`, { ms: 9000 });

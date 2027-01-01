@@ -136,7 +136,7 @@ export function unreachable(state, map, player, col) {
     return { note: 'river', text: has(state, 'plank', 4) ? "It's too deep to wade. If I had enough planks I could build a bridge where it gets narrow." : "It's too deep to wade. I need a boat, or a friend with a boat." };
   }
   const drop = col ? col.h - map.surfaceAt(player.q, player.r) : 0;
-  if (drop <= 1) return { note: 'river', text: "I can't walk there. There's a river or a cliff in the way." };
+  if (drop <= 1) return { note: 'river', text: "You can't walk there. There's a river or a cliff in the way." };
   const l = lv(state, 'woodcrafting');
   if (l >= 3) return { note: 'heights', text: 'Too high to climb. Standing at its foot, I could raise a ladder against it.' };
   if (hasSeenItem(state, 'plank')) return { note: 'heights', text: "It's too high to climb. I've got planks, but I don't know how to make a ladder that would hold me yet." };

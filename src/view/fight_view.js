@@ -174,14 +174,14 @@ export function tapInFight(g, hex) {
     const pick = (aim === 'throw' && mine.find(o => o.do === 'throw')) || mine.find(o => o.do === 'strike' || o.do === 'shoot') || mine.find(o => o.do === 'throw');
     if (pick) return { do: pick.do, id: foe.id };
     const w = weaponOf(state);
-    if (w.reload && state.fight?.reload > 0) return { say: "I haven't got the next arrow ready yet." };
+    if (w.reload && state.fight?.reload > 0) return { say: "Your next arrow isn't ready yet." };
     // Out of reach: towards it, one step.
-    return stepToward(g, hex) || { say: "I can't reach it from here." };
+    return stepToward(g, hex) || { say: "You can't reach it from here." };
   }
   const step = options.find(o => o.do === 'step' && at(o));
   if (step) return { do: 'step', q: hex.q, r: hex.r };
-  if (distance(hex.q, hex.r, player.q, player.r) === 1) return { say: "I can't step there." };
-  return map.get(hex.q, hex.r) ? stepToward(g, hex) || { say: "I can't get there from here." } : null;
+  if (distance(hex.q, hex.r, player.q, player.r) === 1) return { say: "You can't step there." };
+  return map.get(hex.q, hex.r) ? stepToward(g, hex) || { say: "You can't get there from here." } : null;
 }
 
 /** One step the way of a hex further off: of those that get you nearer, the one that costs least. */
