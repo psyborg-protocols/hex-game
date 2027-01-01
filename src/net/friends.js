@@ -221,14 +221,14 @@ export class Friends {
     this.tag(card);
     this.tags.get(card.id)?.el.classList.remove('shaky');
   }
-  part(id) {
+  part(id, quiet = false) {
     const name = this.nameOf(id);
     this.party?.gone(id);
     this.others.delete(id);
     const t = this.tags.get(id);
     if (t) { t.el.remove(); this.g.game.ui.anchors = this.g.game.ui.anchors.filter(a => a !== t); this.tags.delete(id); }
     if (this.trade?.them === id) this.endTrade('they left');
-    this.g.game.ui.notify(`${name} has left.`, 4200);
+    if (!quiet) this.g.game.ui.notify(`${name} has left.`, 4200);
   }
   onRoster() {
     const { party, room, g } = this;
@@ -303,7 +303,7 @@ export class Friends {
     const known = Object.fromEntries(room.roster.map(p => [p.id, { ...this.kept[p.id], name: p.name, color: p.color, seat: p.seat }]));
     room.close();
     const r = new HostRoom({ peer: line(peer), mode: party.mode, me: { id: this.me, name, color: color || g.state.playerColor, seat }, known, snapshot: id => this.party.snapshot(id, this.kept[id]) });
-    for (const id of [...this.others.keys()]) this.part(id);
+    for (const id of [...this.others.keys()]) this.part(id, true);
     Object.assign(this, { room: null, move, kept: known, moving: false, cutOff: 0 });
     party.gone(old);
     const { mode, dawn } = party;
