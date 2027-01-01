@@ -39,8 +39,8 @@ const LAST = TURNS_PER_DAY - 1;
 export const RAID_LEAD = 2;
 /** Near enough that what is out there goes by your hours. */
 const NEAR = 12;
-/** Near enough to a friend's fight to be in it. */
-const JOIN = 3;
+/** Near enough to a friend's fight to be in it: this far from their foes, or this far from them. */
+const JOIN = 3, BESIDE = 2;
 /** How long the others wait for you in a fight before you are taken to be standing your guard. */
 export const ROUND_MS = 20000;
 /** Not a tap in this long, while everybody else has finished: they may go on without you. */
@@ -565,7 +565,9 @@ export class Party {
     for (const f of Object.values(state.fights)) {
       if (f.over || f.owner === this.me || this.cards[f.owner]?.away) continue;
       const near = [...state.units, ...state.animals].filter(u => u.hp > 0 && u.engaged === f.id && distance(u.q, u.r, player.q, player.r) <= JOIN);
-      if (!near.length) continue;
+      // Their foes are on me, or my friend is right here.
+      const beside = f.members.some(id => this.cards[id] && !this.cards[id].away && distance(this.cards[id].q, this.cards[id].r, player.q, player.r) <= BESIDE);
+      if (!near.length && !beside) continue;
       state.fight = f;
       state.reload = 0;
       this.joining = f.id;

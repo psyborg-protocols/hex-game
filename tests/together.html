@@ -107,7 +107,10 @@ const SCENES = {
     const kinds = ['raider', 'brute', 'raider', 'slinger', 'raider', 'raider'].slice(0, 2 + here().length);
     kinds.forEach((kind, k) => { const s = st(0), n = spots[(k * 2) % spots.length]; s.units.push(makeUnit(kind, 'raider', n, { mode: 'raid' }, s)); });
     sim(0).watch(); game(0).flush();
-    await till(() => here().every(i => st(i).fight), 'everybody in the fight', 15000);
+    await till(() => here().every(i => st(i).fight), 'everybody in the fight', 15000).catch(e => {
+      for (const i of here()) { const s = st(i), p = mp(i).party; say(`      ${NAMES[i]}: fight ${s.fight?.id || '-'} joining ${p.joining} asleep ${!!sim(i).asleep} down ${!!s.down} panel ${game(i).ui.openPanelName}; fights ${Object.values(s.fights).map(f => `${f.id} of ${mp(i).nameOf(f.owner)} [${f.members.map(x => mp(i).nameOf(x))}]${f.over ? ' over' : ''}`)}; near ${s.units.filter(u => u.hp > 0).map(u => `${distance(u.q, u.r, game(i).player.q, game(i).player.r)}:${u.engaged || 0}`)}; away ${Object.values(p.cards).filter(c => c.away).map(c => c.name)}`); }
+      throw e;
+    });
     ok(true, 'everybody is in it');
     let rounds = 0, slowest = 0, asked = {};
     const t = Date.now();
