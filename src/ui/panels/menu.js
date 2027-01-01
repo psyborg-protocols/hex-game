@@ -17,17 +17,18 @@ export const menuPanel = {
         <span class="dim">&middot; day ${dayOf(game.state).day}</span></p>
 
       <button class="line" data-act="help"><span></span><span>How to play</span></button>
+      <button class="line" data-act="friends"><span></span><span>Play with friends</span><span class="dim">${game.mp.active ? `${game.mp.roster.length} here` : ''}</span></button>
 
       <h3>Your colour</h3>
       <div class="swatches" role="radiogroup" aria-label="Your colour">
         ${CLOAK_COLORS.map(c => {
-          const on = cloakColor(game.state.playerColor).id === c.id;
-          return `<button type="button" class="swatch${on ? ' on' : ''}" role="radio" aria-checked="${on}"
+          const on = cloakColor(game.state.playerColor).id === c.id, gone = game.mp.active && game.mp.taken().includes(c.id);
+          return `<button type="button" class="swatch${on ? ' on' : ''}${gone ? ' taken' : ''}" role="radio" aria-checked="${on}" ${gone ? 'disabled' : ''}
             data-color="${c.id}" title="${escapeHtml(c.name)}" aria-label="${escapeHtml(c.name)}"
             style="--sw-lit:${c.cloak.h};--sw-mid:${c.cloak.l};--sw-shade:${c.cloak.m};--sw-edge:${c.cloak.o};--sw-accent:${c.scarf.b}"></button>`;
         }).join('')}
       </div>
-      <p class="dim">${game.state.cloak
+      <p class="dim">${game.mp.active ? 'With friends, everybody wears their own colour.' : game.state.cloak
         ? `Your cloak is dyed <b>${escapeHtml(cloakColor(game.state.playerColor).name)}</b>.`
         : 'This is the colour of your cloak, once you have one. Some villages sell them.'}</p>
 
@@ -47,6 +48,8 @@ export const menuPanel = {
         <span></span><span>Go back to the last save</span>
         <span class="dim">${kept ? `day ${kept.day}, ${escapeHtml(new Date(kept.savedAt).toLocaleString())}` : 'none yet'}</span>
       </button>
+      <button class="line" data-act="download"><span></span><span>Save to a file</span></button>
+      <label class="line file-pick"><span></span><span>Open a saved file</span><input type="file" accept=".json,application/json" data-open aria-label="Open a saved file"></label>
 
       <h3>New world</h3>
       <p class="dim">This replaces the world you have now, and the old save is lost.</p>
@@ -57,6 +60,7 @@ export const menuPanel = {
       </div>
 
       <h3>Testing</h3>
+      <button class="line" data-act="editor"><span></span><span>Map editor</span></button>
       <button class="line" data-act="free"><span></span><span>Free resources</span><span class="dim">${game.state.free ? 'on' : 'off'}</span></button>
       <p class="dim">Crafting, building and trading are free, and every level is unlocked. Everything else works as usual.</p>`;
   },
@@ -68,7 +72,11 @@ export const menuPanel = {
       new: () => game.doNewWorld(body.querySelector('#seed-input').value.trim()),
       free: () => game.doToggleFree(),
       help: () => game.showHelp(),
+      friends: () => { game.ui.closePanel(); game.ui.openPanel('friends'); },
+      download: () => game.doDownload(),
+      editor: () => { location.href = 'editor.html'; },
     };
+    body.querySelector('[data-open]')?.addEventListener('change', e => { const f = e.target.files?.[0]; if (f) game.doOpenFile(f); });
     for (const btn of body.querySelectorAll('[data-controls]')) {
       btn.addEventListener('click', () => game.doSetControls(btn.dataset.controls));
     }

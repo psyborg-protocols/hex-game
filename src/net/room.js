@@ -141,6 +141,8 @@ export class HostRoom extends Emitter {
 
   /** Lines that have gone quiet, and people who have been gone too long. */
   watch() {
+    // The go-between may have lost us; without it nobody new can find the room.
+    if (this.peer.disconnected && !this.peer.destroyed && now() - (this.calledAt || 0) > 5000) { this.calledAt = now(); try { this.peer.reconnect?.(); } catch { /* next time */ } }
     for (const p of this.players.values()) {
       if (!p.here || !p.line) continue;
       p.line.beat();

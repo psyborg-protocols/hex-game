@@ -65,7 +65,8 @@ export function playerGearSnapshot(state) {
     pack: worn.pack || null,
     chopTool: first('iron_axe', 'stone_axe'),
     mineTool: first('pickaxe', 'iron_hammer', 'stone_hammer'),
-    cloak: !!state.cloak,
+    // With friends, everybody wears their colour: it is how you tell who is who.
+    cloak: !!state.cloak || !!state.party,
     color: state.playerColor || 'crimson',
   };
 }

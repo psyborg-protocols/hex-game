@@ -99,10 +99,11 @@ export class Party {
     this.undo = [];
     for (const verb of TAKES_TIME) {
       const was = sim[verb];
-      sim[verb] = (...a) => (this.held ? { ok: false, message: this.waitWords(), held: true } : was.apply(sim, a));
+      sim[verb] = (...a) => (this.held || this.cutOff() ? { ok: false, message: this.waitWords(), held: true } : was.apply(sim, a));
       this.undo.push(() => delete sim[verb]);
     }
     this.onCard = this.onPersonal = this.onSay = () => {};
+    this.cutOff = () => false;              // have I lost the others? (net/friends.js)
   }
 
   get isHost() { return this.me === this.hostId; }
@@ -255,6 +256,7 @@ export class Party {
     return up.filter(p => p.turn === slow);
   }
   waitWords() {
+    if (this.cutOff()) return "I've lost the others. I'm trying to find them again.";
     const who = this.waitingFor().map(p => p.name);
     const names = who.length > 1 ? `${who.slice(0, -1).join(', ')} and ${who.at(-1)}` : who[0] || 'the others';
     return this.state.turn >= this.last() ? `My day's over. I'm waiting for ${names} to finish theirs.` : this.state.turn === this.dawn + 12 ? `It's nearly dark, and they're coming tonight. I should wait for ${names}.` : `I shouldn't get too far ahead tonight. I'm waiting for ${names}.`;

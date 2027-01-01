@@ -1,0 +1,419 @@
+// friends.js
+// Playing with friends, as the running game sees it: opening a room or coming
+// into one, the others walking about your world, and what becomes of it all when
+// somebody's connection goes.
+//
+// The rules of sharing a world are game/party.js; the lines between browsers are
+// room.js. This ties the two to the screen.
+//
+// If the host goes, the world does not: everybody has a copy. Whoever came in
+// next opens it again under the next address, the others follow, and the only
+// thing anybody sees is a line saying so.
+
+import { Player } from '../game/player.js';
+import { Party, stepInto } from '../game/party.js';
+import { personalSlice } from '../game/shared.js';
+import { Sim } from '../game/sim.js';
+import { dayOf, TURNS_PER_DAY } from '../game/state.js';
+import { cloakColor } from '../render/player_sprite.js';
+import { distance } from '../world/hexgrid.js';
+import { openPeer, roomCode, peerIdFor, badLine } from './transport.js';
+import { HostRoom, GuestRoom } from './room.js';
+import { PlayerTrade, TradeReferee } from './trade.js';
+
+const ID_KEY = 'hexquest.playerId', TAB_KEY = 'hexquest.tabPlayerId', NAME_KEY = 'hexquest.name';
+const PERSONAL_MS = 20000;
+/** How many times a world may pass from one host to the next before somebody has to send a new link. */
+const MOST_MOVES = 5;
+
+const keep = store => ({
+  get(k) { try { return globalThis[store].getItem(k); } catch { return null; } },
+  set(k, v) { try { globalThis[store].setItem(k, v); } catch { /* private: fine */ } },
+});
+const local = keep('localStorage'), tab = keep('sessionStorage');
+const query = () => new URLSearchParams(globalThis.location?.search || '');
+
+// ------------------------------------------------------------ who you are
+
+let mine = null;
+const freshId = () => `p-${Math.random().toString(36).slice(2, 10)}`;
+/** The same in every room, so that a host knows you when you come back. A second tab is a second person. */
+export function myId() {
+  const asked = query().get('me');
+  if (asked) return `p-${asked}`;
+  const t = tab.get(TAB_KEY);
+  if (t) return t;
+  const id = local.get(ID_KEY) || mine || freshId();
+  local.set(ID_KEY, id);
+  mine = id;
+  return id;
+}
+function anotherMe() { mine = freshId(); tab.set(TAB_KEY, mine); return mine; }
+export const myName = () => query().get('me') || local.get(NAME_KEY) || '';
+export const rememberName = name => local.set(NAME_KEY, name);
+
+/** `?lag=200&drop=30`: a bad line on purpose, to see how the game stands it. */
+const line = peer => badLine(peer, { lag: +query().get('lag') || 0, drop: +query().get('drop') || 0 });
+
+/** The address a world moves to when its host has gone. */
+const codeAt = (code, move) => (move ? `${code}-${move + 1}` : code);
+export const linkFor = code => `${location.origin}${location.pathname}?join=${code}`;
+
+/** Find a room by its code, or where it has moved to since. Resolves with { session, hello, code, move }. */
+export async function knock(code, name, { moves = MOST_MOVES, from = 0, instead = false, timeout = 9000 } = {}) {
+  let last = null;
+  const [base, n] = code.split('-');
+  for (let move = Math.max(from, n ? +n - 1 : 0); move < moves; move++) {
+    const peer = line(await openPeer());
+    const session = new GuestRoom({ peer, hostId: peerIdFor(codeAt(base, move)), me: { id: myId(), name } });
+    // No such room is an answer that comes to the peer, not to the connection.
+    const missing = new Promise((_, no) => peer.on('error', e => no(e)));
+    try {
+      const hello = await Promise.race([session.connect({ timeout, instead }), missing]);
+      return { session, hello, code: base, move };
+    } catch (e) {
+      session.over = true;
+      clearInterval(session.clock);
+      peer.destroy();
+      if (e.twice && !tab.get(TAB_KEY) && !query().get('me')) { anotherMe(); return knock(code, name, { moves, from, instead, timeout }); }
+      if (e.twice || /full/.test(e.message || '')) throw e;
+      last = e;
+      if (move === 0 && moves > 1 && !/unavailable|Could not connect|No room/i.test(`${e.type} ${e.message}`)) throw e;
+    }
+  }
+  throw Object.assign(new Error('There\u2019s nobody at that address just now. Ask your friend if their game is open.'), { cause: last });
+}
+
+// ------------------------------------------------------------- the others
+
+/** Somebody else on your screen: a traveller who does what they say they are doing. */
+export class Other extends Player {
+  constructor(map, card) { super(map, { q: card.q || 0, r: card.r || 0 }); this.card = card; this.seq = null; }
+  show(p, look) {
+    this.card = p;
+    if (!look) return;
+    const jump = !look.leg && distance(this.q, this.r, p.q, p.r) > 2;
+    if (!this.leg?.beat || jump) { this.q = p.q; this.r = p.r; this.leg = look.leg ? { ...look.leg } : null; }
+    this.path = (look.path || []).map(s => ({ q: s.q, r: s.r }));
+    this.dir = look.dir || 'side';
+    this.dir6 = look.dir6 || this.dir6;
+    this.facing = look.facing || 1;
+    this.seated = !!look.seated || !!p.down;
+    this.equipped = look.gear || null;
+    if (p.doing === 'asleep') this.sleepUntil = Infinity; else if (this.sleepUntil === Infinity) this.sleepUntil = this.animTime;
+    if (look.act && look.act.at !== this.seq) { this.seq = look.act.at; this.triggerAction(look.act.kind, look.act.for || 0.55); }
+    if (look.mood && look.mood.at !== this.moodAt) { this.moodAt = look.mood.at; this.playEmote(look.mood.kind); }
+  }
+}
+
+// --------------------------------------------------------------- the room
+
+export class Friends {
+  /** @param g  the running game (main.js) */
+  constructor(g) {
+    this.g = g;
+    this.room = null;
+    this.party = null;
+    this.code = null;
+    this.move = 0;
+    this.others = new Map();
+    this.tags = new Map();
+    /** Host: what everybody had, for when they come back: { id: { state, at, name, color, seat } }. */
+    this.kept = {};
+    this.trade = null;
+    this.referee = new TradeReferee();
+    this.beat = 0;
+    this.toldAt = 0;
+  }
+  get active() { return !!this.party; }
+  get isHost() { return !!this.room && this.room.role === 'host'; }
+  get mode() { return this.party?.mode || null; }
+  get roster() { return this.room?.roster || []; }
+  get link() { return this.code ? linkFor(codeAt(this.code, this.move)) : null; }
+  get me() { return this.party?.me || myId(); }
+  taken() { return this.roster.filter(p => p.id !== this.me).map(p => p.color); }
+  nameOf(id) { return this.roster.find(p => p.id === id)?.name || this.party?.cards[id]?.name || 'Somebody'; }
+
+  // ------------------------------------------------------- opening a room
+
+  /** Open this world to friends. Resolves with the link to send them. */
+  async host({ mode = 'coop', name, color, code = null, move = 0, kept = null, seat = 0 }) {
+    const { sim, state } = this.g;
+    if (sim.asleep || state.fight) throw new Error('Not in the middle of this. Try again in a moment.');
+    let peer = null;
+    if (code) { try { peer = await openPeer(codeAt(code, move)); } catch { peer = null; } }
+    if (!peer) { code = roomCode(); move = 0; peer = await openPeer(code); }
+    Object.assign(this, { code, move, kept: kept || {} });
+    rememberName(name);
+    state.playerColor = color;
+    this.start(new HostRoom({ peer: line(peer), mode, me: { id: myId(), name, color, seat }, known: this.kept, snapshot: id => this.party.snapshot(id, this.kept[id]) }), { mode, hostId: myId(), dawn: Math.floor((state.turn || 0) / TURNS_PER_DAY) * TURNS_PER_DAY, seat });
+    return this.link;
+  }
+
+  /** You have been let in (ui/join_screen.js), and the game is running on what the host sent. */
+  enter({ session, welcome, code, move = 0 }) {
+    Object.assign(this, { code, move });
+    this.g.state.playerColor = welcome.you.color;
+    this.start(session, { mode: welcome.mode, hostId: welcome.roster.find(p => p.host).id, dawn: welcome.snapshot.dawn, seat: welcome.you.seat });
+    for (const p of welcome.roster) if (p.id !== this.me) this.meet(p);
+    session.listen();
+    this.sendPersonal();
+  }
+
+  start(room, { mode, hostId, dawn, seat }) {
+    const { g } = this;
+    this.room = room;
+    const card = { id: myId(), name: room.meCard?.name || myName() || 'Wanderer', color: g.state.playerColor, seat };
+    this.party = new Party({ sim: g.sim, me: card, hostId, mode, dawn, link: room });
+    this.party.onCard = (p, look) => this.others.get(p.id)?.show(p, look);
+    this.party.onPersonal = (id, m) => { this.kept[id] = { ...this.kept[id], state: m.state, at: m.at }; };
+    this.party.onSay = m => this.onSay(m);
+    this.party.cutOff = () => !!this.cutOff && Date.now() - this.cutOff > 4000;
+    // Whatever is told on this screen, the others see their part of.
+    g.sim.drain = () => { const e = Sim.prototype.drain.call(g.sim); this.party?.publish(e); return e; };
+    room.on('message', (from, m) => { m.from = from === undefined ? m.from : this.isHost ? from : m.from; this.party?.receive(m); });
+    room.on('roster', () => this.onRoster());
+    room.on('shaky', id => this.shaky(id || hostId, true));
+    room.on('steady', id => this.shaky(id || hostId, false));
+    if (room.role === 'host') {
+      room.on('join', c => { this.kept[c.id] = { ...this.kept[c.id], name: c.name, color: c.color, seat: c.seat }; this.meet(c); g.game.ui.ping({ kind: 'level', title: `${c.name} is here` }); });
+      room.on('leave', id => this.part(id));
+    } else room.on('over', why => this.hostGone(why));
+    this.onRoster();
+    g.game.syncPlayerGear();
+  }
+
+  meet(card) {
+    const p = this.party.add(card);
+    if (card.q === undefined && !p.heard) { p.q = this.g.player.q; p.r = this.g.player.r; }
+    const o = this.others.get(card.id) || new Other(this.g.map, p);
+    o.card = p;
+    this.others.set(card.id, o);
+    this.tag(card);
+  }
+  part(id) {
+    const name = this.nameOf(id);
+    this.party?.gone(id);
+    this.others.delete(id);
+    const t = this.tags.get(id);
+    if (t) { t.el.remove(); this.g.game.ui.anchors = this.g.game.ui.anchors.filter(a => a !== t); this.tags.delete(id); }
+    if (this.trade?.them === id) this.endTrade('they left');
+    this.g.game.ui.notify(`${name} has left.`, 4200);
+  }
+  onRoster() {
+    const { party, room, g } = this;
+    if (!party || !room) return;
+    const here = new Set(room.roster.map(p => p.id));
+    for (const id of [...this.others.keys()]) if (!here.has(id)) this.part(id);
+    for (const p of room.roster) {
+      if (p.id === this.me) { if (g.state.playerColor !== p.color) { g.state.playerColor = p.color; g.game.syncPlayerGear(); } continue; }
+      if (!this.others.has(p.id)) { this.meet(p); if (!this.isHost && party.sim.state.time > 3) g.game.ui.ping({ kind: 'level', title: `${p.name} is here` }); } else { Object.assign(party.cards[p.id], p); this.tag(p); }
+    }
+    g.game.ui.updateHud();
+    if (['friends', 'menu'].includes(g.game.ui.openPanelName)) g.game.ui.refreshPanel();
+  }
+
+  /** A name over somebody's head, in their colour. */
+  tag(card) {
+    if (typeof document === 'undefined') return;
+    const { ui } = this.g.game;
+    let t = this.tags.get(card.id);
+    if (!t) {
+      const el = document.createElement('div');
+      el.className = 'nametag';
+      ui.worldspace.appendChild(el);
+      t = { el, pos: () => { const p = this.others.get(card.id)?.pos || { x: 0, y: 0 }; return { x: p.x, y: p.y + 2 }; } };
+      ui.anchors.push(t);
+      this.tags.set(card.id, t);
+    }
+    const c = cloakColor(card.color).cloak;
+    t.el.textContent = card.name;
+    t.el.style.setProperty('--tag', c.l);
+    t.el.style.setProperty('--tag-edge', c.o);
+    t.w = t.h = 0;
+  }
+  shaky(id, is) {
+    const p = this.party?.cards[id];
+    if (p) p.shaky = is;
+    this.tags.get(id)?.el.classList.toggle('shaky', is);
+    if (!this.isHost) this.cutOff = is ? Date.now() : 0;
+    this.g.game.ui.updateHud();
+  }
+
+  // ------------------------------------------------------- the host is gone
+
+  async hostGone(why) {
+    const { party, room, g } = this;
+    if (!party || this.leaving) return;
+    const name = this.nameOf(party.hostId), old = party.hostId;
+    const guests = room.roster.filter(p => !p.host).sort((a, b) => a.seat - b.seat);
+    this.moving = true;
+    g.game.ui.notify(why === 'closed' ? `${name} has left the game.` : `The connection to ${name} is gone.`, 5200, 'bad');
+    // They may only have dropped us: try the old door first, unless they said goodbye.
+    const start = why === 'closed' ? this.move + 1 : this.move;
+    for (let turn = 0; turn < guests.length + 1 && this.moving; turn++) {
+      if (guests[turn]?.id === this.me && (turn || start > this.move)) { if (await this.takeOver(old)) return; }
+      const until = Date.now() + (turn ? 20000 : start > this.move ? 15000 : 6000);
+      while (Date.now() < until && this.moving) {
+        try { await this.follow(start); return; } catch { await new Promise(r => setTimeout(r, 1500)); }
+      }
+      if (guests[turn]?.id === this.me && await this.takeOver(old)) return;
+    }
+    if (this.moving) this.alone('Nobody else can be reached. The world is yours to go on in, and everything in it is as it was.');
+  }
+  /** The world goes on from here. */
+  async takeOver(old) {
+    const { party, g, room } = this;
+    const move = this.move + 1, name = myName() || 'Wanderer', { seat, color } = party.card;
+    let peer;
+    try { peer = await openPeer(codeAt(this.code, move)); } catch { return false; }
+    if (!this.moving) { peer.destroy(); return false; }
+    const known = Object.fromEntries(room.roster.map(p => [p.id, { ...this.kept[p.id], name: p.name, color: p.color, seat: p.seat }]));
+    room.close();
+    const r = new HostRoom({ peer: line(peer), mode: party.mode, me: { id: this.me, name, color: color || g.state.playerColor, seat }, known, snapshot: id => this.party.snapshot(id, this.kept[id]) });
+    for (const id of [...this.others.keys()]) this.part(id);
+    Object.assign(this, { room: null, move, kept: known, moving: false, cutOff: 0 });
+    party.gone(old);
+    const { mode, dawn } = party;
+    party.leave();
+    this.party = null;
+    this.start(r, { mode, hostId: this.me, dawn, seat });
+    g.game.ui.notify('The world has moved to this browser. The others are coming back in.', 6000);
+    g.game.save?.(true);
+    return true;
+  }
+  /** Go after the world to wherever it is now. */
+  async follow(from) {
+    const { party, g } = this;
+    const found = await knock(this.code, party.card.name, { from, moves: from + 2, instead: true, timeout: 5000 });
+    const welcome = await found.session.claim(g.state.playerColor);
+    if (!this.moving) { found.session.close(); return; }
+    // I know better than they do what I had on me.
+    const snap = { ...welcome.snapshot, personal: JSON.parse(JSON.stringify(personalSlice(g.state, party.mode))), at: { q: g.player.q, r: g.player.r } };
+    this.moving = false;
+    this.leaving = true;
+    g.game.restart({ restored: stepInto(snap), room: { ...found, welcome: { ...welcome, snapshot: snap } } });
+  }
+  alone(text) {
+    this.leave();
+    this.g.game.ui.openPanel('message', { title: 'On my own again', html: `<p>${text}</p>`, buttons: [{ label: 'Carry on' }] });
+  }
+
+  /** Leave the room, or close it. The world stays with you. */
+  leave() {
+    if (!this.party) return;
+    this.leaving = true;
+    this.moving = false;
+    if (!this.isHost) this.sendPersonal();
+    const { room, party, g } = this;
+    for (const t of this.tags.values()) { t.el.remove(); g.game.ui.anchors = g.game.ui.anchors.filter(a => a !== t); }
+    this.tags.clear();
+    this.others.clear();
+    party.leave();
+    delete g.sim.drain;
+    room?.close();
+    Object.assign(this, { party: null, room: null, code: null, move: 0, trade: null, leaving: false, cutOff: 0 });
+    g.game.syncPlayerGear();
+  }
+
+  // ------------------------------------------------------------ every frame
+
+  look() {
+    const { player } = this.g;
+    const a = player.actionAnim, m = player.emote;
+    return {
+      leg: player.leg && !player.leg.beat ? { from: player.leg.from, to: player.leg.to, t: +player.leg.t.toFixed(2), duration: player.leg.duration } : null,
+      path: player.path.slice(0, 6).map(s => ({ q: s.q, r: s.r })),
+      dir: player.dir, dir6: player.dir6, facing: player.facing, seated: !!player.seated,
+      act: a ? { kind: a.kind, at: +a.start.toFixed(2), for: +(a.until - a.start).toFixed(2) } : null,
+      mood: m && player.animTime < m.until ? { kind: m.kind, at: +m.start.toFixed(2) } : null,
+      gear: player.equipped,
+    };
+  }
+  /** What everybody else is doing, and what I am. */
+  tick(dt) {
+    const { party, g } = this;
+    if (!party) return;
+    for (const o of this.others.values()) o.update(dt);
+    this.beat += dt;
+    if (this.beat >= 0.1) {
+      this.beat = 0;
+      party.tick();
+      party.sayWhere(this.look());
+      if (!this.isHost && Date.now() - this.toldAt > PERSONAL_MS) this.sendPersonal();
+      const t = this.trade;
+      if (t?.status === 'open') { const o = party.cards[t.them]; if (!o || o.away || distance(o.q, o.r, g.player.q, g.player.r) > 2) this.endTrade('we got too far apart'); }
+    }
+  }
+  /** Something the page did that the rules do not see. */
+  touched() { if (this.party) this.party.touched = Date.now(); }
+  sendPersonal() { if (!this.party || this.isHost || !this.room) return; this.toldAt = Date.now(); this.party.tell(this.party.hostId, this.party.personal()); }
+  /** What a kept game needs, to open the room again. */
+  save() { return { mode: this.mode, code: this.code, move: this.move, name: myName(), color: this.g.state.playerColor, kept: this.kept }; }
+
+  recolor(color) {
+    if (this.taken().includes(color)) return false;
+    if (this.isHost) this.room.recolor(this.me, color); else this.party.tell(this.party.hostId, { t: 'recolor', color });
+    return true;
+  }
+
+  onSay(m) {
+    if (m.t === 'recolor' && this.isHost) this.room.recolor(m.from, m.color);
+    if (m.t === 'bye' && this.isHost) this.room.leave(m.from);
+    if (m.t === 'trade') this.onTrade(m);
+  }
+
+  /** For the corner of the screen: everybody, and how far through their day they are. */
+  rows() {
+    const { party } = this;
+    if (!party) return [];
+    const say = (turn, doing, p) => (p?.shaky ? 'connecting\u2026' : doing === 'asleep' ? 'asleep' : doing === 'done' ? 'waiting' : clockWords(turn));
+    return this.roster.map(p => { const me = p.id === this.me, c = party.cards[p.id]; return { id: p.id, name: me ? `${p.name} (you)` : p.name, color: cloakColor(p.color), when: me ? say(this.g.state.turn, party.doing) : say(c?.turn || 0, c?.doing, c), resting: me ? party.doing !== 'up' : c?.doing !== 'up', hp: me ? null : c ? c.hp / Math.max(1, c.maxHp) : 1, down: !!c?.down }; });
+  }
+
+  // --------------------------------------------------------------- trading
+
+  /** Somebody beside you whom you could trade with. */
+  beside() { const { party, g } = this; return party ? party.present.filter(p => distance(p.q, p.r, g.player.q, g.player.r) <= 1 && p.doing !== 'asleep' && !p.down) : []; }
+  toTrade(id, m) { this.party.tell(id, { t: 'trade', ...m }); }
+  openTrade(withId) {
+    if (['open', 'ready'].includes(this.trade?.status)) return;
+    const id = `${this.me}:${Date.now()}`;
+    this.trade = new PlayerTrade({ id, me: this.me, them: withId });
+    this.toTrade(withId, { id, op: 'open' });
+    this.g.game.ui.openPanel('swap');
+  }
+  tradeOffer(items, gold) { const tr = this.trade; if (!['open', 'ready'].includes(tr?.status)) return; this.toTrade(tr.them, { id: tr.id, ...tr.setMine(items, gold) }); this.tradeChanged(); }
+  tradeAccept() { const tr = this.trade; if (tr?.status !== 'open') return; this.toTrade(tr.them, { id: tr.id, ...tr.accept() }); if (tr.both) this.tradeReady(); this.tradeChanged(); }
+  /** Both have said yes: the host hears from each that they still can, and tells both to go ahead. */
+  tradeReady() { const tr = this.trade, res = tr.check(this.g.state); tr.status = 'ready'; this.toTrade(this.party.hostId, { id: tr.id, op: 'ready', ok: res.ok, reason: res.reason, both: [tr.me, tr.them] }); }
+  endTrade(why = '') { const tr = this.trade; if (!['open', 'ready'].includes(tr?.status)) return; tr.status = 'cancelled'; tr.note = why; this.toTrade(tr.them, { id: tr.id, op: 'cancel', reason: why }); this.tradeChanged(); }
+  tradeChanged() { const { ui } = this.g.game; if (ui.openPanelName === 'swap') ui.refreshPanel(); }
+  onTrade(m) {
+    const { ui } = this.g.game, { from } = m;
+    if (m.op === 'ready' && this.isHost) {
+      const v = this.referee.onReady(m.id, from, m);
+      if (v) for (const p of m.both || []) this.toTrade(p, { id: m.id, op: v.verdict === 'commit' ? 'commit' : 'cancel', reason: v.reason });
+      return;
+    }
+    if (m.op === 'open') {
+      if (['open', 'ready'].includes(this.trade?.status) || this.g.state.fight || this.g.sim.asleep) { this.toTrade(from, { id: m.id, op: 'cancel', reason: 'they\u2019re busy' }); return; }
+      this.trade = new PlayerTrade({ id: m.id, me: this.me, them: from });
+      if (ui.openPanelName) ui.murmur(`${this.nameOf(from)} wants to trade.`, { ms: 5000 }); else ui.openPanel('swap');
+      return;
+    }
+    const tr = this.trade;
+    if (!tr || tr.id !== m.id) return;
+    if (m.op === 'offer') tr.onOffer(m);
+    if (m.op === 'accept') { tr.onAccept(m); if (tr.both && tr.status === 'open') this.tradeReady(); }
+    if (m.op === 'cancel') { tr.status = 'cancelled'; tr.note = m.reason || ''; }
+    if (m.op === 'commit') { const got = tr.execute(this.g.state); ui.murmur(got.length ? `We traded. I got ${got.join(', ')}.` : 'We traded.', { tone: 'good', ms: 5000 }); this.g.game.afterChange(); }
+    this.tradeChanged();
+  }
+}
+
+/** "morning", "afternoon": roughly where somebody is in their day. */
+export function clockWords(turn) {
+  const t = dayOf({ turn }).turnInDay;
+  return t < 4 ? 'morning' : t < 8 ? 'midday' : t < 12 ? 'afternoon' : t < 15 ? 'evening' : t < 21 ? 'night' : 'before dawn';
+}

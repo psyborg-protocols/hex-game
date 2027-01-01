@@ -151,6 +151,7 @@ export function fightBar(sim, options, aim) {
   if (all.length > 1 || (all.length && !hand.id)) {
     for (const id of all) out.push({ id: `w:${id}`, group: 'weapon', weapon: id, icon: ITEMS[id].icon, title: `${itemName(id)}. ${id === KNIFE && isDull(state) ? 'Blunt. Sharpen it with a stone' : WEAPON_WORDS[id] || ''}`, dull: id === KNIFE && isDull(state), label: itemName(id), on: id === hand.id });
   }
+  for (const o of options.filter(x => x.do === 'help')) out.push({ id: `help:${o.who}`, act: 'help', who: o.who, icon: 'icons/hud/hand.svg', label: 'Help Them Up', risk: o.risk < 0 ? '?' : o.risk ? `\u2212${o.risk}` : '', title: 'Help your friend back on their feet. It is your move for this round.' });
   const guard = options.find(o => o.do === 'guard');
   const wait = options.find(o => o.do === 'wait');
   const risk = o => (o?.risk < 0 ? '?' : o?.risk ? `\u2212${o.risk}` : '');
@@ -168,6 +169,8 @@ export function tapInFight(g, hex) {
   const { state, player, map, options, aim } = g;
   const at = o => o.q === hex.q && o.r === hex.r;
   if (hex.q === player.q && hex.r === player.r) return { do: 'guard' };
+  const friend = options.find(o => o.do === 'help' && at(o));
+  if (friend) return { do: 'help', who: friend.who };
   const foe = foes(state).find(at);
   if (foe) {
     const mine = options.filter(o => o.id === foe.id);

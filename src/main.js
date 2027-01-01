@@ -48,7 +48,7 @@ import { hostiles, abroad, KINDS } from './game/raiders.js';
 import { dropAt, addDrop } from './game/drops.js';
 import { updateDog, ensureDog } from './game/dog.js';
 import { sleepContext } from './game/sleep.js';
-import { saveLocal, loadLocal, localInfo, inText, fromText, canKeep } from './game/save.js';
+import { saveLocal, loadLocal, localInfo, inText, fromText, canKeep, saveRoom, loadRoom, downloadSave, readSaveFile, loadPlaytest } from './game/save.js';
 import { readOnline, keepOnline, keepsOnline } from './game/keep_online.js';
 import { levelOf } from './game/skills.js';
 
@@ -58,6 +58,9 @@ import { drawIntents, drawForecast, fightBar, tapInFight } from './view/fight_vi
 import { happenings } from './view/happenings.js';
 import { villageScreen } from './view/village_screen.js';
 import { labelFor, fireWords, fieldWords, structureWords } from './view/labels.js';
+import { Friends, clockWords } from './net/friends.js';
+import { joinScreen } from './ui/join_screen.js';
+import { stepInto } from './game/party.js';
 
 import { chime, updateMeditationHum, workSound } from './ui/chime.js';
 import { UI } from './ui/ui.js';
@@ -73,6 +76,8 @@ import { journalPanel } from './ui/panels/journal.js';
 import { insightPanel } from './ui/panels/insight.js';
 import { placePanel } from './ui/panels/place.js';
 import { messagePanel, HOW_TO_PLAY, OPENING } from './ui/panels/message.js';
+import { friendsPanel } from './ui/panels/friends.js';
+import { swapPanel } from './ui/panels/swap.js';
 import { VILLAGE_CARDS } from './ui/village_cards.js';
 
 const CONTROLS_KEY = 'hexquest.next.controls';
@@ -110,9 +115,10 @@ const fingerScale = () => Math.max(2, Math.min(6, Math.round(pixelScale() * 1.6)
 
 /**
  * One game, from its first frame until stop().
- * @param opts {{ restored?, seed?, free? }}
+ * @param opts {{ restored?, seed?, free?, room?, reopen? }}  `room`: a friend's world you have been let into;
+ *             `reopen`: the one you were host of, to open again
  */
-export function start(res, { restored = null, seed: wanted = null, free = false } = {}) {
+export function start(res, { restored = null, seed: wanted = null, free = false, room = null, reopen = null } = {}) {
   const life = new AbortController();
   const { signal } = life;
   const canvas = document.getElementById('view');
@@ -204,19 +210,21 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     const events = sim.drain();
     if (events.length) tell(events, opts);
     if (g.down) { const d = g.down; g.down = null; g.passOut = false; return showFall(d); }
-    if (g.passOut) { g.passOut = false; return beginNight(true); }
+    // Dropping where you stand waits until nobody is hitting you, if a friend is standing there too.
+    if (g.passOut && !(game.mp.active && (state.fight || night))) { g.passOut = false; return beginNight(true); }
     if (g.won) { g.won = false; g.after(900, showVictory); }
-    afterChange();
+    afterChange(opts);
   }
 
-  function afterChange() {
+  function afterChange({ elsewhere = false } = {}) {
     syncPlayerGear();
     const now = { craft: 0, build: 0 };
     for (const r of Object.values(RECIPES)) if (recipeKnown(state, r)) now[r.category === 'build' ? 'build' : 'craft']++;
     if (known && now.craft > known.craft) game.ui.nudge('crafting');
     if (known && now.build > known.build) game.ui.nudge('build');
     known = now;
-    game.ui.refreshPanel();
+    // What a friend did is no reason to redraw the page you are reading, unless it is about that.
+    if (!elsewhere || ['stash', 'fighters', 'swap'].includes(game.ui.openPanelName)) game.ui.refreshPanel();
     game.ui.updateHud();
     refreshContext();
   }
@@ -234,7 +242,15 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
 
   function refreshContext() {
     const ui = game.ui;
-    if (night || working || resting || player.moving || game.ui.busy) { ui.clearContext(); ui.setBar(resting ? restBar() : null); return; }
+    const { party } = game.mp;
+    if (night || working || resting || player.moving || game.ui.busy) { ui.clearContext(); ui.setBar(resting ? restBar() : night?.waiting ? waitBar(party) : null); return; }
+    if (state.fight && party && (state.down || party.acted)) {
+      // Your one thing is done, or you are down: it is somebody else's move.
+      ui.clearContext();
+      g.options = [];
+      ui.setBar([{ id: 'say', say: state.down ? "I'm down. Somebody has to help me up, or win this without me." : party.roundWords() || 'Waiting.' }]);
+      return;
+    }
     if (state.fight) {
       ui.clearContext();
       g.options = sim.fightOptions();
@@ -244,12 +260,22 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     g.options = [];
     g.aim = null;
     if (g.placing) { ui.clearContext(); ui.setBar(placingBar(), barPressed); return; }
+    if (party && (party.held || party.cutOff())) { ui.clearContext(); ui.setBar(waitBar(party)); return; }
     ui.setBar(null);
     if (g.village) { ui.setContext(village.offers(), player, o => o.run()); return; }
     const offers = offersHere(sim);
+    for (const p of game.mp.beside()) offers.push({ id: `swap:${p.id}`, kind: 'swap', who: p.id, label: `Trade with ${p.name}`, icon: 'icons/market_stall.svg' });
     if (!offers.length) { ui.clearContext(); return; }
     ui.setContext(offers, player, take);
   }
+
+  /** Waiting for the others: who for, and what there is to do about it. */
+  const waitBar = party => [
+    { id: 'say', say: night ? `I'm asleep. Morning comes when ${list(party.waitingFor().map(p => `${p.name} (${clockWords(p.turn)})`))} ${party.waitingFor().length > 1 ? 'are' : 'is'} done for the day.` : party.waitWords() },
+    ...(!night ? game.mp.beside().slice(0, 2).map(p => ({ id: `swap:${p.id}`, label: `Trade with ${p.name}`, icon: 'icons/market_stall.svg', run: () => game.mp.openTrade(p.id) })) : []),
+    ...(party.waitingFor().length && party.waitingFor().every(p => p.idle) ? [{ id: 'goon', label: 'Go on without them', icon: 'icons/hud/hourglass.svg', run: () => party.goOn() }] : []),
+  ];
+  const list = names => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] || 'everybody else');
 
   /** Do what an offer says. One place for every kind in game/offers.js. */
   function take(o) {
@@ -277,8 +303,8 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       case 'sow': return timed('Sowing', 700, 'forage', () => did(sim.sowHere(o.crop), { tone: 'good' }));
       case 'takeWaiting': return timed('Gathering', 500, 'forage', () => { const r = sim.takeWaiting(o.col); did(r, { gain: r.message }); g.thinkOf((r.gained || []).map(x => x.id)); });
       case 'feedHens': return timed('Scattering grain', 500, 'forage', () => did(sim.feedHens(o.col)));
-      case 'stash': return game.ui.openPanel('stash', { col: o.col });
-      case 'openCart': sim.openCart(o.col); flush(); return game.ui.openPanel('stash', { col: o.col });
+      case 'stash': return game.openStash(o.col);
+      case 'openCart': sim.openCart(o.col); flush(); return game.openStash(o.col);
       case 'takeCart': return timed('Taking hold of it', 400, 'build', () => did(sim.takeCart(o.col)));
       case 'leaveCart': return game.doLeaveCart();
       case 'cook': return game.ui.openPanel('crafting', { skill: 'ready' });
@@ -300,6 +326,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       case 'rest': return beginRest();
       case 'sleep': return game.doSleep();
       case 'wait': return game.doWaitTurn();
+      case 'swap': return game.mp.openTrade(o.who);
       default: return undefined;
     }
   }
@@ -314,12 +341,13 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
   // --------------------------------------------------------------- a fight
 
   const tapBeat = a => {
-    if (!state.fight || g.acting || game.ui.openPanelName) return;
+    if (!state.fight || g.acting || game.ui.openPanelName || state.down || game.mp.party?.acted) return;
     const target = a.id != null && [...state.units, ...state.animals].find(u => u.id === a.id);
     if (target) player.faceToward(target.q, target.r);
     player.seated = false;
     if (a.do === 'strike' || a.do === 'shoot') player.triggerAction('attack', 0.32);
     if (a.do === 'throw') player.triggerAction('forage', 0.24);
+    if (a.do === 'help') player.triggerAction('forage', 0.5);
     if (target && a.do !== 'strike') g.shots.push({ from: { q: player.q, r: player.r }, to: { q: target.q, r: target.r }, at: performance.now(), [a.do === 'throw' ? 'stone' : 'arrow']: true });
     const r = sim.act(a);
     if (!r.ok) { if (r.message) game.ui.notify(r.message, 2400, 'bad'); return; }
@@ -375,7 +403,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       refreshContext();
       return;
     }
-    tapBeat({ do: b.act });
+    tapBeat({ do: b.act, ...(b.who ? { who: b.who } : {}) });
   }
 
   // ---------------------------------------------------------------- building
@@ -527,7 +555,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     if (resting.wait > 0) return;
     resting.wait += REST_TURN;
     const r = sim.wait(1);
-    if (r.stopped || state.hp >= maxHp(state) || state.fight) resting = null;
+    if (!r.ok || r.stopped || state.hp >= maxHp(state) || state.fight) resting = null;
     flush();
   }
 
@@ -546,7 +574,8 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     night.wait -= dt;
     if (night.wait > 0) return;
     night.wait += NIGHT_TURN;
-    const { turn, done, result } = night.begun.step();
+    const { turn, done, result, waiting } = night.begun.step();
+    if (!!waiting !== !!night.waiting || waiting) { night.waiting = waiting; refreshContext(); if (waiting) return; }
     if (turn?.changed?.length) g.rebuild();
     game.ui.updateHud();
     if (!done) return;
@@ -584,7 +613,8 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       title: d.why === 'cold' ? 'I got too cold' : 'I fell',
       html: `<p class="lede">I woke up beside ${where}, and I don't remember how I got there.</p>
         <p>${lost ? `I dropped half of what I was carrying where I fell: ${lost}. I've still got my tools.` : "I've still got everything I was carrying."}</p>`,
-      buttons: [{ label: 'Get up', run: () => { player.seated = false; refreshContext(); } }],
+      // With friends the day goes on without you, and you sleep out what is left of it.
+      buttons: [{ label: game.mp.active ? 'Rest until morning' : 'Get up', run: () => { player.seated = false; if (game.mp.active) beginNight(true); else refreshContext(); } }],
     });
   }
 
@@ -702,6 +732,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     panels: {
       crafting: craftingPanel, skills: skillsPanel, stranger: strangerPanel, build: buildPanel, menu: menuPanel,
       stash: stashPanel, journal: journalPanel, insight: insightPanel, place: placePanel, message: messagePanel, fighters: fightersPanel,
+      friends: friendsPanel, swap: swapPanel,
     },
     packDock, villageCards: VILLAGE_CARDS,
 
@@ -865,6 +896,13 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       afterChange();
     },
     doStation(n) { did(sim.station(n)); },
+    /** One of you at a time through a chest. */
+    openStash(col) {
+      const { party } = game.mp, k = `${col.q},${col.r}`, who = party && state.busy[k];
+      if (who && who !== party.me && party.cards[who] && !party.cards[who].away) return game.ui.notify(`${party.nameOf(who)} is going through it. Wait a moment.`, 3200);
+      if (party) { state.busy[k] = party.me; g.chest = k; party.flush(); }
+      return game.ui.openPanel('stash', { col });
+    },
     doRecall(post) { did(sim.recall(post)); },
     doExtendStay(who, how) { did(sim.extendStay(who, how), { tone: 'good' }); },
     doLeaveCart() { timed('Setting it down', 400, 'build', () => did(sim.leaveCart())); },
@@ -882,7 +920,12 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
 
     toggleEye() { game.setEye(!eye); },
     setEye(on) { eye = !!on; game.ui.setEye(eye); },
-    doSetColor(id) { state.playerColor = id; syncPlayerGear(); game.ui.refreshPanel(); },
+    doSetColor(id) {
+      if (game.mp.active) { if (!game.mp.recolor(id)) game.ui.notify('Somebody else has that colour.', 3200, 'bad'); return; }
+      state.playerColor = id; syncPlayerGear(); game.ui.refreshPanel();
+    },
+    afterChange: () => afterChange(),
+    restart,
     controls() {
       if (controlsNow) return controlsNow;
       try { controlsNow = localStorage.getItem(CONTROLS_KEY) === 'rightclick' ? 'rightclick' : 'wheel'; } catch { controlsNow = 'wheel'; }
@@ -912,12 +955,18 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     },
     doLoad() { const kept = loadLocal(); if (kept) restart({ restored: kept }); else game.ui.notify("There's no saved game here."); },
     doNewWorld(s) { restart({ seed: s || null }); },
+    doLeaveFriends() { const host = game.mp.isHost; game.mp.leave(); game.ui.closePanel(); game.ui.notify(host ? 'The world is closed to friends again.' : "I'm on my own again."); afterChange(); },
+    /** The world you were host of, opened to your friends again. */
+    doReopen() { const kept = loadRoom(); if (kept) restart({ restored: kept, reopen: kept.room }); else game.ui.notify('That game can\u2019t be found any more.', 3600, 'bad'); },
+    doDownload() { downloadSave(world, state, player); game.ui.notify('Saved to a file.'); },
+    doOpenFile(file) { readSaveFile(file).then(kept => { if (kept.old) game.ui.notify(kept.old, 6000, 'bad'); else restart({ restored: kept }); }).catch(() => game.ui.notify("That file isn't a saved game.", 4200, 'bad')); },
     showHelp() { game.ui.openPanel('message', { title: 'How to play', html: HOW_TO_PLAY, buttons: [{ label: 'Back to the game' }] }); },
     showOpening() { game.ui.openPanel('message', { title: 'Across the River', html: OPENING, buttons: [{ label: 'Begin' }] }); },
-    onPanelClosed() { refreshContext(); },
+    onPanelClosed() { if (g.chest) { if (state.busy) delete state.busy[g.chest]; g.chest = null; } refreshContext(); },
     isWorking: () => !!working,
   };
   g.game = game;
+  game.mp = new Friends(g);
   game.ui = new UI(game);
   const { tell } = happenings(g);
   const village = villageScreen(g);
@@ -948,6 +997,8 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
 
   /** Set off along a route. */
   function go(route, then = refreshContext) {
+    const { party } = game.mp;
+    if (party && (party.held || party.cutOff())) { game.ui.notify(party.waitWords(), 4200); return refreshContext(); }
     g.follow = true;
     g.preview = null;
     game.ui.clearContext();
@@ -1042,6 +1093,16 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     return best?.u || null;
   }
 
+  /** Somebody else's traveller under the pointer. */
+  const friendUnder = w => [...game.mp.others.values()].find(o => Math.hypot(w.x - o.pos.x, (w.y - (o.pos.y - 9)) / 1.4) <= 9) || null;
+  function meetFriend(o) {
+    const { id, name } = o.card;
+    if (game.mp.beside().some(p => p.id === id)) { player.faceToward(o.q, o.r); return game.mp.openTrade(id); }
+    if (distance(o.q, o.r, player.q, player.r) <= 1) return game.ui.murmur(o.card.doing === 'asleep' ? `${name} is asleep.` : `${name} is busy.`, { ms: 3000 });
+    const at = map.get(o.q, o.r);
+    return at && walkAnd(at, 1, () => { if (game.mp.beside().some(p => p.id === id)) { player.faceToward(o.q, o.r); player.playEmote('wave'); } });
+  }
+
   /** The side of a cliff, two or more above a land neighbour: { face, feet, foot }. */
   function cliffAt(w, hex) {
     const face = hex && map.get(hex.q, hex.r);
@@ -1094,7 +1155,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
   function useStructure(col) {
     const f = col.feature;
     if (f.item === 'cart_set') return take({ kind: 'openCart', col });
-    if (f.stash) return game.ui.openPanel('stash', { col });
+    if (f.stash) return game.openStash(col);
     if (isFire(f)) return f.cold ? game.doFeedFire(col) : game.ui.openPanel('crafting', { skill: f.item === 'brick_furnace' ? 'forging' : 'ready' });
     if (f.item === 'stone_furnace') return game.ui.openPanel('crafting', { skill: 'forging' });
     if (waitingIn(col)) return take({ kind: 'takeWaiting', col });
@@ -1203,6 +1264,8 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
 
     const u = unitAt(w);
     if (u) return approach(u);
+    const friend = friendUnder(w);
+    if (friend) return meetFriend(friend);
     if (!player.moving && player.hitTest(w.x, w.y)) return sitHere({ toggle: true });
 
     let target = hex;
@@ -1449,6 +1512,26 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     moodWas = now;
   }
 
+  /** The others, and what their doings have changed here. Their world does not stop because I have a panel open. */
+  let heardAt = 0;
+  function withFriends(dt, now) {
+    const { mp } = game;
+    if (!mp.active) return;
+    mp.tick(dt);
+    if (!mp.active) return;
+    if (night) stepNight(dt); else if (resting) stepRest(dt);
+    const { party } = mp;
+    if (!party || now - heardAt < 60) return;
+    const words = `${party.held}|${party.cutOff()}|${state.fight?.id}|${state.fight?.acted}|${state.down}|${party.waitingFor().map(p => `${p.id}${p.idle}`)}|${mp.beside().map(p => p.id)}|${clockWords(Math.min(...party.others.map(p => p.turn), 999))}`;
+    const waiting = sim.events.length || party.changed || words !== mp.words;
+    if (!waiting) return;
+    heardAt = now;
+    mp.words = words;
+    party.changed = false;
+    const had = sim.events.length;
+    flush({ elsewhere: !had });
+  }
+
   const label = document.getElementById('hud-terrain');
   let last = performance.now();
 
@@ -1460,6 +1543,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     // Whatever was put off until its moment.
     if (g.timers.length) { const due = g.timers.filter(t => t.at <= now); if (due.length) { g.timers = g.timers.filter(t => t.at > now); for (const t of due) t.fn(); } }
     player.update(dt);
+    withFriends(dt, now);
     moods();
     g.movers.step(dt, [...state.units, ...state.animals]);
 
@@ -1469,8 +1553,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       const want = t < 10 ? 0 : t === 10 ? 0.06 : t === 11 ? 0.17 : t <= 21 ? 0.36 : t === 22 ? 0.24 : 0.11;
       shade += (want - shade) * Math.min(1, dt * 4);
       updateDog({ map, state, player, boat: pathOpts().boat }, dt);
-      if (night) stepNight(dt);
-      else if (resting) stepRest(dt);
+      if (!game.mp.active) { if (night) stepNight(dt); else if (resting) stepRest(dt); }
       hudClock += dt;
       if (hudClock > 0.25) { hudClock = 0; updateAlert(); }
       thoughtClock += dt;
@@ -1508,7 +1591,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     const glow = explorer.meditation ? [{ q: explorer.meditation.q, r: explorer.meditation.r, draw: ctx => drawMeditationGlow(ctx, map, explorer.meditation, now) }] : [];
     renderer.render(map, camera, {
       hover: highlight(),
-      entities: [...g.features, ...charge, ...glow, ...g.pings.entities(map, now, g.inView), ...lootEntities(g), ...unitEntities(g), ...dogEntity(g), ...(g.village?.fade > 0.5 ? [] : [player])],
+      entities: [...g.features, ...charge, ...glow, ...g.pings.entities(map, now, g.inView), ...lootEntities(g), ...unitEntities(g), ...dogEntity(g), ...(g.village?.fade > 0.5 ? [] : [...game.mp.others.values(), player])],
       overlays: [
         drawGround,
         ctx => g.pings.draw(ctx, map, now, g.inView),
@@ -1547,29 +1630,48 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
 
   /** Never in the middle of a night, a shift or a fight: there is nothing sensible to come back to. */
   const save = (now = false) => {
+    if (game.mp.active && !game.mp.isHost) { game.mp.sendPersonal(); return true; }
     if (night || working || state.fight) return false;
+    if (game.mp.isHost) return saveRoom(world, state, player, game.mp.save());
     const text = inText(world, state, player);
     keepOnline(text, { savedAt: new Date().toISOString(), day: dayOf(state).day }, now);
     return saveLocal(text) || keepsOnline();
   };
   const clock = setInterval(save, 45000);
   on(document, 'visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
+  on(window, 'pagehide', () => game.mp.sendPersonal());
+  for (const type of ['pointerdown', 'keydown']) on(window, type, () => game.mp.touched());
 
   sim.look && refreshContext();
   flush();
   sim.watch() && flush();
+  if (room) game.mp.enter(room);
+  if (reopen) game.mp.host({ ...reopen, name: reopen.name || 'Wanderer' }).then(() => game.ui.openPanel('friends')).catch(e => game.ui.notify(`The room wouldn't open again. ${e.message}`, 5200, 'bad'));
+  // Let in at the very end of a day already spent: it ends the way it was ending.
+  if (room && state.turn >= game.mp.party.last() && !state.fight) setTimeout(() => { if (!signal.aborted && game.mp.party && !game.mp.party.mayPass(state)) beginNight(true); }, 300);
   const freshStart = !restored && !state.ui?.opened?.opening;
   if (freshStart) { ((state.ui ||= {}).opened ||= {}).opening = 1; setTimeout(() => { if (!signal.aborted) game.showOpening(); }, 0); }
 
   Object.assign(game, { g, renderer, tick, tap, take, save, flush, draw });
   window.game = game;
-  return { game, stop() { life.abort(); cancelAnimationFrame(raf); clearInterval(clock); updateMeditationHum(false); } };
+  return { game, stop() { game.mp.leave(); life.abort(); cancelAnimationFrame(raf); clearInterval(clock); updateMeditationHum(false); } };
 }
 
 export async function boot() {
   assets = await loadAssets();
   const here = loadLocal() && localInfo();
-  running = start(assets, { restored: here ? loadLocal() : null });
+  const params = new URLSearchParams(location.search);
+  // A friend's link: their world, if they let you in.
+  const room = params.get('join') ? await joinScreen(params.get('join')) : null;
+  if (room) {
+    if (!params.get('me')) history.replaceState(null, '', location.pathname);
+    running = start(assets, { restored: stepInto(room.welcome.snapshot), room });
+    return running;
+  }
+  // The map editor's map, to walk about in.
+  const tryOut = params.get('playtest') === '1' ? loadPlaytest() : null;
+  if (tryOut) { running = start(assets, { restored: tryOut }); return running; }
+  running = start(assets, { restored: here && !params.get('seed') ? loadLocal() : null, seed: params.get('seed'), free: params.get('free') === '1' });
   const first = running;
   // A game kept beside the page may be newer than this browser's, or all there is.
   readOnline().then(kept => {

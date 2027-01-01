@@ -100,3 +100,58 @@ export function localInfo() {
 export function canKeep() {
   try { localStorage.setItem(`${SAVE_KEY}.try`, '1'); localStorage.removeItem(`${SAVE_KEY}.try`); return true; } catch { return false; }
 }
+
+// ------------------------------------------------------- a world with friends
+
+/** The world you were host of has a place of its own, and never writes over the one you play alone. */
+export const ROOM_KEY = 'hexquest.next.room';
+export function saveRoom(world, state, player, room) {
+  try { localStorage.setItem(ROOM_KEY, JSON.stringify({ ...serialize(world, state, player), room })); return true; } catch { return false; }
+}
+export function loadRoom() {
+  try {
+    const d = JSON.parse(localStorage.getItem(ROOM_KEY));
+    return d ? { ...deserialize(d), room: d.room } : null;
+  } catch { return null; }
+}
+export function roomInfo() {
+  try {
+    const d = JSON.parse(localStorage.getItem(ROOM_KEY));
+    return d?.version === SAVE_VERSION && d.room ? { savedAt: d.savedAt, day: Math.floor((d.state.turn || 0) / 24) + 1, friends: Object.values(d.room.kept || {}).map(p => p.name).filter(Boolean) } : null;
+  } catch { return null; }
+}
+
+// -------------------------------------------------------------------- files
+
+/** The game as a file of its own, to keep or to take to another device. */
+export function downloadSave(world, state, player) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([inText(world, state, player)], { type: 'application/json' }));
+  a.download = `across-the-river-day-${Math.floor((state.turn || 0) / 24) + 1}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+export async function readSaveFile(file) {
+  const text = await file.text();
+  const d = JSON.parse(text);
+  if (d && d.version !== SAVE_VERSION && d.state) return { old: 'That game was saved by an older version, and the rules have changed too much since to carry it on.' };
+  const kept = fromText(text);
+  if (!kept) throw new Error('not a game');
+  return kept;
+}
+
+// --------------------------------------------------------------- the editor
+
+/** Where the map editor leaves a map to be walked about in. */
+export const PLAYTEST_KEY = 'hexquest.next.playtest';
+export function loadPlaytest() {
+  try {
+    const d = JSON.parse(localStorage.getItem(PLAYTEST_KEY));
+    return d ? fromEditor(d) : null;
+  } catch { return null; }
+}
+/** A map from the editor, with what was put on it, as a game about to begin. */
+export function fromEditor(d) {
+  const map = WorldMap.fromJSON(d);
+  return { map, state: null, player: d.spawn ? { ...d.spawn } : { ...map.spawn }, seed: d.seed || 'map', fresh: true };
+}

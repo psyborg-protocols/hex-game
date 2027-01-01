@@ -15,7 +15,8 @@ import { jobOf, milestoneLine } from '../game/jobs.js';
 import { chime } from '../ui/chime.js';
 import { FIND_WORDS } from '../game/thoughts.js';
 import { unitPos } from '../render/units.js';
-import { tileCenter } from '../world/hexgrid.js';
+import { tileCenter, distance } from '../world/hexgrid.js';
+import { PLACES } from '../../data/game_data.js';
 import { answer } from '../game/journal.js';
 import { SAID } from '../../data/words.js';
 
@@ -25,6 +26,10 @@ const BEDTIME = {
   pass_out: ["I can barely stand. I'm going to fall asleep right here.", 'bad'],
 };
 const THEIR_BEAT = 210;     // ms after you act that they do
+/** With friends: what is the same news for all of you, whoever's browser it happened in. */
+const OURS = new Set(['omen', 'raid', 'held', 'dawn', 'villageRaided', 'destroyed', 'ransack', 'rooted', 'crows', 'keptOff', 'handBrought', 'handHungry', 'fireOut', 'moved', 'arrow', 'fighterLeft']);
+/** And only if you are there to see it. */
+const FAR_OFF = new Set(['fireOut', 'ransack']);
 
 export function happenings(g) {
   const { state, map, player, game, fx, pings, movers } = g;
@@ -48,6 +53,9 @@ export function happenings(g) {
     let theirs = false;          // have we come to what they do, yet?
     for (const e of events) {
       const wait = theirs ? THEIR_BEAT : 0;
+      // Somebody else's doing, or something done to them.
+      if ((e.other && !OURS.has(e.type)) || (e.who && state.me && e.who !== state.me)) { rebuilt = friends(e, later, quiet) || rebuilt; if (['hurt', 'miss'].includes(e.type)) theirs = true; continue; }
+      if (e.other && FAR_OFF.has(e.type) && distance(e.q, e.r, player.q, player.r) > 8) { rebuilt = true; continue; }
       switch (e.type) {
         // --------------------------------------------------- the clock
         case 'turn': {
@@ -174,7 +182,13 @@ export function happenings(g) {
         case 'salve': later(260, () => { float(me, '+5 salve', 'heal', 1500); }); break;
         case 'fell': fell(e, later, wait); break;
         case 'fightOver': later(320, () => { if (state.hp > 0 && !events.some(x => x.type === 'gotAway')) say(g.fought?.beasts ? "It's quiet again." : "That's the last of them.", { tone: 'good', ms: 3800 }); }); break;
-        case 'down': break;
+        case 'down': if (state.party && Object.values(state.party).some(p => !p.away && p.fight === state.fight?.id)) later(THEIR_BEAT + 300, () => { player.seated = true; say("I'm down. I can't get up without help.", { tone: 'bad', ms: 6000 }); }); break;
+        case 'helped': case 'gotUp': player.seated = false; say(e.type === 'helped' ? `${game.mp.nameOf(e.by)} helped me up.` : "We won, and I'm back on my feet. Only just.", { tone: 'good', ms: 5200 }); break;
+        case 'slow': say("I took too long, so I just stood my guard.", { ms: 3600 }); break;
+        case 'outOfIt': say("I got clear of them.", { ms: 3600 }); break;
+        case 'morning': movers.settle(); break;
+        case 'overtaken': say("I must have dozed off where I was. It's morning, and the others were up before me.", { ms: 6400 }); break;
+        case 'say': game.ui.notify(e.text, 3600, 'bad'); break;
         // Those who came to help, when it is not my fight.
         case 'clash': { const u = unitOf(e.id); if (u && !quiet) { u.hitAt = performance.now(); float(overUnit(u), `\u2212${e.dmg}`, u.faction === 'ally' ? 'bad' : 'blow', 900); } break; }
         case 'fighterSoon': if (e === events.find(x => x.type === 'fighterSoon')) say("The fighters will be going home soon. If I want them longer I'll have to feed them, or pay them.", { ms: 7000 }); break;
@@ -230,6 +244,45 @@ export function happenings(g) {
     if (rebuilt) g.rebuild();
   }
 
+  /** With friends: what they did, and what befell them. Returns whether the land looks different for it. */
+  function friends(e, later, quiet) {
+    const { mp } = game, id = e.who || e.other, who = mp.others.get(id), name = mp.nameOf(id);
+    const over = () => who?.pos || me();
+    const u = e.id != null ? unitOf(e.id) : null;
+    switch (e.type) {
+      case 'step': who?.beatStep(e.from, e.to); break;
+      case 'hit':
+        if (!u) break;
+        if (who && e.by === 'you') { who.faceToward(u.q, u.r); if (!who.actionAnim) who.triggerAction(e.how === 'strike' ? 'attack' : 'forage', 0.3); }
+        if (['shoot', 'throw'].includes(e.how) && e.from) g.shots.push({ from: e.from, to: { q: u.q, r: u.r }, at: performance.now(), [e.how === 'throw' ? 'stone' : 'arrow']: true });
+        later(90, () => { u.hitAt = performance.now(); float(overUnit(u), e.dmg ? `\u2212${e.dmg}` : 'no use', 'dim', 1000); });
+        break;
+      case 'hurt': later(THEIR_BEAT + 40, () => { if (u && who) swing(u, who); float(over, e.dmg ? `\u2212${e.dmg}` : e.blocked ? 'blocked' : 'no harm', e.dmg ? 'bad' : 'gain', 1100); if (e.dmg) who?.playEmote('hurt'); }); break;
+      case 'moved': if (u && !quiet) movers.go(u, e.path, 0.16); break;
+      case 'miss': if (u) later(THEIR_BEAT, () => { swing(u, e.cells?.[0]); float(overUnit(u), 'misses', 'gain', 900); }); break;
+      case 'stone': later(THEIR_BEAT, () => g.shots.push({ from: e.from, to: e.to, at: performance.now(), stone: true })); break;
+      case 'pushed': if (u) movers.go(u, [e.to], 0.09); break;
+      case 'allyHurt': case 'clash': if (u && !quiet) { u.hitAt = performance.now(); float(overUnit(u), `\u2212${e.dmg}`, 'dim', 900); } break;
+      case 'salve': later(260, () => float(over, '+5 salve', 'heal', 1400)); break;
+      case 'fell': later(120, () => { g.fallen.push({ unit: { ...e.unit }, at: performance.now() }); if (e.unit.kind === 'warlord') game.ui.ping({ kind: 'victory', title: 'The Warlord is down' }); }); break;
+      case 'down': later(THEIR_BEAT + 200, () => { chime('raid', 0.05); say(`${name} is down. I can help them up if I get beside them.`, { tone: 'bad', ms: 6500 }); }); break;
+      case 'helped': float(over, 'up again', 'gain', 1600); say(`${mp.nameOf(e.by)} helped ${name} up.`, { tone: 'good', ms: 3600 }); break;
+      case 'gotUp': say(`${name} is back on their feet.`, { tone: 'good', ms: 4200 }); break;
+      case 'came': chime('village', 0.05); say(`${name} is here. We can take them together.`, { tone: 'good', ms: 4200 }); break;
+      case 'clear': say(`${name} got away from them.`, { ms: 3600 }); break;
+      case 'slow': say(`${name} didn\u2019t move in time, and stood guard instead.`, { ms: 3200 }); break;
+      case 'fellDown': say(`${name} has fallen. They\u2019ll wake up at home in the morning.`, { tone: 'bad', ms: 6000 }); break;
+      case 'place': say(`${name} has put ${PLACES[e.place] ? PLACES[e.place].name.replace(/^The /, 'the ') : 'an old place'} right again.`, { tone: 'good', ms: 7000 }); if (e.mine) { levels('mind', e.mine.levels); mark(e.mine.revealed); } return true;
+      case 'campBurned': chime('gold'); say(`${name} has burned ${e.name}.`, { tone: 'good', ms: 6400 }); return true;
+      case 'won': g.won = true; break;
+      case 'feast': say(`${name} has laid a feast, and ${e.n} villagers came.`, { tone: 'good', ms: 6000 }); break;
+      case 'signal': say(`${e.n === 1 ? 'One villager has' : `${e.n} villagers have`} come to help ${name}.`, { tone: 'good', ms: 5600 }); break;
+      case 'cracked': case 'smokedOut': case 'art': return true;
+      default:
+    }
+    return false;
+  }
+
   /** A swing, for show: it leans at what it struck. */
   function swing(u, at) { if (at) u.facing = at.q >= u.q ? 1 : -1; u.swungAt = performance.now(); }
 
@@ -266,6 +319,7 @@ export function happenings(g) {
     player.stop();
     player.seated = false;
     if (!e.surprise) chime('raid', 0.06);
+    if (e.with) say(`${e.with} is fighting here, and now so am I.`, { ms: 4200 });
     game.ui.clearContext();
     g.closer?.();
   }

@@ -33,6 +33,12 @@ import { fighters, hoursLeft, timeWords } from '../game/fighters.js';
 import { chime } from './chime.js';
 
 
+/** Everybody in the world with you, and where they are in their day. */
+function friendsLine(mp) {
+  const rows = mp?.rows() || [];
+  return rows.length ? `<div class="hud-roster">${rows.map(r => `<div class="who${r.resting ? ' waiting' : ''}"><i class="pip" style="--pip:${r.color.cloak.l};--pip-edge:${r.color.cloak.o}"></i><span>${escapeHtml(r.name)}</span><span class="dim">${r.down ? 'down!' : r.when}</span></div>`).join('')}</div>` : '';
+}
+
 export class UI {
   constructor(game) {
     this.game = game;
@@ -313,7 +319,7 @@ export class UI {
     // them, so the corner never grows down onto the menus.
     this.hudAlerts.innerHTML = `
       ${this.alert.text ? `<div class="omen ${this.alert.tone}">${escapeHtml(this.alert.text)}</div>` : ''}
-      ${fightersLine(s)}${errandLine(s)}${hiredLine(s)}`;
+      ${fightersLine(s)}${errandLine(s)}${hiredLine(s)}${friendsLine(this.game.mp)}`;
 
     const stat = (img, value, title) => `<span class="stat" title="${title}">${img}<b>${value}</b></span>`;
     this.hudMore.innerHTML = `
