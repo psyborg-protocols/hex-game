@@ -33,7 +33,7 @@ Plain ES modules and canvas 2D. No build step, no dependencies.
 
 ```
 node tools/serve.js                        # then open http://localhost:8080
-node tests/all.mjs                         # 24 suites
+node tests/all.mjs                         # 25 suites
 node tools/play.mjs 1 wild axe,hammer,knife 0/1 45 trace    # watch a game played by nobody
 sh tools/batch.sh 8 village axe,knife,hammer 65 | node tools/summary.mjs
 node tools/build_art.mjs                   # repaint decor/Works.png from tools/art

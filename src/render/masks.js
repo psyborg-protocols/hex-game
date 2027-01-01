@@ -24,7 +24,8 @@ export function makeMasks(res) {
     const ctx = c.getContext('2d', { willReadFrequently: true });
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, sx, sy, w, h, 0, 0, w, h);
-    const d = ctx.getImageData(0, 0, w, h).data;
+    let d;
+    try { d = ctx.getImageData(0, 0, w, h).data; } catch { return () => null; }     // a picture from elsewhere: nobody may look at its pixels
     return (x, y) => (x >= 0 && y >= 0 && x < w && y < h) ? d[(y * w + x) * 4 + 3] > 128 : false;
   };
 

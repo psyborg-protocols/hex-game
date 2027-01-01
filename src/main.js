@@ -1741,7 +1741,9 @@ export async function boot() {
   let sorry = '';
   if (was && (!params.get('join') || params.get('join').split('-')[0] === was.code)) {
     const hosting = was.role === 'host' ? loadRoom('room') : null;
-    const back = await goBack(was, hosting ? was.move + 1 : was.move, hosting ? 1 : 3, hosting ? 1 : 4);
+    // My own world, and I have only just left it: nobody has had the time to take it on.
+    const quick = hosting && Date.now() - (was.left || 0) < 6000;
+    const back = quick ? null : await goBack(was, hosting ? was.move + 1 : was.move, hosting ? 1 : 3, hosting ? 1 : 4);
     if (back) { running = start(assets, { restored: stepInto(back.welcome.snapshot), room: back }); return running; }
     if (hosting?.room?.code === was.code) { running = start(assets, { restored: hosting, slot: localInfo()?.seed === hosting.seed ? null : 'room', reopen: { ...hosting.room, quiet: true } }); return running; }
     forgetIn();

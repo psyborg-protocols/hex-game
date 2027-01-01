@@ -238,7 +238,9 @@ export class Player {
     ctx.translate(ox - bx, oy - by);
     this.draw(ctx);
     ctx.restore();
-    const d = ctx.getImageData(px - slop, py - slop, slop * 2 + 1, slop * 2 + 1).data;
+    let d;
+    // With pictures from elsewhere nobody may look at the pixels: near enough the figure will do.
+    try { d = ctx.getImageData(px - slop, py - slop, slop * 2 + 1, slop * 2 + 1).data; } catch { return Math.abs(px - ox) <= 7 && py >= oy - 20 && py <= oy + 2; }
     for (let i = 3; i < d.length; i += 4) if (d[i] > 140) return true;
     return false;
   }

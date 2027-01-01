@@ -39,7 +39,7 @@ export class Line {
     this.out.push([this.said, m]);
     this.pass(this.said, m);
   }
-  pass(n, m) { if (!this.conn) return; this.saidAt = now(); try { this.conn.send(m === undefined ? { a: this.heard } : { n, a: this.heard, m }); } catch { this.conn = null; } }
+  pass(n, m) { if (!this.conn) return; this.saidAt = now(); try { this.conn.send(m === undefined ? { a: this.heard } : { n, a: this.heard, m }); } catch (e) { console.warn('The line would not take this', e); this.conn = null; } }
   /** Nothing to say, but still here. */
   beat() { if (this.conn && now() - this.saidAt > BEAT) this.pass(); }
   /** On a new connection, whose other end has heard up to `got`. */
@@ -179,7 +179,7 @@ export class GuestRoom extends Emitter {
   constructor({ peer, hostId, me }) {
     super();
     Object.assign(this, { role: 'guest', peer, hostId, meCard: me, me: me.id, roster: [], mode: null, line: null, conn: null, over: false, nobody: 0 });
-    peer.on('error', e => { if (/unavailable/i.test(`${e?.type}`) && this.line && !this.line.up) this.nobody += 1; });
+    peer.on('error', e => { if (/unavailable/i.test(`${e?.type}`) && `${e.message}`.endsWith(hostId) && this.line && !this.line.up) this.nobody += 1; });
     this.clock = setInterval(() => this.watch(), 400);
   }
   /** Connect and say hello. Resolves with { taken, mode, roster, before }. */

@@ -45,7 +45,15 @@ function open(i, extra = '') {
   f.src = `../index.html?me=${NAMES[i]}-${run}&lag=${LAG}&drop=${DROP}${q.get('line') ? `&line=${q.get('line')}` : ''}${extra}`;
   box.appendChild(f);
   frames[i] = f;
-  f.addEventListener('load', () => f.contentWindow.addEventListener('error', e => { fails++; say(`FAIL  ${NAMES[i]}: ${e.message} ${e.filename?.split('/').pop()}:${e.lineno}`, 'bad'); }));
+  f.addEventListener('load', () => {
+    const w = f.contentWindow, seen = new Map();
+    // The same complaint sixty times a second is one complaint.
+    const tell = (text, bad = true) => { const n = (seen.get(text) || 0) + 1; seen.set(text, n); if (n > 1) return; if (bad) fails++; say(`${bad ? 'FAIL ' : '     '} ${NAMES[i]}: ${text}`, bad ? 'bad' : ''); };
+    w.addEventListener('error', e => tell(`${e.message} ${e.filename?.split('/').pop()}:${e.lineno}`));
+    w.addEventListener('unhandledrejection', e => tell(`${e.reason?.message || e.reason} (nobody caught it)`, false));
+    const warn = w.console.warn.bind(w.console);
+    w.console.warn = (...a) => { warn(...a); tell(a.map(x => x?.message || x).join(' '), false); };
+  });
   return f;
 }
 const game = i => frames[i]?.contentWindow.game;
@@ -76,6 +84,8 @@ async function same(what) {
 }
 const count = (i, id) => st(i).inventory.reduce((n, x) => n + (x?.id === id ? x.qty || 1 : 0), 0);
 const closePanels = () => { for (const i of here()) { const ui = game(i).ui; if (ui.openPanelName) { ui.sticky = false; ui.closePanel(); } } };
+const HOW = { direct: 'straight from one browser to the other', relay: 'through a relay, because there was no straight way', tab: 'inside this browser, not over a real line' };
+const lines = async one => { for (const [name, how] of await one.routes()) say(`      the line to ${name} runs ${HOW[how] || 'some way the browser does not say'}`); };
 const play = async (fn, ms = 60000, every = 70) => { const t = Date.now(); while (Date.now() - t < ms) { const r = fn(); if (r) return r; await sleep(every); } return null; };
 
 // ------------------------------------------------------------ what they do
@@ -91,16 +101,22 @@ const SCENES = {
       g.player.follow(findPath(g.map, g.player, to, sim(i).walkOpts()), () => {});
     }
     await play(() => here().every(i => !game(i).player.moving), 15000);
-    await sleep(800 + LAG * 3);
     ok(here().every((i, k) => game(i).player.q !== from[k].q || game(i).player.r !== from[k].r), 'they all got somewhere');
-    for (const i of here()) for (const j of here()) if (i !== j) { const o = [...mp(i).others.values()].find(x => x.card.name.startsWith(NAMES[j])); ok(o && distance(o.q, o.r, game(j).player.q, game(j).player.r) === 0, `${NAMES[i]} sees ${NAMES[j]} where they are`); }
+    const t = performance.now(), late = {};
+    const off = (i, j) => { const o = [...mp(i).others.values()].find(x => x.card.name.startsWith(NAMES[j])), p = game(j).player; return !o ? 'nobody of that name there' : distance(o.q, o.r, p.q, p.r) ? `at ${o.q},${o.r}, and they are at ${p.q},${p.r}` : ''; };
+    const pairs = here().flatMap(i => here().filter(j => j !== i).map(j => [i, j]));
+    await play(() => { for (const [i, j] of pairs) if (!off(i, j)) late[`${i}${j}`] ??= performance.now() - t; return pairs.every(([i, j]) => late[`${i}${j}`] !== undefined); }, 12000, 30);
+    for (const [i, j] of pairs) { const ms = late[`${i}${j}`]; ok(ms !== undefined && ms < 1000 + LAG * 4 + DROP * 200, ms === undefined ? `${NAMES[i]} sees ${NAMES[j]} ${off(i, j)}` : `${NAMES[i]} sees ${NAMES[j]} where they are, ${Math.round(ms)} ms after they stopped`); }
     await same('after a walk');
   },
 
   async fight() {
     say('-- a band of raiders falls on all of them at once');
     closePanels();
-    const m = game(0).map, at = [...m].find(c => !isWater(c.terrain) && distance(c.q, c.r, m.spawn.q, m.spawn.r) > 3 && [c, ...neighbors(c.q, c.r).flatMap(n => [n, ...neighbors(n.q, n.r)])].every(n => { const x = m.get(n.q, n.r); return x && !isWater(x.terrain) && x.h === c.h && (!x.feature || x.feature.type === 'trees'); }));
+    const m = game(0).map, round = (c, wide) => [c, ...neighbors(c.q, c.r).flatMap(n => (wide ? [n, ...neighbors(n.q, n.r)] : [n]))].map(n => m.get(n.q, n.r));
+    // Open and level, two hexes around; or as near to that as this world has.
+    const good = (c, wide, steep) => !isWater(c.terrain) && distance(c.q, c.r, m.spawn.q, m.spawn.r) > 3 && round(c, wide).every(x => x && !isWater(x.terrain) && Math.abs(x.h - c.h) <= steep && (!x.feature || x.feature.type === 'trees'));
+    const at = [[true, 0], [true, 1], [false, 0], [false, 1]].reduce((got, [w, s]) => got || [...m].find(c => good(c, w, s)), null);
     const ring = neighbors(at.q, at.r);
     for (const i of here()) { const p = game(i).player; p.stop(); p.q = ring[i * 2 % 6].q + 0; p.r = ring[i * 2 % 6].r; if (i === 3) { p.q = at.q; p.r = at.r; } addItem(st(i), 'spear', 1); st(i).hp = 10; game(i).g.follow = true; }
     await sleep(600 + LAG * 3);
@@ -324,11 +340,15 @@ try {
     await till(() => game(i)?.mp?.active, `${NAMES[i]} to come in`);
     await till(() => mp(0).roster.length === i + 1, 'the host to see them');
     ok(true, `${NAMES[i]} is in, ${((performance.now() - b) / 1000).toFixed(1)} s after following the link`);
+    await lines(mp(i));
   }
   await sleep(1200);
   closePanels();
   await same('at the start');
-  for (const s of DO) if (SCENES[s]) await SCENES[s]();
+  for (const s of DO) if (SCENES[s]) {
+    // One that goes wrong is no reason not to play the rest.
+    try { await SCENES[s](); } catch (e) { fails++; say(`FAIL  ${s}: ${e.stack || e}`, 'bad'); await sleep(1500); closePanels(); }
+  }
 } catch (e) { fails++; say(`FAIL  ${e.stack || e}`, 'bad'); }
 say(fails ? `${fails} FAILED` : 'ALL PASSED', fails ? 'bad' : 'good');
 document.getElementById('head').textContent = fails ? `Done: ${fails} things failed.` : 'Done: all passed.';

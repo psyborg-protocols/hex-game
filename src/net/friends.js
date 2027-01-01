@@ -17,14 +17,14 @@ import { Sim } from '../game/sim.js';
 import { dayOf, TURNS_PER_DAY } from '../game/state.js';
 import { cloakColor } from '../render/player_sprite.js';
 import { distance } from '../world/hexgrid.js';
-import { openPeer, roomCode, peerIdFor, badLine } from './transport.js';
+import { openPeer, roomCode, peerIdFor, badLine, routeOf } from './transport.js';
 import { HostRoom, GuestRoom, COLOR_IDS } from './room.js';
 import { PlayerTrade, TradeReferee } from './trade.js';
 
 const ID_KEY = 'hexquest.playerId', TAB_KEY = 'hexquest.tabPlayerId', NAME_KEY = 'hexquest.name';
 const PERSONAL_MS = 20000;
 /** How long a host who went without a goodbye is waited for, and how long each guest in turn has to open the world again. */
-const HOLD = 6000, TURN = 9000;
+const HOLD = 9000, TURN = 9000;
 const pause = ms => new Promise(r => setTimeout(r, ms));
 /** How many times a world may pass from one host to the next before somebody has to send a new link. */
 const MOST_MOVES = 5;
@@ -79,29 +79,42 @@ export async function claimAny({ session, hello }, color) {
   }
 }
 
-/** Find a room by its code, or where it has moved to since. Resolves with { session, hello, code, move }. */
-export async function knock(code, name, { moves = MOST_MOVES, from = 0, instead = false, timeout = 9000 } = {}) {
-  let last = null;
+/**
+ * Find a room by its code, or where it has moved to since. Resolves with
+ * { session, hello, code, move }.
+ *
+ * All the addresses at once: it takes the go-between five seconds to say that
+ * there is nobody at one of them, and a call waits there that long in case
+ * somebody turns up.
+ */
+export async function knock(code, name, { moves = MOST_MOVES, from = 0, skip = -1, instead = false, timeout = 9000 } = {}) {
   const [base, n] = code.split('-');
-  for (let move = Math.max(from, n ? +n - 1 : 0); move < moves; move++) {
-    const peer = line(await openPeer());
-    const session = new GuestRoom({ peer, hostId: peerIdFor(codeAt(base, move)), me: { id: myId(), name } });
-    // No such room is an answer that comes to the peer, not to the connection.
-    const missing = new Promise((_, no) => peer.on('error', e => no(e)));
-    try {
-      const hello = await Promise.race([session.connect({ timeout, instead }), missing]);
-      return { session, hello, code: base, move };
-    } catch (e) {
-      session.over = true;
-      clearInterval(session.clock);
-      peer.destroy();
-      if (e.twice && !tab.get(TAB_KEY) && !query().get('me')) { anotherMe(); return knock(code, name, { moves, from, instead, timeout }); }
-      if (e.twice || /full/.test(e.message || '')) throw e;
-      last = e;
-      if (move === 0 && moves > 1 && !/unavailable|Could not connect|No room/i.test(`${e.type} ${e.message}`)) throw e;
+  const peer = line(await openPeer());
+  const doors = [];
+  for (let move = Math.max(from, n ? +n - 1 : 0); move < moves; move++) if (move !== skip) doors.push({ move, session: new GuestRoom({ peer, hostId: peerIdFor(codeAt(base, move)), me: { id: myId(), name } }) });
+  const leave = ({ session }) => { session.over = true; clearInterval(session.clock); session.conn?.close(); };
+  const open = [];
+  let said = null, last = null;
+  await new Promise(done => {
+    let waiting = doors.length, soon = null;
+    // Somebody at one door. If there is somebody at another as well, they will say so directly.
+    const heard = () => { if (!waiting) done(); else soon ||= setTimeout(done, 250); };
+    peer.on('error', e => { for (const d of doors) if (`${e?.message}`.endsWith(d.session.hostId)) d.missing?.(e); });
+    for (const d of doors) {
+      Promise.race([d.session.connect({ timeout, instead }), new Promise((_, no) => { d.missing = no; })]).then(
+        hello => { waiting -= 1; d.hello = hello; open.push(d); heard(); },
+        e => { waiting -= 1; if (e.twice || /full/.test(e.message || '')) { said = e; heard(); } else { last = e; if (!waiting) done(); } },
+      );
     }
-  }
-  throw Object.assign(new Error('There\u2019s nobody at that address just now. Ask your friend if their game is open.'), { cause: last });
+    if (!doors.length) done();
+  });
+  // Where the most of you are; and of two the same, the later one.
+  const best = open.sort((x, y) => y.hello.roster.length - x.hello.roster.length || y.move - x.move)[0];
+  for (const d of doors) if (d !== best) leave(d);
+  if (best) return { session: best.session, hello: best.hello, code: base, move: best.move };
+  peer.destroy();
+  if (said?.twice && !tab.get(TAB_KEY) && !query().get('me')) { anotherMe(); return knock(code, name, { moves, from, skip, instead, timeout }); }
+  throw said || Object.assign(new Error('There\u2019s nobody at that address just now. Ask your friend if their game is open.'), { cause: last });
 }
 
 // ------------------------------------------------------------- the others
@@ -286,9 +299,9 @@ export class Friends {
     // world is opened again by whoever came in next, and the others look for it there.
     const from = closed ? this.move + 1 : this.move;
     const mineAt = Date.now() + (why === 'lost' ? 30000 : closed || why === 'gone' ? 0 : HOLD) + mine * TURN;
-    // Quick tries first: one that lands while their page is still loading is never answered.
-    for (let wait = 1800; this.moving && Date.now() < mineAt; wait = Math.min(5000, wait + 800)) {
-      try { await this.follow(from, from + 2, wait); return; } catch { await pause(400); }
+    // One long call and not many short ones: it waits at their door until they have opened it.
+    while (this.moving && Date.now() < mineAt) {
+      try { await this.follow(from, from + 2, Math.max(1500, mineAt - Date.now())); return; } catch { await pause(300); }
     }
     if (this.moving && await this.takeOver(old)) return;
     // Somebody else has opened it in the meantime.
@@ -342,13 +355,8 @@ export class Friends {
     if (this.looking) return;
     this.looking = true;
     try {
-      for (const move of [this.move + 1, this.move + 2, this.move - 1]) {
-        if (move < 0 || !this.party || !this.isHost || this.roster.length > 1) break;
-        let found;
-        try { found = await knock(this.code, this.party.card.name, { from: move, moves: move + 1, instead: true, timeout: 4000 }); } catch { continue; }
-        if (this.party && this.isHost && this.roster.length < 2 && (move > this.move || found.hello.roster.length > 1)) { await this.goTo(found); return; }
-        found.session.close();
-      }
+      const { move } = this, found = await knock(this.code, this.party.card.name, { from: Math.max(0, move - 1), moves: move + 3, skip: move, instead: true, timeout: 7000 });
+      if (this.party && this.isHost && this.roster.length < 2 && (found.move > move || found.hello.roster.length > 1)) await this.goTo(found); else found.session.close();
     } catch { /* then it is mine */ } finally { this.looking = false; }
   }
   alone(text) {
@@ -416,7 +424,18 @@ export class Friends {
     }
   }
   /** The page is closing, or loading again. */
-  brb() { if (!this.party) return; if (!this.isHost) this.sendPersonal(); this.room?.brb(); }
+  brb() {
+    if (!this.party) return;
+    if (!this.isHost) this.sendPersonal();
+    this.room?.brb();
+    const was = wasIn();
+    if (was) tab.set(IN_KEY(), JSON.stringify({ ...was, left: Date.now() }));
+  }
+  /** How each of my lines runs, for whoever is looking for what is wrong with one: [[name, 'direct' | 'relay' | 'tab' | '']...]. */
+  async routes() {
+    const { room } = this, lines = !room ? [] : this.isHost ? [...room.players.values()].filter(p => p.line).map(p => [p.name, p.line.conn]) : [[this.nameOf(this.party.hostId), room.line?.conn]];
+    return Promise.all(lines.map(async ([name, conn]) => [name, await routeOf(conn).catch(() => '')]));
+  }
   /** Something the page did that the rules do not see. */
   touched() { if (this.party) this.party.touched = Date.now(); }
   sendPersonal() { if (!this.party || this.isHost || !this.room) return; this.toldAt = Date.now(); this.party.tell(this.party.hostId, this.party.personal()); }

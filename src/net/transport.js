@@ -52,14 +52,59 @@ export const codeFromPeerId = id => (id?.startsWith(ID_PREFIX) ? id.slice(ID_PRE
  * a random id (guests). Resolves once the broker has registered it.
  */
 export async function openPeer(code = null) {
-  if (new URLSearchParams(globalThis.location?.search || '').get('line') === 'tab') return openTabPeer(code);
+  if (new URLSearchParams(globalThis.location?.search || '').get('line') === 'tab') return inText(await openTabPeer(code));
   const Peer = await loadPeerJs();
   return new Promise((resolve, reject) => {
     const peer = code ? new Peer(peerIdFor(code)) : new Peer();
     const fail = err => { peer.destroy(); reject(err); };
-    peer.once('open', () => { peer.off('error', fail); resolve(peer); });
+    peer.once('open', () => { peer.off('error', fail); resolve(inText(peer)); });
     peer.once('error', fail);
   });
+}
+
+/**
+ * Everything goes over the line as text. PeerJS has a packing of its own that
+ * refuses some objects outright (one made by another page is enough), turns
+ * what is undefined into null, and rounds the odd number; and what it refuses is
+ * refused again every time it is said again, so the line never came back.
+ * Text is the same thing at both ends, whatever it went through.
+ */
+export function inText(peer) {
+  const wrap = conn => {
+    const out = {
+      raw: conn,
+      get open() { return conn.open; },
+      get peer() { return conn.peer; },
+      on(ev, fn) { conn.on(ev, ev === 'data' ? t => { let m; try { m = JSON.parse(t); } catch { return; } fn(m); } : fn); return out; },
+      send(m) { conn.send(JSON.stringify(m)); },
+      close() { conn.close(); },
+    };
+    return out;
+  };
+  return {
+    get id() { return peer.id; },
+    get disconnected() { return peer.disconnected; },
+    get destroyed() { return peer.destroyed; },
+    on(ev, fn) { peer.on(ev, ev === 'connection' ? c => fn(wrap(c)) : fn); return this; },
+    connect(id, opts) { return wrap(peer.connect(id, opts)); },
+    reconnect() { peer.reconnect?.(); },
+    destroy() { peer.destroy(); },
+  };
+}
+
+/** How a line runs: 'direct', 'relay', 'tab' (one browser talking to itself), or '' when nobody can say. */
+export async function routeOf(conn) {
+  let c = conn;
+  while (c?.raw) c = c.raw;
+  if (c instanceof TabConn) return 'tab';
+  const pc = c?.peerConnection;
+  if (!pc?.getStats) return '';
+  const all = new Map();
+  (await pc.getStats()).forEach(s => all.set(s.id, s));
+  const list = [...all.values()], chosen = list.find(s => s.type === 'transport' && s.selectedCandidatePairId)?.selectedCandidatePairId;
+  const pair = all.get(chosen) || list.find(s => s.type === 'candidate-pair' && s.state === 'succeeded' && (s.nominated || s.selected));
+  const kinds = pair ? [all.get(pair.localCandidateId)?.candidateType, all.get(pair.remoteCandidateId)?.candidateType] : [];
+  return !pair ? '' : kinds.includes('relay') ? 'relay' : 'direct';
 }
 
 // ------------------------------------------------- pages of the same browser
@@ -70,7 +115,7 @@ class TabConn {
   tell(ev, ...a) { for (const h of this.handlers[ev] || []) h(...a); }
   send(m) { if (this.open) this.owner.post(this.peer, this.cid, 'data', m); }
   close(said = false) {
-    if (!this.open) return;
+    if (!this.open) { this.owner.conns.delete(this.cid); return; }
     this.open = false;
     this.owner.conns.delete(this.cid);
     if (!said) this.owner.post(this.peer, this.cid, 'close');
@@ -105,8 +150,16 @@ class TabPeer {
   connect(id) {
     const c = new TabConn(this, id, Math.random().toString(36).slice(2));
     this.conns.set(c.cid, c);
-    this.post(id, c.cid, 'hello');
-    setTimeout(() => { if (!c.open && !this.destroyed && this.conns.delete(c.cid)) this.tell('error', Object.assign(new Error(`Could not connect to peer ${id}`), { type: 'peer-unavailable' })); }, 1200);
+    // As the go-between does it: a call to an address where there is nobody yet waits
+    // there five seconds, and only then do you hear that there was nobody.
+    const until = Date.now() + 5000;
+    const call = () => {
+      if (c.open || this.destroyed || !this.conns.has(c.cid)) return;
+      if (Date.now() < until) { this.post(id, c.cid, 'hello'); setTimeout(call, 250); return; }
+      this.conns.delete(c.cid);
+      this.tell('error', Object.assign(new Error(`Could not connect to peer ${id}`), { type: 'peer-unavailable' }));
+    };
+    call();
     return c;
   }
   reconnect() {}
@@ -144,8 +197,8 @@ class LoopConn extends Emitter {
   constructor(peerId) { super(); this.peer = peerId; this.other = null; this.open = false; }
   send(msg) {
     if (!this.open || !this.other) return;
-    // Structured clone, as a data channel would serialise it; delivered later, as a network would.
-    const copy = structuredClone(msg);
+    // As text, like the real one; delivered later, as a network would.
+    const copy = JSON.parse(JSON.stringify(msg));
     const to = this.other;
     queueMicrotask(() => { if (to.open) to.emit('data', copy); });
   }
@@ -210,7 +263,7 @@ export function badLine(peer, { lag = 0, drop = 0 } = {}) {
   const flushes = [];
   globalThis.addEventListener?.('pagehide', () => { closing = true; for (const f of flushes) f(); }, { capture: true });
   const wrap = conn => {
-    const out = { peer: conn.peer, handlers: {}, get open() { return conn.open; } };
+    const out = { raw: conn, peer: conn.peer, handlers: {}, get open() { return conn.open; } };
     const line = (give) => {
       const q = [];
       let busy = false;
@@ -253,12 +306,15 @@ export async function pack(value) {
   const json = JSON.stringify(value);
   if (typeof CompressionStream === 'undefined') return { json };
   const stream = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'));
-  return { gz: new Uint8Array(await new Response(stream).arrayBuffer()) };
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { gz: btoa(s) };
 }
 
 export async function unpack(packed) {
   if (packed.json != null) return JSON.parse(packed.json);
-  const bytes = packed.gz instanceof Uint8Array ? packed.gz : new Uint8Array(packed.gz);
+  const bytes = Uint8Array.from(atob(packed.gz), c => c.charCodeAt(0));
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
   return JSON.parse(await new Response(stream).text());
 }
