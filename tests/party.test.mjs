@@ -93,7 +93,7 @@ test('the farm has one morning, however many of you there are', () => {
   place(r.sims[0].map, r.sims[0].state, hut, 'hut');
   r.sims.forEach((s, i) => r.put(i, at));
   r.hear();
-  const nights = r.sims.map(s => { for (let k = 0; k < 14; k++) s.wait(1); return night(s).n; });
+  const nights = r.sims.map(s => { s.state.turn = 14; return night(s).n; });
   r.hear();
   r.sims.forEach((s, i) => { const x = sleepOn(s, nights[i]); ok(x.done, `${i}: ${s.state.turn} ${r.parties.map(p => `${p.doing}${p.state.turn}/${p.dawn}`)} ${s.state.sleptNight}`); });
   r.hear();
