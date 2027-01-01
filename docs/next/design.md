@@ -367,5 +367,6 @@ From your third round of notes:
 19. What counts as a first, and that firsts alone take you only half way to Mind 1.
 20. The insights moved to Mind 1, 2 and 3, and the top of Mind is now waking at a footstep and
     knowing of a raid a day sooner.
-21. The standing stones are a doorway of old field stones, with a tool worn into the lintel for each
-    Way. Two others were drawn, a loose ring and one great stone.
+21. The standing stones are the first ring, lightly edited, because you liked it best: the same six and
+    the same heights, a little straighter, the points worn down, and the same marks cut in the stone
+    where they used to glow. A doorway, a loose ring of blunt stones and one great stone were drawn and dropped.

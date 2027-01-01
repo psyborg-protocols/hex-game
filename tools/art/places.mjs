@@ -409,108 +409,54 @@ export const old_tower = () => {
 
 // ---------------------------------------------------------- the standing stones
 //
-// Old, blunt and heavy: field stones somebody stood on end a very long time ago.
-// A silhouette is given row by row, top to bottom, as where it starts and ends,
-// so no two are alike and none of them comes to a point. The light is worked out
-// from it: lit top left, mauve and then slate to the bottom right, the edge
-// between two tones wandering so that the face looks weathered and not cut.
+// Six of them in a ring, no two alike, taller at the back. Each is one long
+// boulder: lit down the left, a mauve side to the right, lichen, and a mark cut
+// in it. They have stood a long while: set deep, nearly upright, the points worn
+// off them, and the marks are grooves in the stone and no light of their own.
 
-const SHAPE = {
-  tall: [[3, 7], [1, 8], [0, 9], [0, 9], [0, 10], [0, 10], [0, 9], [0, 9], [0, 10], [-1, 10], [-1, 10], [-1, 10], [-1, 11], [-1, 11], [-1, 11], [0, 10]],
-  hunched: [[2, 5], [1, 7], [0, 8], [0, 9], [0, 9], [-1, 9], [-1, 9], [-1, 10], [-1, 10], [-1, 10], [-1, 10], [0, 9]],
-  loaf: [[4, 8], [2, 9], [1, 10], [0, 10], [0, 10], [0, 11], [0, 11], [-1, 11], [-1, 11], [-1, 11], [0, 10]],
-  leaning: [[5, 8], [3, 9], [2, 9], [2, 9], [1, 9], [1, 8], [0, 8], [0, 8], [0, 7], [0, 7], [0, 7]],
-  stump: [[2, 4], [1, 6], [0, 7], [0, 8], [0, 8], [-1, 8], [0, 8]],
-  fallen: [[3, 9], [1, 12], [0, 14], [0, 14], [1, 13]],
-  seat: [[3, 11], [1, 13], [0, 14], [1, 13], [3, 11]],
-  kerb: [[1, 4], [0, 6], [0, 6], [0, 6]],
-  pebble: [[1, 3], [0, 4], [0, 4]],
-  // the two that hold a third up, and the one they hold
-  post: [[1, 7], [0, 7], [0, 7], [0, 7], [0, 6], [0, 6], [-1, 7], [-1, 7], [0, 7], [0, 8], [-1, 8], [-1, 8], [-1, 8], [-1, 9], [-1, 9], [0, 8]],
-  post2: [[0, 6], [0, 7], [1, 7], [1, 7], [1, 8], [1, 8], [0, 8], [0, 8], [0, 8], [0, 9], [0, 9], [-1, 9], [-1, 9], [-1, 9], [0, 8]],
-  lintel: [[3, 11], [1, 19], [0, 25], [0, 28], [0, 29], [1, 29], [4, 29], [12, 27]],
-  great: [[5, 9], [3, 11], [2, 12], [1, 12], [1, 13], [0, 13], [0, 13], [0, 13], [0, 14], [0, 14], [-1, 14], [-1, 13], [-1, 13], [-1, 14], [-1, 14], [-1, 14], [-1, 15], [-2, 15], [-2, 15], [-2, 15], [-2, 15], [-1, 14]],
+const STONES = {       // each row, from the tip to the foot: where it starts and ends
+  tall: [[1, 3], [0, 3], [-1, 3], [-1, 3], [-2, 2], [-2, 2], [-2, 2], [-2, 2], [-2, 2], [-2, 2], [-2, 3], [-3, 3], [-3, 3], [-3, 3], [-3, 3], [-3, 3], [-3, 3], [-3, 3], [-3, 3], [-3, 3], [-3, 3], [-3, 3]],
+  right: [[-1, 0], [-2, 0], [-2, 1], [-2, 2], [-2, 2], [-2, 2], [-2, 2], [-2, 3], [-2, 3], [-2, 3], [-2, 3], [-2, 3], [-2, 3], [-2, 3], [-2, 3], [-2, 3], [-2, 3]],
+  left: [[-2, -1], [-3, -1], [-3, 0], [-3, 1], [-3, 1], [-3, 2], [-3, 2], [-3, 2], [-3, 2], [-3, 2], [-3, 2], [-3, 2], [-3, 2], [-3, 2], [-3, 2], [-3, 2]],
+  low: [[1, 2], [0, 2], [0, 2], [-1, 2], [-2, 2], [-2, 2], [-2, 2], [-2, 2], [-3, 3], [-3, 3], [-3, 3], [-3, 3], [-3, 3]],
+  front: [[2, 3], [1, 3], [1, 3], [0, 3], [-1, 3], [-2, 3], [-2, 3], [-2, 3], [-2, 3], [-2, 3], [-3, 3]],
+  stump: [[-3, -2], [-3, 0], [-3, 1], [-3, 2], [-3, 3], [-3, 3], [-3, 3], [-3, 3]],
 };
-const wander = (x, y, seed) => Math.sin(x * 0.9 + seed * 1.7 + y * 0.35) * 0.5 + Math.sin(y * 0.8 - x * 0.5 + seed * 2.9) * 0.5;
-/** What is cut in them, worn shallow: a tool each. */
-const CUT = {
-  axe: ['00.0', '0000', '00.0', '...0', '...0', '...0'],
-  hammer: ['00000', '00000', '..0..', '..0..', '..0..'],
-  knife: ['.0.', '00.', '00.', '000', '.0.', '.0.'],
-  // the same, small enough to go along a lintel
-  axe_s: ['0..0.', '00000', '0..0.', '...0.', '...0.'],
-  hammer_s: ['00000', '00000', '..0..', '..0..', '..0..'],
-  knife_s: ['.0.', '00.', '00.', '000', '.0.'],
-};
-const LICHEN = { E: ['E.', '.E'], v: ['.v', 'v.'] };
-function rock(p, x, y, id, { seed = 1, cuts = [], worn = false, crack = null, moss = [], lichen = [], shadow = true } = {}) {
-  const R = SHAPE[id], h = R.length, W = Math.max(...R.map(r => r[1])) + 1, X = x - Math.round(W / 2), Y = y - h + 1;
-  const s = new Paint();
-  R.forEach(([l, r], j) => {
-    for (let i = l; i <= r; i++) {
-      const u = (i - l + 0.5) / (r - l + 1), v = (j + 0.5) / h;
-      const light = 1.05 - u * 0.85 - v * 0.42 + wander(i, j, seed) * 0.10;
-      const top = j === 0 || i < (R[j - 1]?.[0] ?? 99) || i > (R[j - 1]?.[1] ?? -99);
-      s.px(X + i, Y + j, top && u < 0.75 ? '7' : light > 0.72 ? '6' : light > 0.34 ? '5' : light > 0.1 ? '3' : '2');
+function menhir(p, x, y, id, { seed = 0, moss = true } = {}) {
+  const R = STONES[id], h = R.length, w = Math.max(...R.map(([a, b]) => b - a));
+  R.forEach(([a, b], k) => {
+    const j = h - 1 - k, t = j / (h - 1);          // 0 at the foot, 1 at the tip
+    const edge = 0.46 - 0.22 * t * (seed % 2 ? 1 : -0.6);       // where the two faces meet: it wanders
+    for (let X = a; X <= b; X++) {
+      const u = (X - a + 0.5) / (b - a + 1);
+      p.px(x + X, y - j, X === a && t > 0.1 ? '7' : u < edge ? '6' : u < edge + 0.22 ? '5' : X === b ? '2' : '3');
     }
   });
-  if (crack) crack.forEach(([i, j, c = '1']) => s.px(X + i, Y + j, c));
-  for (const [id2, i, j] of cuts) {
-    const C = CUT[id2];
-    C.forEach((r, b) => [...r].forEach((c, a) => { if (c === '0' && C[b + 1]?.[a] !== '0') s.px(X + i + a, Y + j + b + 1, '7'); }));
-    s.rows(X + i, Y + j, C, { 0: worn ? '2' : '0' });
-  }
-  for (const [i, j, c] of lichen) s.rows(X + i, Y + j, LICHEN[c]);
-  for (const [i, j, rows] of moss) s.rows(X + i, Y + j, rows);
-  s.outline((a, b, near) => (near.every(c => 'vutrs'.includes(c)) ? null : near.includes('7') && !near.includes('2') ? '1' : '0'));
-  if (shadow) p.ground(x + 2, y, Math.round(W / 2) + 1, 1);
-  p.stamp(s);
+  p.tint(x - w - 1, y - 1, w * 2 + 3, 2, { 7: '5', 6: '5', 5: '3', 3: '2' });
+  if (moss) p.rows(x - 4, y - 2, ['.v...', 'vur..', 'ruut.']);
   return p;
 }
-const CAP = ['vvu...', 'vuuvu.', 'ut.ut.', '....r.'], DRIP = ['vu.', 'vut', 'u..', 'r..'];
-/** Turf worn thin where people have walked. */
-const WORN = ['....[[[[[[...', '..[[[[[[[[[[.', '.[[[[][[[[[[[', '..[[[[[[][[..', '....[[[[[....'];
+/** What is cut in them. Nobody knows whose marks they are: at three pixels a tool only looks like a letter. */
+const CUT = [['.0.', '0.0', '.0.', '.0.'], ['0.0', '.0.', '0.0'], ['00.', '..0', '00.'], ['0..', '00.', '0.0']];
+/** A shallow groove, worn nearly smooth until you have sat here and looked (`fresh`). */
+const carve = (s, x, y, n, fresh) => s.rows(x, y, CUT[n], { 0: fresh ? '0' : '1' });
 
-/** One: a loose ring with room to walk about in it. */
-export const ring_stones = (done = false) => {
-  const p = new Paint(), worn = !done;
-  p.rows(-6, 0, WORN);
-  rock(p, 1, -7, 'tall', { seed: 1, worn, cuts: [['axe', 3, 5]], moss: [[-1, 0, worn ? CAP : DRIP]], lichen: [[7, 11, 'E']] });
-  rock(p, 14, -2, 'loaf', { seed: 2, worn, cuts: [['hammer', 3, 3]], moss: [[7, 0, ['.vu.', 'vutu']]], lichen: [[1, 7, 'E']] });
-  rock(p, -12, -3, 'leaning', { seed: 3, worn, cuts: [['knife', 3, 3]], lichen: [[1, 7, 'E']] });
-  rock(p, 7, 9, 'stump', { seed: 4, moss: [[0, 0, DRIP]] });
-  rock(p, -5, 9, 'fallen', { seed: 5, moss: [[8, 0, ['vuv..', 'utuvu', '..r.r']]] });
-  tuft(p, -17, -2, 0); tuft(p, 6, -6, 0); tuft(p, 15, 0, 0); tuft(p, 9, 11, 0); tuft(p, -6, -6, 0);
+/** `done`: you have sat here, and can see what is cut. */
+export const standing_stones = (done = false) => {
+  const p = new Paint();
+  const o = (x, y, near) => (near.some(c => '233567'.includes(c)) ? (near.includes('6') && !near.includes('2') ? '1' : '0') : null);
+  const add = (x, y, id, r, opt, m) => { const s = new Paint(); menhir(s, x, y, id, opt); s.outline(o); if (m) carve(s, ...m, done); p.ground(x + 2, y + 1, r, 1); p.stamp(s); };
+  add(-2, -8, 'tall', 6, { seed: 1 }, [-3, -21, 0]);
+  add(8, -6, 'right', 5, { seed: 2 }, [7, -16, 1]);
+  add(-11, -4, 'left', 5, { seed: 3 }, [-13, -13, 2]);
+  // the flat one in the middle, where you sit
+  const f = new Paint(); f.rows(-6, -4, ['...66666...', '.665555553.', '66555555533', '25555555332', '.222333222.', '..2222222..']); f.outline('1'); p.ground(1, 2, 7, 1); p.stamp(f);
+  add(12, 4, 'low', 5, { seed: 4 }, [11, -3, 3]);
+  add(-9, 7, 'front', 5, { seed: 5, moss: false }, null);
+  add(5, 9, 'stump', 6, { seed: 6 }, null);
+  tuft(p, -3, 9, 0); tuft(p, 14, 8, 0); tuft(p, -16, 0, 0);
   return p;
 };
-
-/** Two: a doorway to nowhere, two stones and the one laid over them. */
-export const gate_stones = (done = false) => {
-  const p = new Paint(), worn = !done;
-  p.rows(-6, -2, WORN); p.rows(-5, 2, ['..[[[[[[..', '...[[][...', '....[[[...']);
-  rock(p, -9, 0, 'post', { seed: 2, lichen: [[1, 9, 'E']] });
-  rock(p, 10, 0, 'post2', { seed: 5, crack: [[5, 5], [4, 6], [4, 7], [5, 8]] });
-  rock(p, 0, -14, 'lintel', { seed: 3, shadow: false, lichen: [[26, 3, 'E']],
-    moss: [[1, 0, worn ? ['.vvuvvu..', 'vuuvuuvu.', 'ut.uut.ut', '.r.ut...r', '....r....'] : ['.vvu.....', 'vuut.....', 'ut.......', '.r.......']], [20, 1, worn ? ['.vvu', 'vutu', 'u..t', 'r...'] : ['..vu', '..tu']]] });
-  // the marks: cut into the face of it, above whoever stands in the door
-  const M = done ? '1' : '2', cut = (x, y, n) => CUT[n].forEach((r, j) => [...r].forEach((c, i) => { if (c === '0' && '5637'.includes(p.get(x + i, y + j))) p.px(x + i, y + j, M); }));
-  cut(-7, -19, 'axe_s'); cut(0, -19, 'hammer_s'); cut(7, -18, 'knife_s');
-  rock(p, -7, 8, 'pebble', { seed: 1 }); rock(p, 7, 9, 'kerb', { seed: 6 });
-  tuft(p, -15, 1, 1); tuft(p, 13, 1, 0); tuft(p, -6, 1, 0);
-  return p;
-};
-
-/** Three: the one great stone, and what is cut down the face of it. */
-export const great_stone = (done = false) => {
-  const p = new Paint(), worn = !done;
-  p.rows(-6, 2, WORN);
-  rock(p, 0, 1, 'great', { seed: 4, worn, cuts: [['axe', 2, 4], ['hammer', 7, 9], ['knife', 3, 13]], moss: [[1, 0, worn ? ['...vvu..', '.vvuuvu.', 'vuut.ut.', 'ut....r.'] : ['...vu...', '.vuut...', 'vut.....']]], lichen: [[10, 4, 'E'], [11, 16, 'E']] });
-  rock(p, -12, 0, 'kerb', { seed: 1 }); rock(p, 13, -1, 'stump', { seed: 2, moss: [[0, 0, DRIP]] });
-  rock(p, -7, 9, 'pebble', { seed: 3 }); rock(p, 6, 10, 'kerb', { seed: 6 });
-  tuft(p, -9, 3, 1); tuft(p, 8, 3, 0); tuft(p, -15, 5, 0);
-  return p;
-};
-export const standing_stones = { ring: ring_stones, great: great_stone }[globalThis.process?.env?.STONES] || gate_stones;
 export const stones_read = () => standing_stones(true);
 
 // ------------------------------------------------------------ the broken bridge
