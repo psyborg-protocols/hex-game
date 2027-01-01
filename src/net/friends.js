@@ -18,17 +18,21 @@ import { dayOf, TURNS_PER_DAY } from '../game/state.js';
 import { cloakColor } from '../render/player_sprite.js';
 import { distance } from '../world/hexgrid.js';
 import { openPeer, roomCode, peerIdFor, badLine } from './transport.js';
-import { HostRoom, GuestRoom } from './room.js';
+import { HostRoom, GuestRoom, COLOR_IDS } from './room.js';
 import { PlayerTrade, TradeReferee } from './trade.js';
 
 const ID_KEY = 'hexquest.playerId', TAB_KEY = 'hexquest.tabPlayerId', NAME_KEY = 'hexquest.name';
 const PERSONAL_MS = 20000;
+/** How long a host who went without a goodbye is waited for, and how long each guest in turn has to open the world again. */
+const HOLD = 6000, TURN = 9000;
+const pause = ms => new Promise(r => setTimeout(r, ms));
 /** How many times a world may pass from one host to the next before somebody has to send a new link. */
 const MOST_MOVES = 5;
 
 const keep = store => ({
   get(k) { try { return globalThis[store].getItem(k); } catch { return null; } },
   set(k, v) { try { globalThis[store].setItem(k, v); } catch { /* private: fine */ } },
+  drop(k) { try { globalThis[store].removeItem(k); } catch { /* private: fine */ } },
 });
 const local = keep('localStorage'), tab = keep('sessionStorage');
 const query = () => new URLSearchParams(globalThis.location?.search || '');
@@ -58,6 +62,22 @@ const line = peer => badLine(peer, { lag: +query().get('lag') || 0, drop: +query
 /** The address a world moves to when its host has gone. */
 const codeAt = (code, move) => (move ? `${code}-${move + 1}` : code);
 export const linkFor = code => `${location.origin}${location.pathname}?join=${code}`;
+
+/** This tab is in a room: loading the page again goes straight back in. */
+const IN_KEY = () => `hexquest.in:${myId()}`;
+export const wasIn = () => { try { return JSON.parse(tab.get(IN_KEY())); } catch { return null; } };
+export const forgetIn = () => tab.drop(IN_KEY());
+/** The link that brought me here is used up. */
+function stayOut() { const u = new URL(location.href); if (u.searchParams.has('join')) { u.searchParams.delete('join'); history.replaceState(null, '', u); } }
+
+/** My colour if it is free, or else any that is. */
+export async function claimAny({ session, hello }, color) {
+  let taken = hello.taken;
+  for (;;) {
+    const c = taken.includes(color) ? COLOR_IDS.find(x => !taken.includes(x)) : color;
+    try { return await session.claim(c); } catch (e) { if (!e?.refused) throw e; taken = e.taken; }
+  }
+}
 
 /** Find a room by its code, or where it has moved to since. Resolves with { session, hello, code, move }. */
 export async function knock(code, name, { moves = MOST_MOVES, from = 0, instead = false, timeout = 9000 } = {}) {
@@ -139,9 +159,11 @@ export class Friends {
   /** Open this world to friends. Resolves with the link to send them. */
   async host({ mode = 'coop', name, color, code = null, move = 0, kept = null, seat = 0 }) {
     const { sim, state } = this.g;
+    while (code && (sim.asleep || state.fight) && !this.g.over) await pause(400);
     if (sim.asleep || state.fight) throw new Error('Not in the middle of this. Try again in a moment.');
     let peer = null;
-    if (code) { try { peer = await openPeer(codeAt(code, move)); } catch { peer = null; } }
+    // The go-between can take a moment to notice that the page which had this address has gone.
+    for (let k = 0; code && !peer && k < 5; k++) { if (k) await pause(900); try { peer = await openPeer(codeAt(code, move)); } catch { peer = null; } }
     if (!peer) { code = roomCode(); move = 0; peer = await openPeer(code); }
     Object.assign(this, { code, move, kept: kept || {} });
     rememberName(name);
@@ -181,6 +203,11 @@ export class Friends {
     } else room.on('over', why => this.hostGone(why));
     this.onRoster();
     g.game.syncPlayerGear();
+    tab.set(IN_KEY(), JSON.stringify({ role: room.role, code: this.code, move: this.move, name: card.name, color: card.color }));
+    // A tab nobody is looking at draws nothing, but the others are still playing.
+    clearInterval(this.clock);
+    this.workedAt = Date.now();
+    this.clock = setInterval(() => { if (Date.now() - this.workedAt > 800) this.work(); }, 500);
   }
 
   meet(card) {
@@ -246,25 +273,27 @@ export class Friends {
     const { party, room, g } = this;
     if (!party || this.leaving) return;
     const name = this.nameOf(party.hostId), old = party.hostId;
-    const guests = room.roster.filter(p => !p.host).sort((a, b) => a.seat - b.seat);
+    const guests = room.roster.filter(p => !p.host).sort((a, b) => a.seat - b.seat), mine = Math.max(0, guests.findIndex(p => p.id === this.me));
     this.moving = true;
-    g.game.ui.notify(why === 'closed' ? `${name} has left the game.` : `The connection to ${name} is gone.`, 5200, 'bad');
-    // They may only have dropped us: try the old door first, unless they said goodbye.
-    const start = why === 'closed' ? this.move + 1 : this.move;
-    for (let turn = 0; turn < guests.length + 1 && this.moving; turn++) {
-      if (guests[turn]?.id === this.me && (turn || start > this.move)) { if (await this.takeOver(old)) return; }
-      const until = Date.now() + (turn ? 20000 : start > this.move ? 15000 : 6000);
-      while (Date.now() < until && this.moving) {
-        try { await this.follow(start); return; } catch { await new Promise(r => setTimeout(r, 1500)); }
-      }
-      if (guests[turn]?.id === this.me && await this.takeOver(old)) return;
+    this.cutOff ||= Date.now();
+    const closed = why === 'closed';
+    if (why !== 'lost') g.game.ui.notify(closed ? `${name} has left the game.` : why === 'brb' ? `${name}'s page has closed. I'll wait a moment in case they come back.` : `The connection to ${name} is gone.`, 5200, 'bad');
+    // Unless they said goodbye, they may be back: try the old door first. After that the
+    // world is opened again by whoever came in next, and the others look for it there.
+    const from = closed ? this.move + 1 : this.move;
+    const mineAt = Date.now() + (why === 'lost' ? 30000 : closed ? 0 : HOLD) + mine * TURN;
+    while (this.moving && Date.now() < mineAt) {
+      try { await this.follow(from); return; } catch { await pause(700); }
     }
-    if (this.moving) this.alone('Nobody else can be reached. The world is yours to go on in, and everything in it is as it was.');
+    if (this.moving && await this.takeOver(old)) return;
+    // Somebody else has opened it in the meantime.
+    for (const until = Date.now() + TURN; this.moving && Date.now() < until;) { try { await this.follow(from); return; } catch { await pause(700); } }
+    if (this.moving) this.alone('Nobody else can be reached. I can go on alone in this world, and everything in it is as it was.');
   }
   /** The world goes on from here. */
   async takeOver(old) {
     const { party, g, room } = this;
-    const move = this.move + 1, name = myName() || 'Wanderer', { seat, color } = party.card;
+    const move = this.move + 1, { name, seat, color } = party.card;
     let peer;
     try { peer = await openPeer(codeAt(this.code, move)); } catch { return false; }
     if (!this.moving) { peer.destroy(); return false; }
@@ -278,32 +307,58 @@ export class Friends {
     party.leave();
     this.party = null;
     this.start(r, { mode, hostId: this.me, dawn, seat });
-    g.game.ui.notify('The world has moved to this browser. The others are coming back in.', 6000);
+    if (Object.keys(known).length > 2) g.game.ui.notify('The world has moved to this browser. The others are coming back in.', 6000);
     g.game.save?.(true);
     return true;
   }
   /** Go after the world to wherever it is now. */
-  async follow(from) {
-    const { party, g } = this;
-    const found = await knock(this.code, party.card.name, { from, moves: from + 2, instead: true, timeout: 5000 });
-    const welcome = await found.session.claim(g.state.playerColor);
+  async follow(from, moves = from + 2) {
+    const { party } = this;
+    const found = await knock(this.code, party.card.name, { from, moves, instead: true, timeout: 5000 });
     if (!this.moving) { found.session.close(); return; }
+    await this.goTo(found);
+  }
+  async goTo(found) {
+    const { party, g } = this;
+    const welcome = await claimAny(found, g.state.playerColor);
+    if (!this.party) { found.session.close(); return; }
     // I know better than they do what I had on me.
     const snap = { ...welcome.snapshot, personal: JSON.parse(JSON.stringify(personalSlice(g.state, party.mode))), at: { q: g.player.q, r: g.player.r } };
     this.moving = false;
     this.leaving = true;
     g.game.restart({ restored: stepInto(snap), room: { ...found, welcome: { ...welcome, snapshot: snap } } });
   }
+  /**
+   * A host with nobody left. Perhaps they have all gone; or I was the one who was
+   * away (a phone asleep in a pocket), and the world has moved on without me.
+   * Then I go after it, as a guest.
+   */
+  async lookAround() {
+    if (this.looking) return;
+    this.looking = true;
+    try {
+      for (const move of [this.move + 1, this.move + 2, this.move - 1]) {
+        if (move < 0 || !this.party || !this.isHost || this.roster.length > 1) break;
+        let found;
+        try { found = await knock(this.code, this.party.card.name, { from: move, moves: move + 1, instead: true, timeout: 4000 }); } catch { continue; }
+        if (this.party && this.isHost && this.roster.length < 2 && (move > this.move || found.hello.roster.length > 1)) { await this.goTo(found); return; }
+        found.session.close();
+      }
+    } catch { /* then it is mine */ } finally { this.looking = false; }
+  }
   alone(text) {
     this.leave();
+    this.g.game.save();
     this.g.game.ui.openPanel('message', { title: 'On my own again', html: `<p>${text}</p>`, buttons: [{ label: 'Carry on' }] });
   }
 
   /** Leave the room, or close it. The world stays with you. */
   leave() {
     if (!this.party) return;
+    if (!this.leaving) { forgetIn(); stayOut(); }
     this.leaving = true;
     this.moving = false;
+    clearInterval(this.clock);
     if (!this.isHost) this.sendPersonal();
     const { room, party, g } = this;
     for (const t of this.tags.values()) { t.el.remove(); g.game.ui.anchors = g.game.ui.anchors.filter(a => a !== t); }
@@ -336,20 +391,32 @@ export class Friends {
     if (!party) return;
     for (const o of this.others.values()) o.update(dt);
     this.beat += dt;
-    if (this.beat >= 0.1) {
-      this.beat = 0;
+    if (this.beat >= 0.1) { this.beat = 0; this.work(); }
+  }
+  work() {
+    const { party, g } = this;
+    this.workedAt = Date.now();
+    if (party) {
       party.tick();
       party.sayWhere(this.look());
       if (!this.isHost && Date.now() - this.toldAt > PERSONAL_MS) this.sendPersonal();
       const t = this.trade;
       if (t?.status === 'open') { const o = party.cards[t.them]; if (!o || o.away || distance(o.q, o.r, g.player.q, g.player.r) > 2) this.endTrade('we got too far apart'); }
+      if (!this.isHost || this.roster.length > 1) this.lonely = 0;
+      else if (Object.keys(party.cards).length) {
+        this.lonely ||= Date.now();
+        const since = Date.now() - this.lonely;
+        if (since < 90000 && since > 1000 && Date.now() - (this.lookedAt || 0) > 6000) { this.lookedAt = Date.now(); this.lookAround(); }
+      }
     }
   }
+  /** The page is closing, or loading again. */
+  brb() { if (!this.party) return; if (!this.isHost) this.sendPersonal(); this.room?.brb(); }
   /** Something the page did that the rules do not see. */
   touched() { if (this.party) this.party.touched = Date.now(); }
   sendPersonal() { if (!this.party || this.isHost || !this.room) return; this.toldAt = Date.now(); this.party.tell(this.party.hostId, this.party.personal()); }
   /** What a kept game needs, to open the room again. */
-  save() { return { mode: this.mode, code: this.code, move: this.move, name: myName(), color: this.g.state.playerColor, kept: this.kept }; }
+  save() { const { party } = this; return { role: this.room.role, mode: this.mode, code: this.code, move: this.move, name: party.card.name, color: this.g.state.playerColor, seat: party.card.seat, kept: this.isHost ? this.kept : null, friends: [...new Set([...this.roster.map(p => p.id), ...Object.keys(this.kept)])].filter(id => id !== this.me).map(id => this.kept[id]?.name || this.nameOf(id)) }; }
 
   recolor(color) {
     if (this.taken().includes(color)) return false;
@@ -374,7 +441,7 @@ export class Friends {
   // --------------------------------------------------------------- trading
 
   /** Somebody beside you whom you could trade with. */
-  beside() { const { party, g } = this; return party ? party.present.filter(p => distance(p.q, p.r, g.player.q, g.player.r) <= 1 && p.doing !== 'asleep' && !p.down) : []; }
+  beside() { const { party, g } = this; return party && !this.cutOff ? party.present.filter(p => !p.shaky && distance(p.q, p.r, g.player.q, g.player.r) <= 1 && p.doing !== 'asleep' && !p.down) : []; }
   toTrade(id, m) { this.party.tell(id, { t: 'trade', ...m }); }
   openTrade(withId) {
     if (['open', 'ready'].includes(this.trade?.status)) return;

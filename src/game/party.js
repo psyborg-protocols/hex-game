@@ -70,6 +70,18 @@ export function stepInto(snap) {
 
 const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
+/** The state as somebody alone would have it, for a saved game: nobody in the middle of anything. */
+export function aloneCopy(state) {
+  const s = copy(state);
+  if (!state.party) return s;
+  for (const k of ['fights', 'busy', 'acted']) delete s[k];
+  s.fight = null;
+  s.hp = Math.max(1, s.hp);
+  s.down = false;
+  for (const u of [...s.units, ...s.animals]) { if (u.engaged) Object.assign(u, { engaged: false, intent: null, open: false }); delete u.leader; }
+  return s;
+}
+
 export class Party {
   /**
    * @param o.sim     the game of whoever sits here

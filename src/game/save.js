@@ -103,21 +103,25 @@ export function canKeep() {
 
 // ------------------------------------------------------- a world with friends
 
-/** The world you were host of has a place of its own, and never writes over the one you play alone. */
-export const ROOM_KEY = 'hexquest.next.room';
-export function saveRoom(world, state, player, room) {
-  try { localStorage.setItem(ROOM_KEY, JSON.stringify({ ...serialize(world, state, player), room })); return true; } catch { return false; }
+/**
+ * Worlds with friends in them are kept apart, so that neither ever writes over
+ * the one you play alone: `room`, the one you opened, with what everybody had;
+ * and `left`, a copy of the last one you were a guest in.
+ */
+const SLOTS = { room: 'hexquest.next.room', left: 'hexquest.next.left' };
+export function saveRoom(slot, world, state, player, room) {
+  try { localStorage.setItem(SLOTS[slot], JSON.stringify({ ...serialize(world, state, player), room })); return true; } catch { return false; }
 }
-export function loadRoom() {
+export function loadRoom(slot) {
   try {
-    const d = JSON.parse(localStorage.getItem(ROOM_KEY));
+    const d = JSON.parse(localStorage.getItem(SLOTS[slot]));
     return d ? { ...deserialize(d), room: d.room } : null;
   } catch { return null; }
 }
-export function roomInfo() {
+export function roomInfo(slot) {
   try {
-    const d = JSON.parse(localStorage.getItem(ROOM_KEY));
-    return d?.version === SAVE_VERSION && d.room ? { savedAt: d.savedAt, day: Math.floor((d.state.turn || 0) / 24) + 1, friends: Object.values(d.room.kept || {}).map(p => p.name).filter(Boolean) } : null;
+    const d = JSON.parse(localStorage.getItem(SLOTS[slot]));
+    return d?.version === SAVE_VERSION && d.room ? { slot, savedAt: d.savedAt, day: Math.floor((d.state.turn || 0) / 24) + 1, friends: d.room.friends || [] } : null;
   } catch { return null; }
 }
 

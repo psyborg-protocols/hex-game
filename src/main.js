@@ -58,9 +58,9 @@ import { drawIntents, drawForecast, fightBar, tapInFight } from './view/fight_vi
 import { happenings } from './view/happenings.js';
 import { villageScreen } from './view/village_screen.js';
 import { labelFor, fireWords, fieldWords, structureWords } from './view/labels.js';
-import { Friends, clockWords } from './net/friends.js';
+import { Friends, clockWords, knock, claimAny, wasIn, forgetIn } from './net/friends.js';
 import { joinScreen } from './ui/join_screen.js';
-import { stepInto } from './game/party.js';
+import { stepInto, aloneCopy } from './game/party.js';
 
 import { chime, updateMeditationHum, workSound } from './ui/chime.js';
 import { UI } from './ui/ui.js';
@@ -99,6 +99,19 @@ async function loadAssets() {
   return res;
 }
 
+/** Into a room this browser has been in before, by the same name and in the same colour. Null if nobody is there. */
+async function goBack({ code, move: at = 0, name, color }, from = at, moves = 3, tries = 1) {
+  if (!code) return null;
+  for (let k = 0; k < tries; k++) {
+    if (k) await new Promise(r => setTimeout(r, 1500));
+    try {
+      const found = await knock(code, name, { from, moves: from + moves, instead: true, timeout: 4000 });
+      return { ...found, welcome: await claimAny(found, color) };
+    } catch { /* nobody there */ }
+  }
+  return null;
+}
+
 /** Leave this game for another: a new world, or the one you kept. */
 function restart(opts) {
   running?.stop();
@@ -116,9 +129,9 @@ const fingerScale = () => Math.max(2, Math.min(6, Math.round(pixelScale() * 1.6)
 /**
  * One game, from its first frame until stop().
  * @param opts {{ restored?, seed?, free?, room?, reopen? }}  `room`: a friend's world you have been let into;
- *             `reopen`: the one you were host of, to open again
+ *             `reopen`: the one you were host of, to open again; `slot`: where this game is kept, if not as the one you play alone
  */
-export function start(res, { restored = null, seed: wanted = null, free = false, room = null, reopen = null } = {}) {
+export function start(res, { restored = null, seed: wanted = null, free = false, room = null, reopen = null, slot = null } = {}) {
   const life = new AbortController();
   const { signal } = life;
   const canvas = document.getElementById('view');
@@ -955,9 +968,17 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
     },
     doLoad() { const kept = loadLocal(); if (kept) restart({ restored: kept }); else game.ui.notify("There's no saved game here."); },
     doNewWorld(s) { restart({ seed: s || null }); },
-    doLeaveFriends() { const host = game.mp.isHost; game.mp.leave(); game.ui.closePanel(); game.ui.notify(host ? 'The world is closed to friends again.' : "I'm on my own again."); afterChange(); },
+    doLeaveFriends() { const host = game.mp.isHost; game.mp.leave(); if (host && slot) slot = 'room'; save(); game.ui.closePanel(); game.ui.notify(host ? 'The world is closed to friends again.' : "I'm on my own again."); afterChange(); },
     /** The world you were host of, opened to your friends again. */
-    doReopen() { const kept = loadRoom(); if (kept) restart({ restored: kept, reopen: kept.room }); else game.ui.notify('That game can\u2019t be found any more.', 3600, 'bad'); },
+    async doReopen(slot) {
+      const kept = loadRoom(slot);
+      if (!kept) return game.ui.notify("That game can't be found any more.", 3600, 'bad');
+      // They may still be playing in it, in somebody else's browser.
+      const was = kept.room, room = await goBack(was, was.role === 'host' ? was.move + 1 : was.move, 3);
+      if (signal.aborted) return undefined;
+      if (room) return restart({ restored: stepInto(room.welcome.snapshot), room });
+      return restart({ restored: kept, slot, reopen: was.role === 'host' ? was : { ...was, code: null, move: 0, kept: null, seat: 0 } });
+    },
     doDownload() { downloadSave(world, state, player); game.ui.notify('Saved to a file.'); },
     doOpenFile(file) { readSaveFile(file).then(kept => { if (kept.old) game.ui.notify(kept.old, 6000, 'bad'); else restart({ restored: kept }); }).catch(() => game.ui.notify("That file isn't a saved game.", 4200, 'bad')); },
     showHelp() { game.ui.openPanel('message', { title: 'How to play', html: HOW_TO_PLAY, buttons: [{ label: 'Back to the game' }] }); },
@@ -1630,49 +1651,68 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
 
   /** Never in the middle of a night, a shift or a fight: there is nothing sensible to come back to. */
   const save = (now = false) => {
-    if (game.mp.active && !game.mp.isHost) { game.mp.sendPersonal(); return true; }
+    if (slot === 'none') return false;
+    if (game.mp.active) {
+      const { mp } = game, about = mp.save(), alone = aloneCopy(state);
+      if (!mp.isHost) mp.sendPersonal();
+      const ok = saveRoom(mp.isHost ? 'room' : 'left', world, alone, player, about);
+      // The world I opened to them is the one I play alone, too.
+      if (mp.isHost && !slot) saveLocal(inText(world, alone, player));
+      return ok;
+    }
     if (night || working || state.fight) return false;
-    if (game.mp.isHost) return saveRoom(world, state, player, game.mp.save());
+    if (slot) return saveRoom(slot, world, state, player, loadRoom(slot)?.room || {});
     const text = inText(world, state, player);
     keepOnline(text, { savedAt: new Date().toISOString(), day: dayOf(state).day }, now);
     return saveLocal(text) || keepsOnline();
   };
   const clock = setInterval(save, 45000);
   on(document, 'visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
-  on(window, 'pagehide', () => game.mp.sendPersonal());
+  on(window, 'pagehide', () => { if (game.mp.active) { save(); game.mp.brb(); } });
+  // Brought back from the browser's memory: by now the others think I have gone.
+  on(window, 'pageshow', e => { if (e.persisted && game.mp.active) location.reload(); });
   for (const type of ['pointerdown', 'keydown']) on(window, type, () => game.mp.touched());
 
   sim.look && refreshContext();
   flush();
-  sim.watch() && flush();
-  if (room) game.mp.enter(room);
-  if (reopen) game.mp.host({ ...reopen, name: reopen.name || 'Wanderer' }).then(() => game.ui.openPanel('friends')).catch(e => game.ui.notify(`The room wouldn't open again. ${e.message}`, 5200, 'bad'));
+  if (!reopen) sim.watch() && flush();
+  if (room) { slot = 'left'; game.mp.enter(room); }
+  if (reopen) game.mp.host({ ...reopen, name: reopen.name || 'Wanderer' }).then(() => { sim.watch(); flush(); dropAtDawn(); if (!reopen.quiet) game.ui.openPanel('friends'); }).catch(e => game.ui.notify(`The room wouldn't open again. ${e.message}`, 5200, 'bad'));
   // Let in at the very end of a day already spent: it ends the way it was ending.
-  if (room && state.turn >= game.mp.party.last() && !state.fight) setTimeout(() => { if (!signal.aborted && game.mp.party && !game.mp.party.mayPass(state)) beginNight(true); }, 300);
+  if (room) dropAtDawn();
+  function dropAtDawn() { if (state.turn >= game.mp.party.last() && !state.fight) setTimeout(() => { if (!signal.aborted && game.mp.party && !game.mp.party.mayPass(state) && !night) beginNight(true); }, 300); }
   const freshStart = !restored && !state.ui?.opened?.opening;
   if (freshStart) { ((state.ui ||= {}).opened ||= {}).opening = 1; setTimeout(() => { if (!signal.aborted) game.showOpening(); }, 0); }
 
   Object.assign(game, { g, renderer, tick, tap, take, save, flush, draw });
   window.game = game;
-  return { game, stop() { game.mp.leave(); life.abort(); cancelAnimationFrame(raf); clearInterval(clock); updateMeditationHum(false); } };
+  return { game, stop() { g.over = true; game.mp.leave(); life.abort(); cancelAnimationFrame(raf); clearInterval(clock); updateMeditationHum(false); } };
 }
 
 export async function boot() {
   assets = await loadAssets();
   const here = loadLocal() && localInfo();
   const params = new URLSearchParams(location.search);
-  // A friend's link: their world, if they let you in.
-  const room = params.get('join') ? await joinScreen(params.get('join')) : null;
-  if (room) {
-    if (!params.get('me')) history.replaceState(null, '', location.pathname);
-    running = start(assets, { restored: stepInto(room.welcome.snapshot), room });
-    return running;
+  // Loading the page again in the middle of a game with friends goes straight back into it.
+  const was = wasIn();
+  let sorry = '';
+  if (was && (!params.get('join') || params.get('join').split('-')[0] === was.code)) {
+    const hosting = was.role === 'host' ? loadRoom('room') : null;
+    const back = await goBack(was, hosting ? was.move + 1 : was.move, hosting ? 1 : 3, hosting ? 1 : 4);
+    if (back) { running = start(assets, { restored: stepInto(back.welcome.snapshot), room: back }); return running; }
+    if (hosting?.room?.code === was.code) { running = start(assets, { restored: hosting, slot: localInfo()?.seed === hosting.seed ? null : 'room', reopen: { ...hosting.room, quiet: true } }); return running; }
+    forgetIn();
+    sorry = "That game with friends isn't open any more. There's a copy of it under Play with friends.";
   }
+  // A friend's link: their world, if they let you in.
+  const room = params.get('join') && !sorry ? await joinScreen(params.get('join')) : null;
+  if (room) { running = start(assets, { restored: stepInto(room.welcome.snapshot), room }); return running; }
   // The map editor's map, to walk about in.
   const tryOut = params.get('playtest') === '1' ? loadPlaytest() : null;
-  if (tryOut) { running = start(assets, { restored: tryOut }); return running; }
+  if (tryOut) { running = start(assets, { restored: tryOut, slot: 'none' }); return running; }
   running = start(assets, { restored: here && !params.get('seed') ? loadLocal() : null, seed: params.get('seed'), free: params.get('free') === '1' });
   const first = running;
+  if (sorry) first.game.ui.notify(sorry, 9000);
   // A game kept beside the page may be newer than this browser's, or all there is.
   readOnline().then(kept => {
     const newer = kept && (!here || Date.parse(kept.savedAt) > Date.parse(here.savedAt) + 30000);

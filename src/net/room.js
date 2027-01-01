@@ -24,6 +24,8 @@ export const PATIENCE = 20000;
 const BEAT = 1500;          // something is said at least this often
 const SILENT = 6000;        // and when nothing has been heard for this long, the line is dead
 const AGAIN = 1200;         // between tries to connect
+const BRB = 9000;           // for somebody whose page closed: they may only be loading it again
+const NOBODY = 8000;        // there is nobody at the host's address, and has not been for this long
 
 const now = () => Date.now();
 const secret = () => Math.random().toString(36).slice(2, 12);
@@ -74,7 +76,7 @@ export class HostRoom extends Emitter {
    */
   constructor({ peer, mode, me, snapshot, known = {}, max = MAX_PLAYERS }) {
     super();
-    Object.assign(this, { role: 'host', peer, mode, snapshot, known, max, me: me.id });
+    Object.assign(this, { role: 'host', peer, mode, snapshot, known, max, me: me.id, meCard: me });
     this.players = new Map([[me.id, { ...me, seat: me.seat || 0, host: true, here: true }]]);
     this.coming = new Map();
     peer.on('connection', c => this.accept(c));
@@ -119,7 +121,8 @@ export class HostRoom extends Emitter {
     const p = { id: j.id, name: j.name, color, seat: this.seatFor(j.id), host: false, here: true };
     // What happens in the world from here on goes into the line, and is waiting for them when they have read the snapshot.
     const snap = this.snapshot(j.id);
-    p.line = new Line(m => this.say('message', p.id, m));
+    // Their page is closing. If it was only a reload, they are back in a moment.
+    p.line = new Line(m => { if (m.t === 'brb') { p.line.conn = null; p.lostAt = now() - PATIENCE + BRB; this.say('shaky', p.id); } else this.say('message', p.id, m); });
     this.players.set(p.id, p);
     this.say('join', card(p));
     this.tellRoster(p.id);
@@ -161,6 +164,8 @@ export class HostRoom extends Emitter {
     this.tellRoster();
     this.say('roster', this.roster);
   }
+  /** This page is closing, perhaps only to load again. There is time for one word. */
+  brb() { for (const p of this.players.values()) p.line?.send({ t: 'brb' }); }
   close() {
     clearInterval(this.clock);
     for (const p of this.players.values()) p.line?.send({ t: 'closing' });
@@ -173,7 +178,8 @@ export class HostRoom extends Emitter {
 export class GuestRoom extends Emitter {
   constructor({ peer, hostId, me }) {
     super();
-    Object.assign(this, { role: 'guest', peer, hostId, meCard: me, me: me.id, roster: [], mode: null, line: null, conn: null, over: false });
+    Object.assign(this, { role: 'guest', peer, hostId, meCard: me, me: me.id, roster: [], mode: null, line: null, conn: null, over: false, nobody: 0 });
+    peer.on('error', e => { if (/unavailable/i.test(`${e?.type}`) && this.line && !this.line.up) this.nobody += 1; });
     this.clock = setInterval(() => this.watch(), 400);
   }
   /** Connect and say hello. Resolves with { taken, mode, roster, before }. */
@@ -225,13 +231,14 @@ export class GuestRoom extends Emitter {
   onData(conn, d) {
     if (!d || typeof d !== 'object') return;
     if (d.t === undefined) { this.line?.take(d); return; }
-    if (d.t === 'again') { this.line.attach(conn, d.got); this.lostAt = 0; this.say('steady'); return; }
+    if (d.t === 'again') { this.line.attach(conn, d.got); this.lostAt = 0; this.nobody = 0; this.say('steady'); return; }
     if (d.t === 'lost') { this.finish('lost'); return; }
     this.first?.(d);
   }
   onMessage(m) {
     if (m.t === 'roster') { this.roster = m.roster; this.say('roster', m.roster); return; }
     if (m.t === 'closing') { this.finish('closed'); return; }
+    if (m.t === 'brb') { this.finish('brb'); return; }
     this.say('message', m.from, m);
   }
   send(id, m) { void id; this.line?.send(m); }
@@ -241,7 +248,8 @@ export class GuestRoom extends Emitter {
     line.beat();
     if (line.up && now() - line.heardAt > SILENT) { const c = line.conn; line.conn = null; this.conn = null; this.lostAt = now(); c.close(); this.say('shaky'); }
     if (line.up) return;
-    if (now() - (this.lostAt || line.heardAt) > PATIENCE) { this.finish('gone'); return; }
+    const lost = now() - (this.lostAt || line.heardAt);
+    if (lost > PATIENCE || (lost > NOBODY && this.nobody > 2)) { this.finish('gone'); return; }
     if (now() - (this.triedAt || 0) < AGAIN) return;
     this.triedAt = now();
     if (this.peer.disconnected && !this.peer.destroyed) this.peer.reconnect?.();
@@ -249,6 +257,7 @@ export class GuestRoom extends Emitter {
     conn.on('open', () => { if (this.conn === conn) conn.send({ t: 'hello', id: this.me, line: line.id, got: line.heard }); });
   }
   finish(why) { if (this.over) return; this.over = true; clearInterval(this.clock); this.say('over', why); }
+  brb() { this.line?.send({ t: 'brb' }); }
   close() { this.over = true; clearInterval(this.clock); this.line?.send({ t: 'bye' }); setTimeout(() => this.peer.destroy(), 300); }
 }
 

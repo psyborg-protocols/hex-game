@@ -35,7 +35,7 @@ export const friendsPanel = {
   render(game, props = {}) {
     const { mp } = game;
     if (!mp.active) {
-      const color = props.color || game.state.playerColor, kept = roomInfo();
+      const color = props.color || game.state.playerColor, kept = ['room', 'left'].map(roomInfo).filter(Boolean);
       return `
         <p class="lede">Open this world to up to ${MAX_PLAYERS - 1} friends. They join with a link, in their own browser.</p>
         <label class="join-field">Your name
@@ -45,10 +45,9 @@ export const friendsPanel = {
         ${swatches(color)}
         ${props.error ? `<p class="join-error">${escapeHtml(props.error)}</p>` : ''}
         <button type="button" class="big primary" id="mp-host" ${props.busy ? 'disabled' : ''}>${props.busy ? 'Opening\u2026' : 'Open the world'}</button>
-        ${kept ? `<h3>The world you opened before</h3>
-          <button type="button" class="line" id="mp-again"><span></span><span>Open it again${kept.friends.length ? ` for ${escapeHtml(kept.friends.join(', '))}` : ''}</span>
-            <span class="dim">day ${kept.day}</span></button>
-          <p class="dim">The old link works again, and everybody gets back what they had.</p>` : ''}
+        ${kept.length ? `<h3>Worlds you've shared</h3>
+          ${kept.map(k => `<button type="button" class="line" data-again="${k.slot}"><span></span><span>${k.slot === 'room' ? 'The one you opened' : 'The one you were a guest in'}${k.friends.length ? `, with ${escapeHtml(k.friends.join(', '))}` : ''}</span><span class="dim">day ${k.day}</span></button>`).join('')}
+          <p class="dim">If your friends are still playing in it, you go back in. If not, it opens again in this browser.</p>` : ''}
         ${HOW}`;
     }
     return `
@@ -64,7 +63,7 @@ export const friendsPanel = {
       <h3>Your colour</h3>
       ${swatches(cloakColor(game.state.playerColor).id, mp.taken())}
       <button type="button" class="line" id="mp-leave"><span></span><span>${mp.isHost ? 'Close the world to friends' : 'Leave, and go on alone'}</span></button>
-      <p class="dim">${mp.isHost ? 'If you go while they are still playing, the world moves to one of their browsers and they carry on.' : "You keep this world as it is now. The game you had saved on your own isn't touched until you save over it."}</p>
+      <p class="dim">${mp.isHost ? 'If you go while they are still playing, the world moves to one of their browsers and they carry on.' : "You keep a copy of this world, here under Play with friends. The game you play on your own stays as it was."}</p>
       ${HOW}`;
   },
 
@@ -73,7 +72,7 @@ export const friendsPanel = {
     const update = patch => { panel.props = { ...props, name: body.querySelector('#mp-name')?.value, ...patch }; game.ui.refreshPanel(); };
     if (!mp.active) {
       for (const b of body.querySelectorAll('[data-color]')) b.addEventListener('click', () => update({ color: b.dataset.color }));
-      body.querySelector('#mp-again')?.addEventListener('click', () => game.doReopen());
+      for (const b of body.querySelectorAll('[data-again]')) b.addEventListener('click', () => { b.disabled = true; b.querySelector('.dim').textContent = 'looking\u2026'; game.doReopen(b.dataset.again); });
       body.querySelector('#mp-host').addEventListener('click', async () => {
         const name = body.querySelector('#mp-name').value.trim() || 'Wanderer';
         update({ busy: true, error: null, name });
