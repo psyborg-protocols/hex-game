@@ -64,7 +64,7 @@ export const friendsPanel = {
       <h3>Your colour</h3>
       ${swatches(cloakColor(game.state.playerColor).id, mp.taken())}
       <button type="button" class="line" id="mp-leave"><span></span><span>${mp.isHost ? 'Close the world to friends' : 'Leave, and go on alone'}</span></button>
-      <p class="dim">${mp.isHost ? 'If you go while they are still playing, the world moves to one of their browsers and they carry on.' : 'You keep this world as it is now. The game you had saved on your own isn't touched until you save over it.'}</p>
+      <p class="dim">${mp.isHost ? 'If you go while they are still playing, the world moves to one of their browsers and they carry on.' : "You keep this world as it is now. The game you had saved on your own isn't touched until you save over it."}</p>
       ${HOW}`;
   },
 
