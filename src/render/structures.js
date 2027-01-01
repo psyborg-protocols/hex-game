@@ -6,6 +6,8 @@
 // shares the dark outline (#1b1420), top-left key lighting, and crisp binary
 // edges of the new_tiles/ and decor/ artwork through the integer upscale.
 
+import { drawWork } from './works.js';
+
 const INK = '#1b1420';
 
 const px = (ctx, c, x, y, w = 1, h = 1) => {
@@ -51,6 +53,11 @@ function box(ctx, x, y, w, h, fill, lit = null, shade = null) {
   px(ctx, fill, x, y, w, h);
   if (lit) px(ctx, lit, x, y, Math.max(1, Math.floor(w * 0.4)), h);
   if (shade) px(ctx, shade, x + w - Math.max(1, Math.floor(w * 0.28)), y, Math.max(1, Math.floor(w * 0.28)), h);
+}
+
+function disc(ctx, c, x, y, r) {
+  ctx.fillStyle = c;
+  for (let dy = -r; dy <= r; dy++) { const w = Math.round(Math.sqrt(r * r - dy * dy + r * 0.6)); ctx.fillRect(x - w, y + dy, w * 2 + 1, 1); }
 }
 
 /** Crisp pixel ground contact shadow. */
@@ -137,6 +144,21 @@ function smoke(ctx, x, y, t, dark = false) {
     ctx.fillStyle = dark ? `rgba(60, 56, 68, ${a})` : `rgba(225, 228, 238, ${a})`;
     ctx.fillRect(sx, sy, phase < 0.5 ? 2 : 1, phase < 0.5 ? 2 : 1);
   }
+}
+
+/** Bees, or anything that goes round a thing like bees. */
+function bees(ctx, x, y, t, n, rx, ry) {
+  for (let i = 0; i < n; i++) {
+    const a = t * (1.8 + i * 0.35) + i * 1.3;
+    px(ctx, i % 2 ? '#f2c14e' : '#482a20', x + Math.round(Math.cos(a) * rx), y + Math.round(Math.sin(a * 1.7) * ry), 1, 1);
+  }
+}
+
+/** Water going round something that stands in it. */
+function ripple(ctx, x, y, t, w = 3) {
+  const k = Math.floor(t * 2) % 2;
+  px(ctx, 'rgba(195, 204, 250, 0.7)', x - w - 1 - k, y, 2, 1);
+  px(ctx, 'rgba(195, 204, 250, 0.7)', x + w - 1 + k, y, 2, 1);
 }
 
 /** Animated pennant flag on a timber pole. */
@@ -248,6 +270,26 @@ function woodpile(ctx, x, y, n) {
     stamp(ctx, x + dx, y + dy, ['.oo.', 'otTo', '.oo.'], { o: PAL.timber.dark, t: PAL.timber.mid, T: '#d9b07a' });
   }
 }
+
+/** A cart standing on its own: side-on, the shafts down on the ground in front. */
+const CART = [
+  '...OOOOO.........',
+  '..OAABBCO........',
+  '.OAaBbbCcO.......',
+  'OOOOOOOOOOO......',
+  'OwwwwwwwwwO......',
+  'OWdWWWdWWWOO.....',
+  'OOOOOOOOOOOwO....',
+  '...OOO....OOwO...',
+  '..OEDEO.....OWO..',
+  '..ODIDO......OWO.',
+  '..OEDEO.......OWO',
+  '...OOO.........O.',
+];
+const CART_INK = {
+  O: INK, w: '#d29a62', W: '#9a6238', d: '#5e3a22', E: '#c2d0de', D: '#7a8ca4', I: '#46526a',
+  A: '#e2d0a2', a: '#b89b62', B: '#9fbf72', b: '#5f8048', C: '#cf9150', c: '#8a5630',
+};
 
 const DRAW = {
   /**
@@ -461,36 +503,62 @@ const DRAW = {
     px(ctx, '#41a6f6', x + 7, y - 4, 2, 1);
   },
 
-  shrine(ctx, x, y, t = 0) {
-    shadow(ctx, x, y + 1, 8, 3);
-    // Stepped mossy altar dais
-    box(ctx, x - 7, y - 2, 14, 3, PAL.stone.shade, PAL.stone.mid, PAL.stone.dark);
-    box(ctx, x - 5, y - 5, 10, 3, PAL.stone.mid, PAL.stone.lit, PAL.stone.shade);
-    px(ctx, '#638a3b', x - 6, y - 2, 2, 1);
-    px(ctx, '#8db85a', x + 4, y - 5, 2, 1);
+  // The rest are painted (decor/Works.png, tools/art/works.mjs), and only what
+  // moves is drawn here.
 
-    // Tapered carved runestone monolith
-    px(ctx, INK, x - 4, y - 15, 8, 10);
-    px(ctx, INK, x - 3, y - 17, 6, 2);
-    px(ctx, INK, x - 2, y - 19, 4, 2);
-    px(ctx, PAL.stone.mid, x - 3, y - 15, 6, 9);
-    px(ctx, PAL.stone.lit, x - 3, y - 15, 2, 9);
-    px(ctx, PAL.stone.mid, x - 2, y - 17, 4, 2);
-    px(ctx, PAL.stone.lit, x - 2, y - 17, 2, 2);
-    px(ctx, '#d2cfe0', x - 1, y - 18, 2, 1);
+  /** Stone below, timber above, and somebody else at the table. */
+  house(ctx, x, y, t = 0) {
+    smoke(ctx, x + 7, y - 40, t);
+    drawWork(ctx, 'house', x, y);
+    if (Math.sin(t * 2.4 + x) > 0.75) for (const [dx, dy] of [[-8, -15], [0, -15], [8, -15], [7, -4]]) px(ctx, '#fff0b8', x + dx, y + dy, 1, 1);
+  },
 
-    // Pulsing etched cyan rune & gold sun-crest
-    const glow = 0.55 + 0.45 * Math.sin(t * 3.2);
-    px(ctx, `rgba(115, 239, 247, ${glow})`, x - 1, y - 13, 2, 4);
-    px(ctx, `rgba(215, 255, 255, ${glow})`, x, y - 12, 1, 2);
-    px(ctx, '#ffcd75', x - 1, y - 20, 2, 2);
+  /** Hides over a ridge pole: home for as long as you like it here. */
+  tent_set(ctx, x, y) { drawWork(ctx, 'tent_set', x, y); },
 
-    // Orbiting spirit motes
-    for (let i = 0; i < 2; i++) {
-      const ang = t * 2.2 + i * Math.PI;
-      const mx = Math.round(x + Math.cos(ang) * 6);
-      const my = Math.round(y - 12 + Math.sin(ang * 1.5) * 3);
-      px(ctx, '#a8f9ff', mx, my, 1, 1);
+  /** The cart, let down on its handles, with whatever is in it. */
+  cart_set(ctx, x, y, t = 0, cold = false, opts = {}) {
+    px(ctx, 'rgba(20, 16, 30, 0.32)', x - 8, y + 1, 17, 1);
+    px(ctx, 'rgba(20, 16, 30, 0.32)', x - 6, y + 2, 12, 1);
+    if (opts.full === false) stamp(ctx, x - 8, y - 6, CART.slice(3), CART_INK); else stamp(ctx, x - 8, y - 9, CART, CART_INK);
+  },
+
+  coop(ctx, x, y, t = 0, cold = false, opts = {}) {
+    // The hens themselves, about their business: one behind, the rest in front.
+    const n = Math.min(3, opts.hens ?? 2);
+    const hen = i => {
+      const slow = t * 0.35 + i * 2.1, k = Math.sin(slow);
+      const at = [[9, -3], [-9, 3], [6, 6]][i];
+      const hx = x + at[0] + Math.round(k * 2), peck = Math.sin(t * 2.1 + i * 2.3) > 0.45;
+      drawWork(ctx, `hen_${i % 2}${peck ? '_peck' : ''}`, hx, y + at[1], { flip: Math.cos(slow) < 0 });
+    };
+    if (n > 0) hen(0);
+    drawWork(ctx, 'coop', x, y);
+    for (let i = 1; i < n; i++) hen(i);
+  },
+
+  hive(ctx, x, y, t = 0) {
+    drawWork(ctx, 'hive', x, y);
+    bees(ctx, x, y - 8, t, 5, 10, 5);
+  },
+
+  net_set(ctx, x, y, t = 0) {
+    drawWork(ctx, 'net_set', x, y);
+    const k = Math.floor(t * 1.6) % 2;
+    ripple(ctx, x - 12, y + 2, t); ripple(ctx, x + 13, y + 2, t + 0.4);
+    px(ctx, '#c3ccfa', x - 2 + k, y + 1, 3, 1);
+  },
+
+  /** Bread on the left, iron on the right, and a stack that draws. */
+  brick_furnace(ctx, x, y, t = 0, cold = false, opts = {}) {
+    if (!cold) smoke(ctx, x + 1, y - 34, t, true);
+    drawWork(ctx, cold ? 'brick_furnace_cold' : 'brick_furnace', x, y);
+    woodpile(ctx, x - 6, y + 2, cold ? 0 : (opts.logs ?? 3));
+    if (cold) return;
+    const f = Math.floor(t * 8);
+    for (const [dx, i] of [[-6, 0], [5, 1]]) {
+      px(ctx, ['#f08a2c', '#ffc25a', '#cf5308'][(f + i) % 3], x + dx + ((f + i) % 2), y - 5, 1, 1);
+      px(ctx, 'rgba(255, 194, 90, 0.22)', x + dx - 3, y + 2, 7, 1);
     }
   },
 };
@@ -662,6 +730,18 @@ export function drawBridgeDeck(ctx, img, frame, deck, drop = 0, t = 0) {
   const x = Math.round(deck.x), y = Math.round(deck.y);
 
   if (drop > 0) {
+    drawDeckShadow(ctx, frame, x, y, drop);
+    drawTrestle(ctx, frame, x, y, drop, t);
+  }
+  if (!img) {
+    px(ctx, INK, x - 10, y - 8, 20, 16);
+    px(ctx, '#a87a45', x - 9, y - 7, 18, 14);
+    return;
+  }
+  ctx.drawImage(img, frame * 32, 0, 32, 48, x - 16, y - 28, 32, 48);
+}
+
+function drawDeckShadow(ctx, frame, x, y, drop) {
     // Shadow cast on the water directly below, clipped to the hex top face.
     ctx.save();
     ctx.beginPath();
@@ -681,6 +761,10 @@ export function drawBridgeDeck(ctx, img, frame, deck, drop = 0, t = 0) {
     ctx.fill();
     ctx.restore();
 
+}
+
+/** The piles a deck stands on, braced, and the water going round their feet. */
+function drawTrestle(ctx, frame, x, y, drop, t = 0) {
     const piers = TRESTLE[frame] || TRESTLE[0];
     const [pA, pB] = piers;
     const footA = y + pA[1] + drop;
@@ -712,14 +796,6 @@ export function drawBridgeDeck(ctx, img, frame, deck, drop = 0, t = 0) {
       px(ctx, 'rgba(232, 244, 255, 0.55)', pxl - 2 - rip, foot, 2, 1);
       px(ctx, 'rgba(232, 244, 255, 0.45)', pxl + 1 + rip, foot + 1, 2, 1);
     }
-  }
-
-  if (!img) {
-    px(ctx, INK, x - 10, y - 8, 20, 16);
-    px(ctx, '#a87a45', x - 9, y - 7, 18, 14);
-    return;
-  }
-  ctx.drawImage(img, frame * 32, 0, 32, 48, x - 16, y - 28, 32, 48);
 }
 
 /**
@@ -727,11 +803,69 @@ export function drawBridgeDeck(ctx, img, frame, deck, drop = 0, t = 0) {
  * what the feature alone cannot say, e.g. `{ logs }` for a hearth's woodpile.
  */
 export function drawStructure(ctx, x, y, item, t = 0, feature = null, opts = {}) {
-  (DRAW[item] || DRAW.hearth)(ctx, x, y, t, !!feature?.cold, opts);
+  (DRAW[item] || DRAW.hut)(ctx, x, y, t, !!feature?.cold, opts);
   if (feature && feature.maxHp && feature.hp < feature.maxHp) {
     hpBar(ctx, x, y - 24, feature.hp / feature.maxHp, '#d9b45b');
   }
 }
+
+// -------------------------------------------------------------- the old places
+//
+// Seven things somebody built, or found, before you came. Each is painted as it
+// is and as it is once you have done something about it (tools/art/places.mjs);
+// here is only what moves on it. The mine and the cave are painted up the wall of
+// the hex behind them, which worldgen has made sure is a cliff.
+
+const breathe = (t, speed, lo, hi) => lo + (hi - lo) * (0.5 + 0.5 * Math.sin(t * speed));
+
+const PLACE = {
+  old_mine(ctx, x, y, t, done) {
+    drawWork(ctx, done ? 'mine_open' : 'old_mine', x, y);
+    if (!done) return;
+    // The lamp on its hook: light on the rock round it, on the post, and a little inside.
+    const g = breathe(t, 2.6, 0.10, 0.20) + (Math.floor(t * 9) % 7 === 0 ? 0.05 : 0);
+    for (const [r, k] of [[7, 0.6], [5, 0.8], [3, 1]]) disc(ctx, `rgba(255, 194, 90, ${(g * k).toFixed(3)})`, x - 11, y - 23, r);
+    px(ctx, Math.floor(t * 6) % 3 ? '#ffc25a' : '#fff0b8', x - 12, y - 24, 1, 1);
+  },
+  cold_forge(ctx, x, y, t, done) { if (done) DRAW.forge(ctx, x, y, t); else drawWork(ctx, 'cold_forge', x, y); },
+  old_tower(ctx, x, y, t, done) { if (done) DRAW.watchtower(ctx, x, y, t); else drawWork(ctx, 'old_tower', x, y); },
+  old_bridge(ctx, x, y, t, done) { if (!done) drawWork(ctx, 'old_bridge', x, y); },
+  // Nobody has read the marks for a long time. Once you have, the moss is off them.
+  standing_stones(ctx, x, y, t, done) { drawWork(ctx, done ? 'stones_read' : 'standing_stones', x, y); },
+  lost_garden(ctx, x, y, t, done) {
+    drawWork(ctx, done ? 'garden_kept' : 'lost_garden', x, y);
+    bees(ctx, x + 2, y - 17, t, 3, 8, 4);
+  },
+  bear_cave(ctx, x, y, t, done) {
+    drawWork(ctx, done ? 'cave_home' : 'bear_cave', x, y);
+    if (done) {
+      const g = breathe(t, 3.1, 0.06, 0.16);
+      disc(ctx, `rgba(240, 138, 44, ${g.toFixed(3)})`, x - 1, y - 17, 7); disc(ctx, `rgba(255, 194, 90, ${g.toFixed(3)})`, x - 1, y - 16, 4);
+      flame(ctx, x - 1, y - 14, t, 2);
+      smoke(ctx, x, y - 30, t);
+    } else if (t % 5.3 < 0.18) px(ctx, '#17121d', x - 1, y - 19, 5, 1);         // it blinks
+  },
+};
+
+/**
+ * One hex of the broken bridge: an end that still stands, or only the piles.
+ * @param near  the end on this hex is the one we are standing at; `far`, the other bank's
+ */
+export function drawBrokenBridge(ctx, edge, x, y, drop, { near = false, far = false }, t = 0) {
+  const frame = edge % 3;
+  // Which end of his picture faces back the way we came.
+  const [ex, ey] = EDGE_MID[edge], back = (frame === 0 ? ey : ex) > 0 ? 'a' : 'b', on = back === 'a' ? 'b' : 'a';
+  if (!near && !far) {
+    drawWork(ctx, 'bridge_pile', x, y + drop);
+    ripple(ctx, x - 7, y + drop + 2, t); ripple(ctx, x + 7, y + drop + 2, t + 0.5);
+    return;
+  }
+  if (drop > 0) drawTrestle(ctx, frame, x, y, drop, t);
+  if (near) drawWork(ctx, `deck_${frame}_${back}`, x, y);
+  if (far) drawWork(ctx, `deck_${frame}_${on}`, x, y);
+}
+
+export function drawPlace(ctx, x, y, id, t = 0, done = false) { PLACE[id]?.(ctx, x, y, t, done); }
 
 export function hpBar(ctx, x, y, frac, color = '#7ad15a') {
   const w = 12;

@@ -8,3 +8,5 @@ node_modules/
 /one.png
 /out.png
 /--verify
+
+/dist/

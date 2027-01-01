@@ -17,6 +17,7 @@ import { tileCenter, neighbors } from '../world/hexgrid.js';
 import { TERRAIN } from '../world/tileset.js';
 import { isKnown } from '../game/discovery.js';
 import { drawSprite } from './decor.js';
+import { drawWork, underLight } from './works.js';
 import { litImage } from './columns.js';
 import { nodesAt, rabbitMotion, beeOffset } from '../game/nodes.js';
 
@@ -296,6 +297,15 @@ function clay(ctx, x, y) {
   px(ctx, '#d39a70', x - 2, y - 3, 2, 1);
 }
 
+/** A wild nest in a stump, and what lives in it. */
+function nest(ctx, x, y, ready, t) {
+  drawWork(ctx, ready ? 'nest' : 'nest_bare', x, y);
+  for (let i = 0; i < (ready ? 4 : 2); i++) {
+    const a = t * (2.2 + i * 0.4) + i * 1.7;
+    px(ctx, i % 2 ? '#f2c14e' : '#482a20', x + Math.round(Math.cos(a) * 7), y - 7 + Math.round(Math.sin(a * 1.6) * 4), 1, 1);
+  }
+}
+
 function rabbit(ctx, x, y, m) {
   const f = m.facing || 1;
   const ry = y - m.hop;
@@ -373,7 +383,7 @@ function rim(ctx, x, y, w = 6) {
 }
 
 /** Things that never move: drawn once for each look, then stamped. */
-const STILL = new Set(['stone', 'branch', 'berries', 'clay', 'herb']);
+const STILL = new Set(['stone', 'branch', 'berries', 'clay', 'herb', 'beans', 'fallen', 'cache', 'cracked', 'snare']);
 const STAMP = 64, STAMP_X = 32, STAMP_Y = 40;
 const stamps = new WeakMap();   // sheet -> Map(key -> canvas)
 
@@ -419,6 +429,12 @@ function drawNodeLive(ctx, res, sheet, n, x, y, t, motion, grow = 1) {
     case 'flint': flint(ctx, x, y, t); break;
     case 'clay': clay(ctx, x, y); break;
     case 'game': rabbit(ctx, x, y, motion); break;
+    case 'beans': drawWork(ctx, n.ready ? 'beans' : 'beans_bare', x, y); break;
+    case 'fallen': drawWork(ctx, 'fallen', x, y); break;
+    case 'bees': nest(ctx, x, y, n.ready, t); break;
+    case 'cache': drawWork(ctx, 'cache', x, y); break;
+    case 'cracked': drawWork(ctx, n.variant ? 'cracked_ore' : 'cracked', x, y); break;
+    case 'snare': drawWork(ctx, n.variant ? 'snare_sprung' : 'snare', x, y); break;
     default: break;
   }
 }
@@ -447,19 +463,15 @@ export function drawColumnNodes(ctx, res, map, state, col, now, fx, mode = '') {
   const nodes = nodesFor(map, state, col, now, fx);
   if (!nodes.length) return;
   // Ground resources only appear on explored/known hexes.
-  if (!isKnown(state, col.q, col.r)) return;
+  // (A field, a snare and split rock are your own doing, and show wherever they are.)
+  const known = isKnown(state, col.q, col.r);
   const born = fx.found.get(`${col.q},${col.r}`);
   const grow = born != null ? Math.min(1, (now - born) / GROW_MS) : 1;
   const { cx, cy } = tileCenter(col.q, col.r, col.h);
-  if (col.feature?.type === 'field' && col.feature?.kind === 'herb' && col.feature.ripe) {
-    herb(ctx, Math.round(cx - 5), Math.round(cy - 1));
-    herb(ctx, Math.round(cx + 5), Math.round(cy - 1));
-    herb(ctx, Math.round(cx), Math.round(cy + 3));
-  }
   const sheet = litImage(res, 'decor', res.decor.image, col.h, mode);
   const items = [];
   for (const n of nodes) {
-    if (n.on || n.kind === 'tree' || n.kind === 'field') continue;
+    if (n.on || n.kind === 'tree' || n.kind === 'field' || (!known && n.kind !== 'snare' && n.kind !== 'cracked')) continue;
     const motion = n.kind === 'game' ? rabbitMotion(col, n.variant, t) : null;
     const dx = motion ? motion.dx : n.dx;
     const dy = motion ? motion.dy : n.dy;
@@ -468,24 +480,26 @@ export function drawColumnNodes(ctx, res, map, state, col, now, fx, mode = '') {
   }
   items.sort((a, b) => a.sortY - b.sortY);
 
-  for (const { n, motion, dx, dy } of items) {
-    const x = Math.round(cx + dx), y = Math.round(cy + dy);
-    const hot = sameNode(fx.hover, n);
-    if (hot && n.kind !== 'grain') rim(ctx, x, y + 1);
-    if (grow < 1) {
-      if (n.kind === 'grain') {
-        drawNode(ctx, res, sheet, n, x, y, t, motion, grow, fx.frozen);
+  underLight(res, col.h, () => {
+    for (const { n, motion, dx, dy } of items) {
+      const x = Math.round(cx + dx), y = Math.round(cy + dy);
+      const hot = sameNode(fx.hover, n);
+      if (hot && n.kind !== 'grain') rim(ctx, x, y + 1);
+      if (grow < 1) {
+        if (n.kind === 'grain') {
+          drawNode(ctx, res, sheet, n, x, y, t, motion, grow, fx.frozen);
+        } else {
+          const s = 0.25 + 0.75 * grow * (2 - grow);
+          ctx.save();
+          ctx.translate(x, y + 2); ctx.scale(s, s); ctx.translate(-x, -(y + 2));
+          drawNode(ctx, res, sheet, n, x, y, t, motion, 1, fx.frozen);
+          ctx.restore();
+        }
       } else {
-        const s = 0.25 + 0.75 * grow * (2 - grow);
-        ctx.save();
-        ctx.translate(x, y + 2); ctx.scale(s, s); ctx.translate(-x, -(y + 2));
-        drawNode(ctx, res, sheet, n, x, y, t, motion, 1, fx.frozen);
-        ctx.restore();
+        drawNode(ctx, res, sheet, n, x, y - (hot && n.kind !== 'grain' ? 1 : 0), t, motion, 1, fx.frozen);
       }
-    } else {
-      drawNode(ctx, res, sheet, n, x, y - (hot && n.kind !== 'grain' ? 1 : 0), t, motion, 1, fx.frozen);
     }
-  }
+  }, mode);
 }
 
 /** Campfire at the starting clearing: cold stones & charred logs, or crackling flame once lit. */

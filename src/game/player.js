@@ -156,6 +156,17 @@ export class Player {
     this.beginLeg();
   }
 
+  /** One step in a fight: the rules have already put you there, this only shows it. */
+  beatStep(from, to) {
+    this.seated = false;
+    this.path = [];
+    this.onArrive = null;
+    if (to.q !== from.q) { this.dir = 'side'; this.facing = to.q > from.q ? 1 : -1; } else this.dir = to.r < from.r ? 'up' : 'down';
+    const a = tileCenter(from.q, from.r, 0), b = tileCenter(to.q, to.r, 0);
+    this.dir6 = dirToward(b.cx - a.cx, b.cy - a.cy, this.dir6, 0);
+    this.leg = { from: { q: from.q, r: from.r }, to: { q: to.q, r: to.r }, t: 0, duration: 0.2, beat: true };
+  }
+
   stop() {
     this.path = [];
     this.leg = null;
@@ -192,11 +203,12 @@ export class Player {
     this.leg.t += dt / this.leg.duration;
 
     // Hand the depth sorter the tile the pawn visually belongs to.
-    if (this.leg.t >= 0.5) {
+    if (this.leg.t >= 0.5 && !this.leg.beat) {
       this.q = this.leg.to.q;
       this.r = this.leg.to.r;
     }
 
+    if (this.leg.beat) { if (this.leg.t >= 1) this.leg = null; return; }
     if (this.leg.t >= 1) {
       this.q = this.leg.to.q;
       this.r = this.leg.to.r;
@@ -226,7 +238,9 @@ export class Player {
     ctx.translate(ox - bx, oy - by);
     this.draw(ctx);
     ctx.restore();
-    const d = ctx.getImageData(px - slop, py - slop, slop * 2 + 1, slop * 2 + 1).data;
+    let d;
+    // With pictures from elsewhere nobody may look at the pixels: near enough the figure will do.
+    try { d = ctx.getImageData(px - slop, py - slop, slop * 2 + 1, slop * 2 + 1).data; } catch { return Math.abs(px - ox) <= 7 && py >= oy - 20 && py <= oy + 2; }
     for (let i = 3; i < d.length; i += 4) if (d[i] > 140) return true;
     return false;
   }

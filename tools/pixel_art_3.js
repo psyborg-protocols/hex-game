@@ -396,7 +396,7 @@ export const PART3 = {
     p.rect(10, 12, 5, 1, 's'); p.vline(14, 9, 4, 's');
     p.px(11, 10, 'd'); p.px(12, 11, 'd');
   },
-  woodworking: (p) => {
+  woodcrafting: (p) => {
     // a broadleaf tree over a stout trunk
     p.rect(6, 1, 4, 1, 'g');
     p.rect(4, 2, 8, 2, 'g');
@@ -424,7 +424,7 @@ export const PART3 = {
     p.rect(6, 9, 4, 4, 'r'); p.rect(6, 9, 3, 1, 'o'); p.px(9, 11, 'y');
     p.rect(3, 9, 2, 2, 'B'); p.px(3, 9, 'c');
   },
-  metalworking: (p) => {
+  forging: (p) => {
     // a glowing billet worked on the anvil, sparks flying
     p.rect(12, 1, 2, 1, 'y'); p.px(13, 2, 'o');
     p.px(2, 1, 'y'); p.px(3, 2, 'o');

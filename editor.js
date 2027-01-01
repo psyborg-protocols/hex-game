@@ -2,8 +2,9 @@
 //
 // It shares the game's lattice, tileset and column renderer rather than keeping
 // its own copies, so what you author here is exactly what the game draws: same
-// hex geometry, same autotile fallbacks, same cliff faces. Maps round-trip
-// through the same format the generator writes.
+// hex geometry, same autotile fallbacks, same cliff faces, same buildings. Maps
+// round-trip through the same format the generator writes, and it opens a saved
+// game too, to see its map.
 //
 // Controls
 //   left drag           paint the selected terrain
@@ -12,25 +13,26 @@
 //   middle drag / alt  pan
 //   wheel               zoom, whole steps only
 //
-// Test pieces (src/game/playtest.js): pick one and left-click to drop it in,
+// Pieces (src/game/playtest.js): pick one and left-click to put it down,
 // right-click to take pieces away. "Play test" opens the game on this map.
 
 import { loadTileset, TERRAIN, variantFor } from './src/world/tileset.js';
 import { drawColumn } from './src/render/columns.js';
 import { WorldMap } from './src/world/mapformat.js';
 import { pixelScale } from './src/core/camera.js';
-import { resolveAutotiles } from './src/world/worldgen.js';
-import {
-  GEOM, tileCenter, columnBaseY, pickHex, traceTopFace, neighbors,
-} from './src/world/hexgrid.js';
+import { generateWorld, resolveAutotiles } from './src/world/worldgen.js';
+import { GEOM, tileCenter, columnBaseY, pickHex, traceTopFace, neighbors } from './src/world/hexgrid.js';
 import { loadDecor, drawColumnDecor } from './src/render/decor.js';
-import { drawStructure, drawVillage, drawCamp } from './src/render/structures.js';
-import { drawFigure, drawDog } from './src/render/units.js';
+import { loadWorks } from './src/render/works.js';
+import { makeMasks } from './src/render/masks.js';
+import { drawUnit } from './src/render/units.js';
 import { drawPawn } from './src/render/player_sprite.js';
 import { drawLootPile } from './src/render/loot.js';
-import {
-  PIECES, pieceById, placePiece, removePiece, emptyPieces, START_TIMES, PLAYTEST_KEY, playtestData,
-} from './src/game/playtest.js';
+import { buildFeatures } from './src/view/scene.js';
+import { createState } from './src/game/state.js';
+import { KINDS } from './src/game/raiders.js';
+import { fromText } from './src/game/save.js';
+import { PIECES, placePiece, removePiece, emptyPieces, START_TIMES, PLAYTEST_KEY, playtestData } from './src/game/playtest.js';
 
 const canvas = document.getElementById('view');
 const ctx = canvas.getContext('2d');
@@ -46,7 +48,9 @@ let selected = 'grass';
 /** A test piece to drop in, or null while painting terrain. */
 let piece = null;
 let pieces = emptyPieces();
-const setup = { start: 'morning', gold: 10, free: false };
+const setup = { start: 'morning', gold: 10, level: 0, free: false };
+/** What the features look like: rebuilt whenever something is put down or taken away. */
+let features = new Map();
 let hover = null;
 
 // ---------------------------------------------------------------- palette
@@ -88,26 +92,35 @@ function markSelected() {
   }
 }
 
-/** A piece's own look, for its button. */
-function drawPieceIcon(ctx, p, t = 0) {
-  const x = 16, y = 22;
-  if (p.id === 'player') drawPawn(ctx, x, y + 2, 1, false, { t, equipped: { cloak: true, color: 'crimson' } });
-  else if (p.unit) drawFigure(ctx, x, y + 2, p.unit, 1, t);
-  else if (p.dog) drawDog(ctx, x, y + 2, { facing: 1, t, stance: 'idle', wild: true, hostile: p.dog.hostile });
-  else if (p.structure) drawStructure(ctx, x, y, p.structure, t);
-  else if (p.field) { ctx.fillStyle = '#c9a44a'; ctx.fillRect(6, 16, 20, 9); ctx.fillStyle = '#7a9a3a'; for (let i = 0; i < 5; i++) ctx.fillRect(8 + i * 4, 13, 2, 9); }
-  else if (p.village) drawVillage(ctx, x, y, t, 'farmers');
-  else if (p.camp) drawCamp(ctx, x, y, t, { boss: p.camp.boss });
-  else if (p.trees) { ctx.fillStyle = p.trees === 'pine' ? '#2f5d3a' : '#4f7a3a'; ctx.beginPath(); ctx.arc(16, 12, 8, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#5e3a22'; ctx.fillRect(15, 18, 3, 8); }
-  else if (p.ore) drawOre(ctx, x, y);
-  else if (p.loot) drawLootPile(ctx, x, y - 4, t);
-  else if (p.remove) { ctx.strokeStyle = '#e05a5a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(9, 9); ctx.lineTo(23, 23); ctx.moveTo(23, 9); ctx.lineTo(9, 23); ctx.stroke(); }
+/** A piece's own look, for its button: put down on a scrap of ground, and drawn as the game would. */
+function drawPieceIcon(ctx, p) {
+  const scrap = new WorldMap({ name: 'scrap' }), x = 20, y = 30;
+  scrap.spawn = { q: 99, r: 99 };     // no old campfire under everything
+  scrap.place(0, 0, p.structure === 'net_set' ? 'water' : 'grass', 0);
+  if (p.structure === 'ladder') scrap.place(0, -1, 'grass', 3);
+  const own = emptyPieces();
+  if (p.remove) { ctx.strokeStyle = '#e05a5a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(12, 12); ctx.lineTo(28, 28); ctx.moveTo(28, 12); ctx.lineTo(12, 28); ctx.stroke(); return; }
+  if (p.id === 'player') { drawPawn(ctx, x, y, 1, false, { t: 0, equipped: { cloak: true, color: 'crimson' } }); return; }
+  placePiece(scrap, own, p.id, 0, 0);
+  const { cx, cy } = tileCenter(0, 0, 0);
+  ctx.save();
+  ctx.translate(x - Math.round(cx), y - Math.round(cy));
+  if (p.structure === 'ladder') ctx.translate(0, 4);
+  else if (p.trees || p.field || p.ore || p.village || p.camp) { resolveAutotiles(scrap, res.resolvers); const c = scrap.get(0, 0); drawColumn(ctx, res, c); drawColumnDecor(ctx, res, c); }
+  for (const f of featuresOf(scrap)) f.draw(ctx, cx, cy);
+  for (const u of [...own.units, ...own.animals]) drawUnit(ctx, scrap, asUnit(u), 0);
+  if (own.drops.length) drawLootPile(ctx, cx, cy, 0);
+  ctx.restore();
 }
+const asUnit = u => ({ hp: 1, maxHp: 1, facing: 1, faction: u.kind === 'militia' ? 'ally' : KINDS[u.kind].beast ? 'beast' : 'raider', ...u });
 
-function drawOre(ctx, x, y) {
-  ctx.fillStyle = '#1b1420'; ctx.fillRect(x - 4, y - 4, 9, 6);
-  ctx.fillStyle = '#c9a227'; ctx.fillRect(x - 3, y - 3, 3, 2); ctx.fillRect(x + 1, y - 1, 3, 2);
-  ctx.fillStyle = '#f0dc8a'; ctx.fillRect(x - 3, y - 3, 1, 1);
+/** Everything that stands on a map, as the game draws it. */
+function featuresOf(m) {
+  return buildFeatures({ map: m, state: createState(), fx: {}, res, hover: null, placing: null, village: null });
+}
+function rebuild() {
+  features = new Map();
+  for (const f of featuresOf(map)) { const k = `${f.q},${f.r}`; if (!features.has(k)) features.set(k, []); features.get(k).push(f); }
 }
 
 function buildPieces() {
@@ -132,8 +145,8 @@ function buildPieces() {
     el.dataset.piece = p.id;
     el.title = p.note ? `${p.name}: ${p.note}` : p.name;
     const icon = document.createElement('canvas');
-    icon.width = 32;
-    icon.height = 32;
+    icon.width = 40;
+    icon.height = 40;
     const ictx = icon.getContext('2d');
     ictx.imageSmoothingEnabled = false;
     try { drawPieceIcon(ictx, p); } catch (err) { console.warn('icon', p.id, err); }
@@ -151,6 +164,9 @@ function buildSetup() {
   const gold = document.getElementById('setup-gold');
   gold.value = setup.gold;
   gold.addEventListener('change', () => { setup.gold = Math.max(0, Math.floor(+gold.value || 0)); });
+  const level = document.getElementById('setup-level');
+  level.value = setup.level;
+  level.addEventListener('change', () => { setup.level = Math.max(0, Math.min(5, Math.floor(+level.value || 0))); });
   const free = document.getElementById('setup-free');
   free.checked = setup.free;
   free.addEventListener('change', () => { setup.free = free.checked; });
@@ -169,7 +185,7 @@ function playTest() {
     alert(`Could not hand the map to the game: ${err.message}`);
     return;
   }
-  window.open('index.html?playtest=1&nosave=1', '_blank');
+  window.open('index.html?playtest=1', '_blank');
 }
 
 // ------------------------------------------------------------------ edits
@@ -259,32 +275,20 @@ function render() {
   // Back to front, exactly as the game does it.
   const columns = [...map].sort((a, b) =>
     (columnBaseY(a.q, a.r) - columnBaseY(b.q, b.r)) || (a.q - b.q));
-  const t = performance.now() / 1000;
-  const onHex = list => new Map(list.map(x => [`${x.q},${x.r}`, x]));
-  const units = onHex(pieces.units);
-  const dogs = onHex(pieces.dogs);
-  const drops = onHex(pieces.drops);
+  const at = performance.now(), t = at / 1000;
+  const on = new Map();
+  for (const u of [...pieces.units, ...pieces.animals]) on.set(`${u.q},${u.r}`, u);
+  const drops = new Set(pieces.drops.map(d => `${d.q},${d.r}`));
   for (const col of columns) {
     drawColumn(ctx, res, col);
+    drawColumnDecor(ctx, res, col);
     const { cx, cy } = tileCenter(col.q, col.r, Math.max(0, col.h));
-    const x = Math.round(cx), y = Math.round(cy);
-    const f = col.feature;
-    if (f?.type === 'trees') drawColumnDecor(ctx, res, col);
-    else if (f?.type === 'structure') drawStructure(ctx, x, y, f.item, t, f);
-    else if (f?.type === 'village') drawVillage(ctx, x, y, t, f.kind);
-    else if (f?.type === 'camp') drawCamp(ctx, x, y, t, f);
-    else if (f?.type === 'ore') drawOre(ctx, x, y);
-    const k = `${col.q},${col.r}`;
+    const x = Math.round(cx), y = Math.round(cy), k = `${col.q},${col.r}`;
+    for (const f of features.get(k) || []) f.draw(ctx, cx, cy);
     if (drops.has(k)) drawLootPile(ctx, x, y, t);
-    if (dogs.has(k)) drawDog(ctx, x, y, { facing: 1, t, stance: 'idle', wild: true, hostile: dogs.get(k).hostile });
-    if (units.has(k)) {
-      const u = units.get(k);
-      drawFigure(ctx, x, y, u.kind, 1, t);
-      if (u.raiding) { ctx.fillStyle = '#e05a5a'; ctx.fillRect(x + 4, y - 16, 2, 2); }
-    }
-    if (map.spawn && map.spawn.q === col.q && map.spawn.r === col.r) {
-      drawPawn(ctx, x, y, 1, false, { t, equipped: { cloak: true, color: 'crimson' } });
-    }
+    const u = on.get(k);
+    if (u) { drawUnit(ctx, map, asUnit(u), at); if (u.raiding) { ctx.fillStyle = '#e05a5a'; ctx.fillRect(x + 4, y - 20, 2, 2); } }
+    if (map.spawn && map.spawn.q === col.q && map.spawn.r === col.r) drawPawn(ctx, x, y, 1, false, { t, equipped: { cloak: true, color: 'crimson' } });
   }
 
   if (hover) {
@@ -303,8 +307,8 @@ function render() {
   if (info) {
     const what = hover && [
       map.get(hover.q, hover.r)?.feature?.name || map.get(hover.q, hover.r)?.feature?.type,
-      ...['units', 'dogs', 'drops'].map(key => pieces[key].find(x => x.q === hover.q && x.r === hover.r))
-        .filter(Boolean).map(x => x.kind || (x.gold != null ? 'loot' : 'wild dog')),
+      ...['units', 'animals', 'drops'].map(key => pieces[key].find(x => x.q === hover.q && x.r === hover.r))
+        .filter(Boolean).map(x => (x.kind ? KINDS[x.kind].name.toLowerCase() : 'loot')),
     ].filter(Boolean).join(', ');
     info.textContent = hover
       ? `${hover.q}, ${hover.r} · height ${Math.max(0, hover.h)} · ${map.terrainAt(hover.q, hover.r) || 'empty'}${what ? ` · ${what}` : ''}`
@@ -341,6 +345,10 @@ function applyStroke(hex, e) {
   const key = `${hex.q},${hex.r}`;
   if (input.lastHex === key) return;
   input.lastHex = key;
+  stroke(hex, e);
+  rebuild();
+}
+function stroke(hex, e) {
   if (piece) {
     if (input.erasing) removePiece(map, pieces, hex.q, hex.r);
     else if (placePiece(map, pieces, piece, hex.q, hex.r)) retileAround(hex.q, hex.r);
@@ -403,6 +411,7 @@ function setupInput() {
     URL.revokeObjectURL(a.href);
   });
 
+  document.getElementById('btn-grow').addEventListener('click', grow);
   document.getElementById('btn-load').addEventListener('click', () =>
     document.getElementById('file-load').click());
 
@@ -411,30 +420,64 @@ function setupInput() {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = ev => {
-      const data = JSON.parse(ev.target.result);
-      map = WorldMap.fromJSON(data);
-      resolveAutotiles(map, res.resolvers);
-      pieces = { ...emptyPieces(), ...(data.pieces || {}) };
-      if (data.setup) Object.assign(setup, data.setup);
-      const { minQ, minR } = map.extent();
-      view.x = minQ * GEOM.stepX - 40;
-      view.y = minR * GEOM.stepY - 40;
+      try { open(ev.target.result); } catch (err) { alert(`That file can't be opened as a map: ${err.message}`); }
     };
     reader.readAsText(file);
     e.target.value = '';
   });
 }
 
+// ------------------------------------------------------------------ files
+
+/** A map this editor saved, or the map of a saved game with its raiders and beasts where they stood. */
+function open(text) {
+  const data = JSON.parse(text);
+  if (data.state) {
+    const kept = fromText(text);
+    if (!kept) throw new Error('it was saved by another version');
+    map = kept.map;
+    map.spawn = { q: kept.player.q, r: kept.player.r };
+    pieces = {
+      units: kept.state.units.map(u => ({ kind: u.kind === 'bandit' ? 'raider' : u.kind, q: u.q, r: u.r, ...(u.mode === 'raid' ? { raiding: true } : {}) })).filter(u => map.get(u.q, u.r)?.feature?.type !== 'camp'),
+      animals: kept.state.animals.map(a => ({ kind: a.kind, q: a.q, r: a.r })),
+      drops: (kept.state.drops || []).map(d => ({ q: d.q, r: d.r, gold: d.gold, items: d.items })),
+    };
+    // The guards at a camp come with the camp.
+    const camps = [...map].filter(c => c.feature?.type === 'camp' && !c.feature.burned);
+    pieces.units = pieces.units.filter(u => u.raiding || u.kind === 'militia' || !camps.some(c => Math.abs(c.q - u.q) < 3 && Math.abs(c.r - u.r) < 3));
+  } else {
+    map = WorldMap.fromJSON(data);
+    pieces = { ...emptyPieces(), ...(data.pieces || {}) };
+    if (data.setup) Object.assign(setup, data.setup);
+    buildSetup();
+  }
+  resolveAutotiles(map, res.resolvers);
+  rebuild();
+  lookAt(map.spawn);
+}
+function lookAt({ q, r }) {
+  const { cx, cy } = tileCenter(q, r, Math.max(0, map.heightAt(q, r)));
+  view.x = cx - canvas.width / view.scale / 2;
+  view.y = cy - canvas.height / view.scale / 2;
+}
+/** A whole world, as the game would make it, to change as you like. */
+function grow() {
+  const seed = prompt('A word to grow the world from. The same word gives the same world.', Math.random().toString(36).slice(2, 7));
+  if (!seed) return;
+  map = generateWorld({ seed, resolvers: res.resolvers });
+  map.name = seed;
+  for (const col of map) if (col.feature?.type === 'ore') col.feature.known = true;
+  pieces = emptyPieces();
+  rebuild();
+  lookAt(map.spawn);
+}
+
 // ------------------------------------------------------------------- boot
 
 async function init() {
-  const [tileset, decor] = await Promise.all([loadTileset(), loadDecor().catch(() => null)]);
-  res = {
-    images: tileset.images,
-    resolvers: tileset.resolvers,
-    index: tileset.index,
-    decor,
-  };
+  const [tileset, decor] = await Promise.all([loadTileset(), loadDecor(), loadWorks()]);
+  res = { images: tileset.images, resolvers: tileset.resolvers, index: tileset.index, decor };
+  res.masks = makeMasks(res);
 
   // Start with a small patch so there is something to paint onto.
   const startW = 10;
@@ -446,6 +489,7 @@ async function init() {
   buildSetup();
   // The Wanderer starts in the middle of the patch.
   map.spawn = { q: Math.floor(startW / 2), r: Math.floor(startD / 2) };
+  rebuild();
   resize();
   // Open looking at the patch rather than at empty space beside it.
   view.x = (startW * GEOM.stepX - canvas.width / view.scale) / 2;
@@ -454,7 +498,7 @@ async function init() {
   setupInput();
   requestAnimationFrame(render);
 
-  window.editor = { get map() { return map; }, get pieces() { return pieces; }, setup, view, res };
+  window.editor = { get map() { return map; }, get pieces() { return pieces; }, setup, view, res, open };
 }
 
 init().catch(err => {

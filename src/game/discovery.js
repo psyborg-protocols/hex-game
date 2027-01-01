@@ -1,43 +1,63 @@
 // discovery.js
-// What the world keeps from you until you go and look.
+// What the world keeps from you until you go and look, and then look again.
 //
-// Some harvests are plain from a distance: trees, a cliff to quarry, reeds along
-// a bank. The rest are hidden. Berries, herbs, flint, clay and fish are only on
-// *some* of the ground they could be on, and you do not know which until you
-// have explored the hex (stood on it a few seconds) or a village you traded with
-// told you about the country around it.
+// Some things are plain from a distance: trees, a cliff, reeds along a bank. The
+// rest are hidden. Every hex has its own store of finds, up to a cap set by its
+// ground, and each is hidden more or less well. A look at a hex shows whatever is
+// hidden less deep than you can see. How deep you can see is the point:
 //
-// Exploring also finds places. Most hexes are just ground, but a summit, a cliff
-// edge, the heart of a wood or a spit of land in the lake can be *scenic*, at one
-// of three tiers. That is where Mind xp comes from: scenic finds and milestones,
-// in spurts, rather than a trickle per hex.
+//   a first look, whatever your Mind        about a third of what is there
+//   Read the Land (Homesteading 1)          a little more, and a tenth more again
+//                                           for every level of Mind from then on
+//   coming back on another day              a little more each time, by luck
+//   from high ground                        half as deep, but everything below you
+//
+// So a hex is never quite finished with, and the same ground pays again when you
+// come back knowing more.
 //
 // Everything here is decided by the world seed and the coordinates, never by a
-// stateful RNG. A hex has the same resources and the same scenery whenever you
-// look at it, and nothing extra has to be saved with the map.
+// stateful RNG. A hex has the same finds and the same scenery whenever you look.
 
 import { xmur3, hash2 } from '../core/rng.js';
 import { neighbors, distance, toAxial } from '../world/hexgrid.js';
 import { TERRAIN } from '../world/tileset.js';
-import { harvestSpec, availableHarvests } from './harvests.js';
+import { harvestSpec, availableHarvests, waterside } from './harvests.js';
 import { hasNode, NODE_HARVESTS, takenGround } from './nodes.js';
-import { levelOf } from './skills.js';
-import { createMindState } from './state.js';
+import { levelOf, readsLand, readsRock } from './skills.js';
+import { createMindState, dayOf } from './state.js';
+import { TUNING as T } from './tuning.js';
 
-/**
- * The hidden harvests, and the share of their ground that actually has them.
- * Food is commonest so an early game is never starved by bad luck.
- */
+/** The hidden harvests, for icons and words. */
 export const HIDDEN = {
-  forage: { chance: 0.14, icon: 'berries' },
-  gather_grain: { chance: 0.28, icon: 'grain', label: 'Tall Grass' },
-  find_herb: { chance: 0.08, icon: 'herb' },
-  gather_flint: { chance: 0.5, icon: 'flint' },
-  dig_clay: { chance: 0.36, icon: 'clay' },
-  fish: { chance: 0.40, icon: 'fish' },
+  forage: { icon: 'berries', label: 'berries' },
+  gather_grain: { icon: 'grain', label: 'wild grain' },
+  gather_beans: { icon: 'beans', label: 'wild beans' },
+  find_herb: { icon: 'herb', label: 'herbs' },
+  gather_flint: { icon: 'flint', label: 'flint' },
+  dig_clay: { icon: 'clay', label: 'clay' },
+  fish: { icon: 'fish', label: 'fish' },
+  take_log: { icon: 'log', label: 'a fallen log' },
+  take_honey: { icon: 'honey', label: 'wild bees' },
+  open_cache: { icon: 'chest', label: 'something buried' },
 };
-
 export const isHidden = id => id in HIDDEN;
+
+/** How many finds a kind of ground can hold, and what they are likely to be. */
+const STORE = {
+  meadow:       [3, { gather_grain: 4, forage: 2, find_herb: 1.5, gather_beans: 1, none: 1 }],
+  grass:        [2, { gather_grain: 2, forage: 2, gather_beans: 0.5, none: 3 }],
+  steppes:      [2, { gather_flint: 1.6, gather_grain: 1, forage: 0.8, none: 2 }],
+  stony:        [3, { gather_flint: 4, find_herb: 0.6, none: 2 }],
+  oak_wood:     [3, { forage: 3, take_log: 2.4, find_herb: 1.6, gather_beans: 1, take_honey: 0.6, none: 1 }],
+  forest_floor: [2, { forage: 2, take_log: 1.6, find_herb: 1, gather_beans: 1, none: 2 }],
+  pine_wood:    [3, { take_log: 3, forage: 1, find_herb: 1, take_honey: 0.4, none: 2 }],
+  pine_floor:   [2, { take_log: 2, forage: 1, find_herb: 1, none: 2 }],
+};
+/** And what a shore adds to it. */
+const SHORE = [2, { dig_clay: 3, fish: 3.4, gather_flint: 0.8, none: 1.4 }];
+
+/** The chance a hex keeps something buried deep. */
+const CACHE_CHANCE = 0.035;
 
 /** How far a village's knowledge of the land reaches, once you trade there. */
 export const TRADE_REVEAL_RADIUS = 4;
@@ -60,7 +80,7 @@ export const isExplored = (state, q, r) => key(q, r) in (state.mind?.explored ||
 export const isKnown = (state, q, r) => !!state.mind?.known?.[key(q, r)];
 export const isMeditated = (state, q, r) => !!state.mind?.meditated?.[key(q, r)];
 
-// ------------------------------------------------------------ the resources
+// ------------------------------------------------------------ the finds
 
 /** A stable 0..1 roll for (world, hex, purpose). */
 function roll(map, q, r, salt) {
@@ -76,47 +96,134 @@ function seedSalt(map) {
 }
 
 /**
- * The hidden harvests this hex has, whether or not anyone knows yet. Terrain
- * still decides first: flint is never in a meadow, however lucky the roll.
+ * What this world is short of, and what it has plenty of. Two kinds of find are
+ * scarce and one is not, by the seed: a world with hardly any clay wants another
+ * road to a furnace than one with a bank of it behind the camp.
  */
-export function resourcesAt(map, col) {
-  if (!col) return [];
-  // A road, a farm, a building, the water itself: nothing hidden there to find,
-  // or it could never be gathered. (Clay and fish are found on the bank.)
-  if (takenGround(col) || isWaterCol(col)) return [];
-  // Cached because the eye view asks for every known hex every frame. Keyed on
-  // the terrain too, since felling a wood can change what grows there.
+const traitCache = new WeakMap();
+export function worldTraits(map) {
+  let t = traitCache.get(map);
+  if (t) return t;
+  const kinds = ['find_herb', 'dig_clay', 'gather_flint', 'fish', 'gather_grain', 'gather_beans', 'take_log'];
+  const order = kinds.map((id, i) => [roll(map, i * 7 + 1, i * 13 + 5, 'trait'), id]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  t = { scarce: order.slice(0, 2), plenty: order[order.length - 1] };
+  traitCache.set(map, t);
+  return t;
+}
+
+const weigh = (map, table) => {
+  const { scarce, plenty } = worldTraits(map);
+  return Object.entries(table).map(([id, w]) => [id, w * (scarce.includes(id) ? T.scarce : id === plenty ? T.plenty : 1)]);
+};
+
+/** What must turn up within a short walk of where you wake, or there is no opening. */
+const OPENING = [['forage', 4, 3], ['gather_flint', 6, 2], ['gather_grain', 6, 1], ['take_log', 7, 1]];
+const openingCache = new WeakMap();
+function openingFinds(map) {
+  let sure = openingCache.get(map);
+  if (sure) return sure;
+  sure = new Map();
+  openingCache.set(map, sure);
+  if (!map.spawn) return sure;
+  const near = [...map].filter(c => {
+    const d = distance(c.q, c.r, map.spawn.q, map.spawn.r);
+    return d >= 1 && d <= 7 && !isWaterCol(c) && !takenGround(c);
+  }).sort((a, b) => roll(map, a.q, a.r, 'opening') - roll(map, b.q, b.r, 'opening'));
+  for (const [id, within, n] of OPENING) {
+    let left = n;
+    const fits = c => (STORE[c.terrain]?.[1]?.[id] || 0) > 0;
+    for (const strict of [true, false]) {
+      for (const c of near) {
+        if (left <= 0) break;
+        if (distance(c.q, c.r, map.spawn.q, map.spawn.r) > within || (strict && !fits(c))) continue;
+        const k = key(c.q, c.r);
+        if (sure.has(k)) continue;
+        sure.set(k, id);
+        left--;
+      }
+    }
+  }
+  return sure;
+}
+
+/**
+ * Everything a hex is keeping, found or not.
+ * @returns {Array<{id:string, depth:number}>} `depth` 0..1: how well it is hidden.
+ */
+export function findsAt(map, col) {
+  if (!col || takenGround(col) || isWaterCol(col)) return [];
   const cache = (resourceCache.get(map) || resourceCache.set(map, new Map()).get(map));
   const k = `${col.q},${col.r},${col.terrain},${col.h}`;
   const hit = cache.get(k);
   if (hit) return hit;
 
   const out = [];
-  // Keep the starting campsite around your campfire clear of resources.
   const home = !!map.spawn && map.spawn.q === col.q && map.spawn.r === col.r;
-  if (home) {
-    cache.set(k, out);
-    return out;
-  }
-  const nearHome = !!map.spawn && distance(col.q, col.r, map.spawn.q, map.spawn.r) <= 7;
-  for (const [id, h] of Object.entries(HIDDEN)) {
-    if (!harvestSpec(id).where(col, map)) continue;
-    let chance = h.chance;
-    if (id === 'forage') chance = col.terrain === 'grass' || col.terrain === 'steppes' ? 0.09 : 0.16;
-    else if (id === 'gather_flint') chance = col.h >= 8 ? 0.78 : col.h >= 6 ? 0.28 : (nearHome ? 0.25 : 0.12);
-    else if (id === 'find_herb') {
-      if (col.terrain === 'meadow' || col.terrain === 'grass' || col.terrain === 'steppes') {
-        chance = out.includes('gather_grain') ? 0.22 : (col.h >= 7 ? 0.18 : 0);
-      } else {
-        chance = col.h >= 7 ? 0.22 : 0.06;
+  if (!home) {
+    const add = (id, depth) => {
+      const have = out.find(f => f.id === id);
+      if (have) have.depth = Math.min(have.depth, depth);
+      else out.push({ id, depth });
+    };
+    const draw = ([slots, table], salt) => {
+      const weights = weigh(map, table);
+      const total = weights.reduce((s, [, w]) => s + w, 0);
+      for (let i = 0; i < slots; i++) {
+        let x = roll(map, col.q, col.r, `${salt}${i}`) * total;
+        const pick = weights.find(([, w]) => (x -= w) < 0)?.[0] || 'none';
+        if (pick !== 'none') add(pick, roll(map, col.q, col.r, `${salt}d${i}`));
       }
-    }
-    if (roll(map, col.q, col.r, `res:${id}`) < chance) out.push(id);
+    };
+    if (STORE[col.terrain]) draw(STORE[col.terrain], 'find');
+    if (waterside(col, map)) draw(SHORE, 'shore');
+    if (roll(map, col.q, col.r, 'cache') < CACHE_CHANCE) add('open_cache', 0.55 + 0.45 * roll(map, col.q, col.r, 'cached'));
+    const sure = openingFinds(map).get(key(col.q, col.r));
+    if (sure) add(sure, 0.1);
   }
   cache.set(k, out);
   return out;
 }
 const resourceCache = new WeakMap();
+
+/** How deep one look goes, for this player. */
+export function lookDepth(state) {
+  const base = T.look + (readsLand(state) ? T.readLand + T.lookPerMind * levelOf(state, 'mind') : 0);
+  return Math.min(T.lookMost, base);
+}
+
+/** The finds you know of on a hex: the ids, whatever state they are in. */
+export function resourcesAt(map, col, state = null) {
+  const depth = state ? (state.mind?.known?.[key(col.q, col.r)] || 0) : 1;
+  return findsAt(map, col).filter(f => f.depth <= depth).map(f => f.id);
+}
+
+/**
+ * Look at a hex with your own eyes. A first look, or a second on another day.
+ * @returns {null | {fresh:string[]}} what this look turned up; null if you have
+ *          already looked today.
+ */
+export function lookAt(map, state, col, { strength = 1, own = true } = {}) {
+  const mind = ensureMind(state);
+  const k = key(col.q, col.r);
+  const day = dayOf(state).day;
+  const was = mind.known[k] || 0;
+  if (own) {
+    if (mind.lookedOn[k] === day) return null;
+    const again = mind.lookedOn[k] != null;
+    mind.lookedOn[k] = day;
+    mind.known[k] = Math.min(1, Math.max(was, lookDepth(state)) + (again ? T.again : 0));
+  } else {
+    mind.known[k] = Math.max(was, lookDepth(state) * strength);
+  }
+  const now = mind.known[k];
+  return { fresh: findsAt(map, col).filter(f => f.depth <= now && f.depth > was).map(f => f.id) };
+}
+
+/** Would another look here, today, show you anything you have not seen? (For the bot and the tests.) */
+export function moreToFind(map, state, col) {
+  const now = state.mind?.known?.[key(col.q, col.r)] || 0;
+  return findsAt(map, col).some(f => f.depth > now);
+}
 
 /**
  * Harvests the player can see here: the obvious ones, plus the hidden ones only
@@ -126,9 +233,7 @@ const resourceCache = new WeakMap();
 export function harvestsHere(map, state, at) {
   const col = map.get(at.q, at.r);
   if (!col) return [];
-  if (map.spawn && col.q === map.spawn.q && col.r === map.spawn.r) return [];
-  const known = isKnown(state, col.q, col.r);
-  const present = known ? new Set(resourcesAt(map, col)) : new Set();
+  const present = new Set(resourcesAt(map, col, state));
   return availableHarvests(map, state, at)
     .filter(h => !isHidden(h.spec.id) || present.has(h.spec.id))
     // And what is taken off the ground has to be on the ground: a rock, a
@@ -136,7 +241,7 @@ export function harvestsHere(map, state, at) {
     .filter(h => !NODE_HARVESTS.has(h.spec.id) || !h.ok || hasNode(map, state, col, h.spec.id));
 }
 
-/** Mark every hex within `radius` of (q, r) as known and explored. Returns newly revealed hexes. */
+/** Told about the country round a place: half a look at every hex within `radius`. */
 export function revealAround(map, state, q, r, radius) {
   const mind = ensureMind(state);
   const fresh = [];
@@ -144,11 +249,9 @@ export function revealAround(map, state, q, r, radius) {
     if (distance(col.q, col.r, q, r) > radius) continue;
     const k = key(col.q, col.r);
     const wasKnown = !!mind.known[k];
-    const wasExplored = k in mind.explored;
-    mind.known[k] = 1;
-    if (!wasExplored) mind.explored[k] = scenicOf(map, col).tier;
+    lookAt(map, state, col, { strength: T.highGround, own: false });
     checkOreSign(map, state, col);
-    if (!wasKnown || !wasExplored) fresh.push(col);
+    if (!wasKnown) fresh.push(col);
   }
   return fresh;
 }
@@ -160,9 +263,9 @@ export const MEDITATION_SECONDS = 3.2;
 
 export const TIERS = [
   { id: 'common', name: 'Common', xp: 0, meditateXp: 0, seconds: EXPLORE_SECONDS },
-  { id: 'copper', name: 'Quiet', xp: 0, meditateXp: 7, seconds: EXPLORE_SECONDS },
-  { id: 'silver', name: 'Serene', xp: 0, meditateXp: 13, seconds: EXPLORE_SECONDS },
-  { id: 'gold', name: 'Sublime', xp: 0, meditateXp: 24, seconds: EXPLORE_SECONDS },
+  { id: 'copper', name: 'Quiet', xp: 0, meditateXp: 4, seconds: EXPLORE_SECONDS },
+  { id: 'silver', name: 'Serene', xp: 0, meditateXp: 7, seconds: EXPLORE_SECONDS },
+  { id: 'gold', name: 'Sublime', xp: 0, meditateXp: 12, seconds: EXPLORE_SECONDS },
 ];
 
 const WOODED = new Set(['oak_wood', 'pine_wood']);
@@ -352,7 +455,7 @@ function hasLineOfSight(map, origin, target) {
 
 /** Record an ore trace on `col` if the player has Lore (Mind 3) and an unknown vein is near. */
 export function checkOreSign(map, state, col) {
-  if (!col || levelOf(state, 'mind') < 3) return false;
+  if (!col || !readsRock(state)) return false;
   const mind = ensureMind(state);
   const k = key(col.q, col.r);
   if (mind.oreSigns[k]) return false;
@@ -370,7 +473,8 @@ export function checkOreSign(map, state, col) {
 export function revealVistaFrom(map, state, col) {
   if (!col) return [];
   const mind = ensureMind(state);
-  const radius = exploreRadius(map, col);
+  const far = levelOf(state, 'mind') >= 4 ? 1.35 : 1;      // a practised eye
+  const radius = Math.round(exploreRadius(map, col) * far);
   const isSummit = col === factsOf(map).summit;
   const revealed = [];
   if (radius > 0) {
@@ -379,13 +483,11 @@ export function revealVistaFrom(map, state, col) {
       if (c === col || d > radius) continue;
       const drop = col.h - c.h;
       if (drop < 3) continue;
-      if (!isSummit && d > sightForDrop(drop)) continue;
+      if (!isSummit && d > sightForDrop(drop) * far) continue;
       if (!hasLineOfSight(map, col, c)) continue;
-      const ck = key(c.q, c.r);
-      if (!mind.known[ck]) {
-        mind.known[ck] = 1;
-        revealed.push(c);
-      }
+      const fresh = !mind.known[key(c.q, c.r)];
+      lookAt(map, state, c, { strength: T.highGround, own: false });
+      if (fresh) revealed.push(c);
     }
   }
   return revealed;
@@ -396,31 +498,29 @@ export function revealVistaFrom(map, state, col) {
  * ground when high enough to overlook it, and note whether it is scenic.
  * Scenic Mind xp is earned by sitting down to meditate there (see meditateHex).
  *
- * @returns {null | {tier, name, xp, meditateXp, resources:string[], oreSign:boolean, revealed:Array, radius:number}}
- *          null if it was already explored.
+ * @returns {null | {tier, name, first, xp, meditateXp, resources:string[], fresh:string[], oreSign:boolean, revealed:Array, radius:number}}
+ *          null if you have already looked here today.
  */
 export function exploreHex(map, state, q, r) {
   const mind = ensureMind(state);
   const col = map.get(q, r);
   const k = key(q, r);
-  if (!col || k in mind.explored) return null;
+  if (!col) return null;
+  const first = !(k in mind.explored);
+  const look = lookAt(map, state, col);
+  if (!first && !look) return null;
 
   const { tier, name } = scenicOf(map, col);
   mind.explored[k] = tier;
-  mind.surveyed ||= {};
   mind.surveyed[k] = tier;
-  mind.known[k] = 1;
 
   const radius = exploreRadius(map, col);
   const revealed = revealVistaFrom(map, state, col);
-
-  // Lore teaches you what ore looks like in the rock; before that, a trace of it
-  // is just rock. A trace says a vein is near, not where — prospecting does that.
   const oreSign = checkOreSign(map, state, col);
 
   return {
-    tier, name, xp: 0, meditateXp: TIERS[tier].meditateXp,
-    resources: resourcesAt(map, col), oreSign, revealed, radius,
+    tier, name, first, xp: 0, meditateXp: TIERS[tier].meditateXp,
+    resources: first ? resourcesAt(map, col, state) : look.fresh, fresh: look.fresh, oreSign, revealed, radius,
   };
 }
 

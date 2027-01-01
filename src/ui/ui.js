@@ -9,31 +9,35 @@
 //                   gathered rises from your own head
 //   as a murmur     one plain line, bottom left, that fades: what you learned,
 //                   what you cannot do and why
-//   in the corners  two thin bars and the moon; the one thing you are reaching
-//                   for next. Each opens up when you point at it, and says more
-//                   by itself only when it matters — a bar pulses when it is
-//                   low, a hint surfaces when you have been stuck a while
-//   as a card       the name of a new chapter, once, across the top
+//   in the corners  two thin bars and the moon. Point at them and they open, and
+//                   say more by themselves only when it matters: a bar pulses
+//                   when it is low
+//   along the foot  what you can do where you stand; in a fight, what you can
+//                   do that is not a tap on the ground
 //
 // Everything that can be asked is still answerable: point at a corner, open a
 // panel. It just does not speak first.
 
+import { TUNING } from '../game/tuning.js';
 import {
-  SKILLS, MAX_LEVEL, DAY_TURNS, NIGHT_TURNS, TURNS_PER_DAY, OMENS_TURN,
+  SKILLS, MAX_LEVEL, DAY_TURNS, NIGHT_TURNS, 
   dayOf, moonOf, MOON_DAYS, isFree, ACTIONS_PER_TURN, fatigueOf, FATIGUE, ITEMS, itemName,
 } from '../game/state.js';
-import { levelOf, progress, skillIcon } from '../game/skills.js';
-import { foodValue, maxEnergy, restedMaxEnergy, capacity, usedSlots } from '../game/inventory.js';
-import { attackDice, defenseDice, maxHp } from '../game/gear.js';
+import { levelOf, progress, skillIcon, skillName } from '../game/skills.js';
+import { opened } from '../game/tree.js';
+import { foodValue, maxEnergy, restedMaxEnergy, capacity, usedSlots, dishToday } from '../game/inventory.js';
+import { armourOf, weaponOf, maxHp } from '../game/gear.js';
 import { maxMoveDistance, ensureTurnState } from '../game/turns.js';
-import { STAGES, currentStage } from '../game/journey.js';
 import { errandShort, dueText } from '../game/jobs.js';
+import { fighters, hoursLeft, timeWords } from '../game/fighters.js';
 import { chime } from './chime.js';
 
-/** How long a goal goes unmet before its hint surfaces by itself, in seconds. */
-const HINT_AFTER = 75;
-/** ...and for the very first goal, when you have not yet done anything at all. */
-const FIRST_HINT_AFTER = 8;
+
+/** Everybody in the world with you, and where they are in their day. */
+function friendsLine(mp) {
+  const rows = mp?.rows() || [];
+  return rows.length ? `<div class="hud-roster">${rows.map(r => `<div class="who${r.resting ? ' waiting' : ''}"><i class="pip" style="--pip:${r.color.cloak.l};--pip-edge:${r.color.cloak.o}"></i><span>${escapeHtml(r.name)}</span><span class="dim">${r.down ? 'down!' : r.when}</span>${r.score != null ? `<b class="n" title="Points for camps burned">${r.score}</b>` : ''}</div>`).join('')}</div>` : '';
+}
 
 export class UI {
   constructor(game) {
@@ -51,18 +55,17 @@ export class UI {
     document.body.appendChild(this.packTip);
     this.packOpen = false;
     this.packDrawn = '';
-    this.journey = document.getElementById('journey');
     this.worldspace = document.getElementById('worldspace');
     this.murmurs = document.getElementById('murmurs');
-    this.card = document.getElementById('card');
     this.modalRoot = document.getElementById('modal-root');
     this.taskbar = document.getElementById('rail');
     this.actions = document.getElementById('actions');
+    this.bar = document.getElementById('fight-bar');
     this.offers = [];
+    this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
     this.held = [];           // moments that arrived while a panel was open
     this.alert = { text: '', tone: '' };
-    this.goal = { id: null, since: performance.now(), done: null, doneAt: 0 };
 
     this.anchors = [];        // { el, q, r } or { el, pos:()=>{x,y} }; see positionAnchors
     this.openPanelName = null;
@@ -72,12 +75,9 @@ export class UI {
     this.wireCarousel();
     // The corners open on a pointer; on a touch screen there is no pointer to
     // rest on them, so a tap holds them open and a tap elsewhere lets go.
-    for (const el of [this.hud, this.journey]) {
-      el.addEventListener('click', () => el.classList.toggle('open'));
-    }
+    this.hud.addEventListener('click', e => (e.target.closest?.('[data-fighters]') ? this.openPanel('fighters') : this.hud.classList.toggle('open')));
     document.getElementById('view').addEventListener('pointerdown', () => {
       this.hud.classList.remove('open');
-      this.journey.classList.remove('open');
     });
 
     this.modalRoot.addEventListener('pointerdown', e => {
@@ -88,7 +88,7 @@ export class UI {
         e.handledByPanel = true;      // so the game does not read it as "open the menu"
         if (!this.sticky) this.closePanel();
       }
-    });
+    }, { signal: game.signal });
   }
 
   get paused() { return !!this.openPanelName; }
@@ -204,23 +204,22 @@ export class UI {
         this.floatText(you, m.title.replace(/^Arrived at /, ''), 'place', 2800);
         chime('village');
         break;
-      case 'goal':
-        // Goals stay unseen: quiet milestones.
-        chime('achievement', 0.03);
-        break;
       case 'trade':
+      case 'meditate':
         break;
-      case 'achievement':
-        this.floatText(you, m.title, 'place', 3200);
-        chime('achievement', 0.04);
+      case 'summit':
+        this.floatText(you, m.title, 'place', 3600);
+        chime('gold');
+        break;
+      case 'first':
+        // Something never done before: a little clearer.
+        if (m.xp) this.floatText(you, '+ Mind', 'dim', 1500);
         break;
       case 'level':
-        this.murmur(LEVEL_LINES[m.skill] || `You have grown more skilled at ${m.skill}.`, { tone: 'level', ms: 4200 });
-        chime('achievement', 0.04);
-        break;
-      case 'stage':
-        this.showCard(m.title, m.sub);
-        chime('gold');
+        // What it opened, in the skill's own words. This is how you hear what you could do next.
+        this.murmur(`${skillName(m.skill)} ${m.level}. You can now: ${opened(m.skill, m.level).join(', ')}.`, { tone: 'level', ms: 8200 });
+        this.floatText(you, `${skillName(m.skill)} ${m.level}`, 'place', 2800);
+        chime('achievement', 0.05);
         break;
       case 'raid':
         chime('raid');
@@ -251,13 +250,6 @@ export class UI {
     this.murmurs.appendChild(el);
     while (this.murmurs.children.length > 4) this.murmurs.firstChild.remove();
     setTimeout(() => el.remove(), ms);
-  }
-
-  /** A chapter's name, once, across the top: the only thing here that is large. */
-  showCard(title, sub = '') {
-    this.card.innerHTML = `<div class="card"><b>${escapeHtml(title)}</b>${sub ? `<span>${escapeHtml(sub)}</span>` : ''}</div>`;
-    clearTimeout(this.cardTimer);
-    this.cardTimer = setTimeout(() => { this.card.innerHTML = ''; }, 5200);
   }
 
   /**
@@ -327,8 +319,7 @@ export class UI {
     // them, so the corner never grows down onto the menus.
     this.hudAlerts.innerHTML = `
       ${this.alert.text ? `<div class="omen ${this.alert.tone}">${escapeHtml(this.alert.text)}</div>` : ''}
-      ${errandLine(s)}
-      ${this.game.mp?.hudRoster(escapeHtml) || ''}`;
+      ${fightersLine(s)}${errandLine(s)}${hiredLine(s)}${friendsLine(this.game.mp)}`;
 
     const stat = (img, value, title) => `<span class="stat" title="${title}">${img}<b>${value}</b></span>`;
     this.hudMore.innerHTML = `
@@ -341,25 +332,20 @@ export class UI {
         ${stat(itemIcon('basket'), `${usedSlots(s)}/${capacity(s)}`, 'Pack slots')}
         ${stat(itemIcon('boots'), moveMax, 'Hexes walked in a turn')}
         ${stat(hudIcon('hand'), ACTIONS_PER_TURN, 'Things done in a turn')}
-        ${stat(itemIcon('sword'), attackDice(s), 'Attack dice')}
-        ${stat(itemIcon('shield'), defenseDice(s), 'Defence dice')}
+        ${stat(itemIcon('sword'), `${weaponOf(s).dmg}<small>/${weaponOf(s).open}</small>`, `The damage you do with ${weaponOf(s).id ? `the ${itemName(weaponOf(s).id).toLowerCase()}` : 'your fists'}, and against an enemy who has just missed`)}
+        ${armourOf(s) ? stat(itemIcon('hide_armor'), `\u2212${armourOf(s)}`, 'Taken off every hit you take') : ''}
+        ${dishToday(s) ? stat(itemIcon('stew'), escapeHtml(dishToday(s).name), "Today's first dish") : ''}
         ${stat(hudIcon('moon'), moon.moon, `Moon ${moon.moon}, day ${moon.day} of ${MOON_DAYS}${phase ? `: ${phase}` : ''}`)}
       </div>
       <div class="skills">${SKILLS.map(skill => {
         const level = levelOf(s, skill);
         const p = level >= MAX_LEVEL ? 100 : Math.round(progress(s, skill) * 100);
-        return `<div class="skill"><img src="${skillIcon(skill)}" alt=""><span>${skill}</span><b>${level}</b>
+        return `<div class="skill"><img src="${skillIcon(skill)}" alt=""><span>${skillName(skill)}</span><b>${level}</b>
           <div class="xp"><i style="width:${p}%"></i></div></div>`;
       }).join('')}</div>
       ${s.free ? '<div class="free">free resources: nothing costs anything</div>' : ''}`;
 
-    this.updateJourney();
     this.refreshPack();
-  }
-
-  /** Keep the top-right corner clear so the world itself leads the player. */
-  updateJourney() {
-    if (this.journey) this.journey.innerHTML = '';
   }
 
   // ---------------------------------------------------------- on the world
@@ -387,24 +373,6 @@ export class UI {
         resolve(true);
       }, ms);
     });
-  }
-
-  /**
-   * Dice over a combatant: red attack dice against white defence dice, hits
-   * and blocks lit, and the damage that got through.
-   */
-  showDice(pos, roll, { friendly = false } = {}) {
-    const el = document.createElement('div');
-    el.className = `dice ${friendly ? 'friendly' : 'hostile'}`;
-    const face = (v, cls, on) => `<i class="die ${cls}${on ? ' on' : ''}">${v}</i>`;
-    el.innerHTML = `${roll.attack.map(v => face(v, 'atk', v >= 4)).join('')}
-      <span class="vs">/</span>${roll.defense.map(v => face(v, 'def', v >= 5)).join('') || '<span class="dim">-</span>'}
-      <b class="dmg ${roll.damage ? '' : 'miss'}">${roll.damage ? `-${roll.damage}` : '&middot;'}</b>`;
-    this.worldspace.appendChild(el);
-    const anchor = { el, pos, born: performance.now() };
-    this.anchors.push(anchor);
-    setTimeout(() => { el.classList.add('out'); }, 900);
-    setTimeout(() => { el.remove(); this.anchors = this.anchors.filter(a => a !== anchor); }, 1200);
   }
 
   /** A word or number rising off something: "+2 log", the name of a place. */
@@ -544,6 +512,37 @@ export class UI {
     return true;
   }
 
+  /**
+   * A plain row of buttons in place of the wheel, for when what you can do does
+   * not change with where you stand: a fight, choosing where to build.
+   * @param list [{ id, icon?, label?, risk?, count?, on?, disabled?, group?, title? } | { id, say }]
+   */
+  setBar(list, onPress = b => b.run?.()) {
+    const sig = list ? JSON.stringify(list) : '';
+    this.barPress = onPress;
+    this.barList = list || [];
+    if (sig === this.barSig) return;
+    this.barSig = sig;
+    this.bar.hidden = !list?.length;
+    this.bar.innerHTML = (list || []).map((b, i) => (b.say != null
+      ? `<span class="bar-say">${escapeHtml(b.say)}</span>`
+      : `<button type="button" class="bar-button${b.on ? ' on' : ''}${b.group ? ` ${b.group}` : ''}" data-i="${i}" ${b.disabled ? 'disabled' : ''}
+          title="${escapeHtml(b.title || b.label || '')}" aria-label="${escapeHtml(b.label || '')}">
+          ${b.icon ? `<img class="px" src="${b.icon}" alt="">` : ''}${b.group === 'weapon' ? '' : `<span>${escapeHtml(b.label || '')}</span>`}
+          ${b.count ? `<i class="n">${b.count}</i>` : ''}${b.risk ? `<i class="risk">${escapeHtml(b.risk)}</i>` : ''}</button>`)).join('');
+    for (const el of this.bar.querySelectorAll('[data-i]')) {
+      el.addEventListener('click', e => { e.stopPropagation(); el.blur(); this.barPress?.(this.barList[Number(el.dataset.i)]); });
+    }
+  }
+
+  /** The screen goes dark, and comes back: a fall, a crossing. */
+  blackout() {
+    const el = document.createElement('div');
+    el.className = 'blackout';
+    this.stage.appendChild(el);
+    setTimeout(() => el.remove(), 1500);
+  }
+
   clearContext() {
     if (this.spinning) clearTimeout(this.spinning.timer);
     this.spinning = null;
@@ -596,7 +595,7 @@ export class UI {
     this.actions.addEventListener('pointerup', end);
     this.actions.addEventListener('pointercancel', end);
     this.actions.addEventListener('pointerleave', () => { drag = null; });
-    window.addEventListener('resize', () => { if (this.offers.length) this.select(this.selected); });
+    window.addEventListener('resize', () => { if (this.offers.length) this.select(this.selected); }, { signal: this.game.signal });
   }
 
   /**
@@ -700,6 +699,7 @@ export class UI {
     el.querySelector('.close').addEventListener('click', () => this.closeVillageCard());
     card.def.bind?.(this.game, el, card.col);
     el.hidden = false;
+    this.stage.classList.add('has-card');
     if (place) this.placeVillageCard();
     this.refreshPack(true);
   }
@@ -723,6 +723,7 @@ export class UI {
     if (!card) return;
     this.villageCard = null;
     this.villageCardEl.hidden = true;
+    this.stage.classList.remove('has-card');
     if (card.def.sells && !card.packWasOpen) this.togglePack(false);
     else this.refreshPack(true);
   }
@@ -740,6 +741,7 @@ export class UI {
     this.packOpen = open;
     this.packDock.hidden = !open;
     this.packTip.hidden = true;
+    this.movingFrom = null;
     const button = this.taskbar.querySelector('[data-panel="inventory"]');
     button?.classList.toggle('on', open);
     if (open) {
@@ -752,7 +754,7 @@ export class UI {
 
   /** Draw the pack again, but only when what is in it has changed (or `force`). */
   refreshPack(force = false) {
-    if (!this.packOpen) return;
+    if (!this.packOpen || this.dragging) return;
     const dock = this.game.packDock;
     if (!dock) return;
     const sig = dock.signature(this.game.state, this.game);
@@ -823,19 +825,11 @@ const TASKS = [
   ['crafting', 'Craft', 'C'],
   ['build', 'Build', 'B'],
   ['skills', 'Skills', 'K'],
+  ['journal', "What I've seen", 'J'],
   ['menu', 'Game', 'Esc'],
 ];
 
 const PHASE_NAMES = { fair: 'fair days', omens: 'omens', raid: 'raid night' };
-
-/** What growing in a skill feels like, said once as it happens. */
-const LEVEL_LINES = {
-  woodworking: 'You have grown more skilled with wood.',
-  stoneworking: 'You have grown more skilled with stone.',
-  metalworking: 'You have grown more skilled with metal.',
-  homesteading: 'You have grown more skilled at keeping a home.',
-  mind: 'Your mind has grown clearer.',
-};
 
 const hudIcon = name => `<img class="px" src="icons/hud/${name}.svg" alt="">`;
 const itemIcon = name => `<img class="px" src="icons/${name}.svg" alt="">`;
@@ -865,13 +859,13 @@ function dial(dInfo, night, label) {
   return `<div class="dial${night ? ' night' : ''}" title="${label}" role="img" aria-label="${label}">${beads}${hudIcon(night ? 'moon' : 'sun')}</div>`;
 }
 
-/** The moon's three days as three beads; the last one red when the raid is coming. */
+/** The moon's days as beads: the nights with a thief in them ringed in amber, the last one red when the raid is coming. */
 function moonPips(moon, s) {
   const raid = s.raid?.stage === 'night' || moon.phase === 'raid';
   return `<div class="moon-pips" title="Day ${moon.day} of ${MOON_DAYS} of the moon">${Array.from({ length: MOON_DAYS }, (_, i) => {
     const d = i + 1;
     const last = d === MOON_DAYS;
-    const cls = [d < moon.day ? 'past' : d === moon.day ? 'now' : 'ahead', last ? 'last' : '',
+    const cls = [d < moon.day ? 'past' : d === moon.day ? 'now' : 'ahead', last ? 'last' : TUNING.banditNights[i] && !s.won ? 'thieves' : '',
       last && moon.phase === 'omens' ? 'omens' : '', last && raid ? 'raid' : ''].filter(Boolean).join(' ');
     return `<i class="${cls}"></i>`;
   }).join('')}</div>`;
@@ -894,6 +888,19 @@ function errandLine(s) {
 }
 
 
+/** Who came to help, and how long they have left. Tap it to tell them something. */
+function fightersLine(s) {
+  const who = fighters(s);
+  if (!who.length) return '';
+  const left = hoursLeft(s, who);
+  return `<button type="button" class="omen fighters-line${left <= 6 ? ' late' : ''}" data-fighters title="Fighters. Tap to give them orders, or to keep them longer.">${hudIcon('fighter')}<span><b>${who.length}</b> ${who.length === 1 ? 'fighter' : 'fighters'}, ${who.some(u => u.until - Math.floor(s.turn || 0) > left + 1) ? `first one leaves in ${timeWords(left)}` : `${timeWords(left)} left`}</span></button>`;
+}
+
+/** Something hired by the day, and when it has to be back. */
+function hiredLine(s) {
+  return (s.hired || []).map(h => `<div class="omen errand${h.due - Math.floor(s.turn || 0) <= 6 ? ' late' : ''}">${escapeHtml(h.name)}: <img class="px" src="${ITEMS[h.id]?.icon}" alt="${escapeHtml(itemName(h.id))}"> back ${escapeHtml(dueText(s, h.due))}</div>`).join('');
+}
+
 /** The rail's buttons, in the game's own pixel art: the pack, the hammer, the cabin. */
 const railIcon = src => `<img class="px" src="${src}" alt="">`;
 const RAIL_ICONS = {
@@ -901,7 +908,8 @@ const RAIL_ICONS = {
   inventory: railIcon('icons/leather_pack.svg'),
   crafting: railIcon('icons/hammer.svg'),
   build: railIcon('icons/cabin.svg'),
-  skills: railIcon('icons/journal.svg'),
+  skills: railIcon('icons/insight.svg'),
+  journal: railIcon('icons/journal.svg'),
   menu: railIcon('icons/hud/cog.svg'),
 };
 

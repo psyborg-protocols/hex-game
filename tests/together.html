@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<!--
+  together.html: two to four copies of the real game on one page, joined over
+  real connections, playing by themselves.
+
+    tests/together.html?n=2            how many
+      &lag=150&drop=40                 a bad line: milliseconds, and about how often it breaks (seconds)
+      &do=walk,fight,trade,night,raid,reload,pocket,leave   what to go through, in this order
+      &mode=race                       against each other (with do=walk,duel,night,reload)
+      &seed=abcd                       the same world again
+      &line=tab                        through the browser itself, where it may not connect directly
+
+  Every frame is the game as it ships. What is tested is what you would do: open
+  the world, follow the link, pick a colour. After that a small player moves each
+  of them, and the page checks that they all still see the same world.
+-->
+<html lang="en"><head><meta charset="utf-8"><title>Together</title>
+<style>
+  body { margin: 0; background: #14110c; color: #e8dcc4; font: 13px/1.4 ui-monospace, Consolas, monospace; }
+  #frames { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 4px; }
+  iframe { inline-size: 100%; block-size: 460px; border: 0; background: #000; }
+  .many iframe { block-size: 330px; }
+  h1 { font-size: 20px; margin: 12px; }
+  #log { padding: 8px 12px; white-space: pre-wrap; max-block-size: 300px; overflow: auto; }
+  .bad { color: #ff9a8a; } .good { color: #a6e08a; }
+</style></head>
+<body><h1 id="head">Playing by itself. Keep this tab in front for two minutes.</h1><div id="frames"></div><div id="log" role="log"></div>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const N = Math.min(4, +q.get('n') || 2), LAG = +q.get('lag') || 0, DROP = +q.get('drop') || 0;
+const DO = (q.get('do') || 'walk,fight,trade,night,raid,reload,leave').split(',');
+const NAMES = ['Ada', 'Ben', 'Cleo', 'Dov'], run = Math.random().toString(36).slice(2, 6);
+const box = document.getElementById('frames'), out = document.getElementById('log');
+box.classList.toggle('many', N > 2);
+const t0 = performance.now();
+const say = (text, cls = '') => { const d = document.createElement('div'); d.className = cls; d.textContent = `${((performance.now() - t0) / 1000).toFixed(1).padStart(6)}  ${text}`; out.appendChild(d); out.scrollTop = 1e9; document.title = text; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const till = async (fn, what, ms = 45000) => { const t = Date.now(); for (;;) { let v; try { v = fn(); } catch { v = null; } if (v) return v; if (Date.now() - t > ms) throw new Error(`waited too long: ${what}`); await sleep(50); } };
+let fails = 0;
+const ok = (cond, what) => { if (cond) say(`ok    ${what}`, 'good'); else { fails++; say(`FAIL  ${what}`, 'bad'); } return !!cond; };
+
+// Every run plays under names of its own. What earlier ones kept is only in the way, and there is not room for many.
+const tidy = () => { for (const s of [localStorage, sessionStorage]) for (const k of Object.keys(s)) if (/:(p-)?(Ada|Ben|Cleo|Dov)-[a-z0-9]{1,6}$/.test(k)) s.removeItem(k); };
+try { tidy(); addEventListener('pagehide', tidy); } catch { /* no storage here */ }
+
+const frames = [];
+function open(i, extra = '') {
+  const f = document.createElement('iframe');
+  f.src = `../index.html?me=${NAMES[i]}-${run}&lag=${LAG}&drop=${DROP}${q.get('line') ? `&line=${q.get('line')}` : ''}${extra}`;
+  box.appendChild(f);
+  frames[i] = f;
+  f.addEventListener('load', () => {
+    const w = f.contentWindow, seen = new Map();
+    // The same complaint sixty times a second is one complaint.
+    const tell = (text, bad = true) => { const n = (seen.get(text) || 0) + 1; seen.set(text, n); if (n > 1) return; if (bad) fails++; say(`${bad ? 'FAIL ' : '     '} ${NAMES[i]}: ${text}`, bad ? 'bad' : ''); };
+    w.addEventListener('error', e => tell(`${e.message} ${e.filename?.split('/').pop()}:${e.lineno}`));
+    w.addEventListener('unhandledrejection', e => tell(`${e.reason?.message || e.reason} (nobody caught it)`, false));
+    const warn = w.console.warn.bind(w.console);
+    w.console.warn = (...a) => { warn(...a); tell(a.map(x => x?.message || x).join(' '), false); };
+  });
+  return f;
+}
+const game = i => frames[i]?.contentWindow.game;
+const sim = i => game(i).sim, mp = i => game(i).mp, st = i => game(i).state;
+const here = () => frames.map((f, i) => i).filter(i => frames[i]?.isConnected);
+
+const mod = path => import(new URL(`../src/${path}`, location.href));
+const [{ sharedSlice }, { neighbors, distance }, { isWater }, { makeUnit, campsLeft }, { foes }, { findPath }, { fightBeat }, { addItem }] = await Promise.all([
+  mod('game/shared.js'), mod('world/hexgrid.js'), mod('world/tileset.js'), mod('game/raiders.js'), mod('game/fight.js'), mod('world/pathfinding.js'), import('../tools/bot/fighter.mjs'), mod('game/inventory.js')]);
+const sorted = v => (v && typeof v === 'object' ? (Array.isArray(v) ? v.map(sorted) : Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])]))) : v);
+const SCREEN = new Set(['leg', 'hitAt', 'swungAt']);
+function world(i) {
+  const s = sharedSlice(st(i), q.get('mode') || 'coop');
+  const o = { cols: Object.fromEntries([...game(i).map].map(c => [`${c.q},${c.r}`, { h: c.h, t: c.terrain, f: c.feature }])) };
+  for (const [k, v] of Object.entries(s)) o[k] = Array.isArray(v) ? Object.fromEntries(v.map((x, j) => [x.id ?? (x.item ? `${x.item}${x.q},${x.r}` : j), x])) : v;
+  return sorted(JSON.parse(JSON.stringify(o, (k, v) => (SCREEN.has(k) ? undefined : v))));
+}
+async function same(what) {
+  let diff = '';
+  for (let k = 0; k < 40; k++) {
+    await sleep(250);
+    const ws = here().map(world), a = JSON.stringify(ws[0]);
+    const at = ws.findIndex(w => JSON.stringify(w) !== a);
+    if (at < 0) return ok(true, `the same world for everybody: ${what}`);
+    diff = Object.keys(ws[0]).filter(x => JSON.stringify(ws[0][x]) !== JSON.stringify(ws[at][x])).map(x => `${x}: ${Object.keys(ws[0][x] || {}).filter(y => JSON.stringify(ws[0][x][y]) !== JSON.stringify(ws[at][x]?.[y])).slice(0, 3)}`).join('; ');
+  }
+  return ok(false, `the same world for everybody: ${what} (${diff})`);
+}
+const count = (i, id) => st(i).inventory.reduce((n, x) => n + (x?.id === id ? x.qty || 1 : 0), 0);
+const closePanels = () => { for (const i of here()) { const ui = game(i).ui; if (ui.openPanelName) { ui.sticky = false; ui.closePanel(); } } };
+const HOW = { direct: 'straight from one browser to the other', relay: 'through a relay, because there was no straight way', tab: 'inside this browser, not over a real line' };
+const lines = async one => { for (const [name, how] of await one.routes()) say(`      the line to ${name} runs ${HOW[how] || 'some way the browser does not say'}`); };
+const play = async (fn, ms = 60000, every = 70) => { const t = Date.now(); while (Date.now() - t < ms) { const r = fn(); if (r) return r; await sleep(every); } return null; };
+
+// ------------------------------------------------------------ what they do
+
+const SCENES = {
+  async walk() {
+    say('-- everybody goes their own way, by tapping the ground');
+    closePanels();
+    const from = here().map(i => ({ q: game(i).player.q, r: game(i).player.r }));
+    for (const i of here()) {
+      const g = game(i), far = [...g.map].filter(c => !isWater(c.terrain) && distance(c.q, c.r, g.player.q, g.player.r) === 4 + i && !c.feature && findPath(g.map, g.player, c, sim(i).walkOpts()));
+      const to = far[(i * 7) % far.length];
+      g.player.follow(findPath(g.map, g.player, to, sim(i).walkOpts()), () => {});
+    }
+    await play(() => here().every(i => !game(i).player.moving), 15000);
+    ok(here().every((i, k) => game(i).player.q !== from[k].q || game(i).player.r !== from[k].r), 'they all got somewhere');
+    const t = performance.now(), late = {};
+    const off = (i, j) => { const o = [...mp(i).others.values()].find(x => x.card.name.startsWith(NAMES[j])), p = game(j).player; return !o ? 'nobody of that name there' : distance(o.q, o.r, p.q, p.r) ? `at ${o.q},${o.r}, and they are at ${p.q},${p.r}` : ''; };
+    const pairs = here().flatMap(i => here().filter(j => j !== i).map(j => [i, j]));
+    await play(() => { for (const [i, j] of pairs) if (!off(i, j)) late[`${i}${j}`] ??= performance.now() - t; return pairs.every(([i, j]) => late[`${i}${j}`] !== undefined); }, 12000, 30);
+    for (const [i, j] of pairs) { const ms = late[`${i}${j}`]; ok(ms !== undefined && ms < 1000 + LAG * 4 + DROP * 200, ms === undefined ? `${NAMES[i]} sees ${NAMES[j]} ${off(i, j)}` : `${NAMES[i]} sees ${NAMES[j]} where they are, ${Math.round(ms)} ms after they stopped`); }
+    await same('after a walk');
+  },
+
+  async fight() {
+    say('-- a band of raiders falls on all of them at once');
+    closePanels();
+    const m = game(0).map, round = (c, wide) => [c, ...neighbors(c.q, c.r).flatMap(n => (wide ? [n, ...neighbors(n.q, n.r)] : [n]))].map(n => m.get(n.q, n.r));
+    // Open and level, two hexes around; or as near to that as this world has.
+    const good = (c, wide, steep) => !isWater(c.terrain) && distance(c.q, c.r, m.spawn.q, m.spawn.r) > 3 && round(c, wide).every(x => x && !isWater(x.terrain) && Math.abs(x.h - c.h) <= steep && (!x.feature || x.feature.type === 'trees'));
+    const at = [[true, 0], [true, 1], [false, 0], [false, 1]].reduce((got, [w, s]) => got || [...m].find(c => good(c, w, s)), null);
+    const ring = neighbors(at.q, at.r);
+    for (const i of here()) { const p = game(i).player; p.stop(); p.q = ring[i * 2 % 6].q + 0; p.r = ring[i * 2 % 6].r; if (i === 3) { p.q = at.q; p.r = at.r; } addItem(st(i), 'spear', 1); st(i).hp = 10; game(i).g.follow = true; }
+    await sleep(600 + LAG * 3);
+    const spots = [...new Map(ring.flatMap(r => neighbors(r.q, r.r)).filter(n => distance(n.q, n.r, at.q, at.r) === 2 && m.get(n.q, n.r)).map(n => [`${n.q},${n.r}`, n])).values()];
+    const kinds = ['raider', 'brute', 'raider', 'slinger', 'raider', 'raider'].slice(0, 2 + here().length);
+    kinds.forEach((kind, k) => { const s = st(0), n = spots[(k * 2) % spots.length]; s.units.push(makeUnit(kind, 'raider', n, { mode: 'raid' }, s)); });
+    sim(0).watch(); game(0).flush();
+    await till(() => here().every(i => st(i).fight), 'everybody in the fight', 15000).catch(e => {
+      for (const i of here()) { const s = st(i), p = mp(i).party; say(`      ${NAMES[i]}: fight ${s.fight?.id || '-'} joining ${p.joining} asleep ${!!sim(i).asleep} down ${!!s.down} panel ${game(i).ui.openPanelName}; fights ${Object.values(s.fights).map(f => `${f.id} of ${mp(i).nameOf(f.owner)} [${f.members.map(x => mp(i).nameOf(x))}]${f.over ? ' over' : ''}`)}; near ${s.units.filter(u => u.hp > 0).map(u => `${distance(u.q, u.r, game(i).player.q, game(i).player.r)}:${u.engaged || 0}`)}; away ${Object.values(p.cards).filter(c => c.away).map(c => c.name)}`); }
+      throw e;
+    });
+    ok(true, 'everybody is in it');
+    let rounds = 0, slowest = 0, asked = {};
+    const t = Date.now();
+    await play(() => {
+      for (const i of here()) {
+        const p = mp(i).party;
+        if (!st(i).fight) continue;
+        if (asked[i] && !p.acted) { slowest = Math.max(slowest, Date.now() - asked[i]); asked[i] = 0; }
+        if (st(i).down || p.acted || game(i).g.acting) continue;
+        const help = sim(i).fightOptions().find(o => o.do === 'help');
+        asked[i] = Date.now(); rounds++;
+        if (help && st(i).hp > 3) p.act(help); else fightBeat(sim(i));
+      }
+      return here().every(i => !st(i).fight);
+    }, 120000, 120);
+    ok(here().every(i => !st(i).fight), `it ended, after ${rounds} moves in ${((Date.now() - t) / 1000).toFixed(0)} s; the longest anybody waited for a round was ${(slowest / 1000).toFixed(1)} s`);
+    say(`      health ${here().map(i => `${NAMES[i]} ${st(i).hp}${st(i).stats.deaths ? ' (fell)' : ''}`).join(', ')}`);
+    await sleep(900);
+    closePanels();
+    await same('after a fight');
+  },
+
+  async night() {
+    say('-- one of them finishes the day long before the others');
+    closePanels();
+    for (const i of here()) { st(i).hp = 10; st(i).animals.length = 0; if (sim(i).asleep) continue; }
+    const spend = i => { if (!sim(i).asleep && !st(i).fight && !mp(i).party.held && st(i).turn < mp(i).party.last()) { sim(i).wait(1); game(i).flush(); } };
+    const first = here()[0], rest = here().slice(1), day = Math.floor(st(first).turn / 24);
+    await play(() => { spend(first); fightAny(); return sim(first).asleep || mp(first).party.held; }, 60000, 60);
+    await play(() => /Morning comes|waiting/i.test(frames[first].contentDocument.getElementById('fight-bar').textContent), 9000);
+    ok(Math.floor(st(first).turn / 24) === day, `${NAMES[first]} is done for the day, and it is still the same day`);
+    ok(/Morning comes|waiting/i.test(frames[first].contentDocument.getElementById('fight-bar').textContent), `and is told so: "${frames[first].contentDocument.getElementById('fight-bar').textContent.trim().slice(0, 110)}"`);
+    await play(() => { for (const i of rest) spend(i); fightAny(); return here().every(i => Math.floor(st(i).turn / 24) > day); }, 90000, 60);
+    ok(here().every(i => Math.floor(st(i).turn / 24) === day + 1), 'and then it is morning for everybody');
+    closePanels();
+    await sleep(1500);
+    await same('the next morning');
+  },
+
+  async raid() {
+    say('-- the night of a raid');
+    closePanels();
+    const kills = here().reduce((n, i) => n + st(i).stats.kills, 0);
+    for (const i of here()) { st(i).hp = 10; }
+    const home = game(0).map, at = { q: game(0).player.q, r: game(0).player.r };
+    // To the last day of this moon, as if the nights between had been quiet.
+    const dawn = Math.floor(st(0).turn / 120) * 120 + 96;
+    for (const i of here()) { const p = mp(i).party; st(i).turn = dawn; st(i).turnProgress = 0; p.dawn = dawn; p.slow = dawn; for (const c of Object.values(p.cards)) c.turn = dawn; st(i).cloak = true; }
+    const { place } = await mod('game/build.js');
+    const spot = [home.get(at.q, at.r), ...neighbors(at.q, at.r).map(n => home.get(n.q, n.r))].find(c => c && !isWater(c.terrain) && (!c.feature || c.feature.type === 'trees'));
+    delete spot.feature; place(home, st(0), spot, 'hut'); game(0).flush();
+    await sleep(800 + LAG * 3);
+    for (const i of here()) { const p = game(i).player; p.stop(); p.q = spot.q; p.r = spot.r; }
+    const spend = (i, to) => { if (!sim(i).asleep && !st(i).fight && !st(i).down && !mp(i).party.held && st(i).turn < to) { sim(i).wait(1); game(i).flush(); } };
+    await play(() => { spend(0, dawn + 14); fightAny(); return mp(0).party.held; }, 30000, 50);
+    ok(st(0).turn === dawn + 12, `${NAMES[0]} waits at nightfall for the others`);
+    await play(() => { for (const i of here()) spend(i, dawn + 12); fightAny(); return here().every(i => st(i).turn >= dawn + 12); }, 60000, 50);
+    let lead = 0, met = 0, brought = false;
+    const slept = new Set();          // nobody waits for whoever has gone to bed, and being woken by a raider does not change that
+    const door = [...new Map(neighbors(spot.q, spot.r).flatMap(n => neighbors(n.q, n.r)).filter(n => distance(n.q, n.r, spot.q, spot.r) === 2 && home.get(n.q, n.r) && !isWater(home.get(n.q, n.r).terrain)).map(n => [`${n.q},${n.r}`, n])).values()];
+    await play(() => {
+      // To save the walk, they start at our door.
+      if (!brought && st(0).raid?.stage === 'night') { brought = true; st(0).units.filter(u => u.mode === 'raid').forEach((u, k) => { const n = door[k % door.length]; Object.assign(u, { q: n.q, r: n.r, target: { kind: 'structure', q: spot.q, r: spot.r } }); }); game(0).flush(); }
+      for (const i of here()) { spend(i, mp(i).party.last()); if (st(i).fight) met = Math.max(met, st(i).fight.members?.length || 1); }
+      for (const i of here()) if (sim(i).asleep) slept.add(i);
+      const up = here().filter(i => !slept.has(i) && !st(i).down).map(i => st(i).turn);
+      if (up.length > 1 && st(0).raid?.stage === 'night') lead = Math.max(lead, Math.max(...up) - Math.min(...up));
+      fightAny();
+      return here().every(i => Math.floor(st(i).turn / 24) * 24 > dawn);
+    }, 240000, 60);
+    ok(here().every(i => Math.floor(st(i).turn / 24) * 24 === dawn + 24), 'the night passed, and it is morning for everybody');
+    ok(lead <= 3, `nobody got more than ${lead} hours ahead while they were about`);
+    say(`      most of them side by side in one fight: ${met}; raiders felled ${here().reduce((n, i) => n + st(i).stats.kills, 0) - kills}; falls ${here().map(i => st(i).stats.deaths)}`);
+    await sleep(1500);
+    closePanels();
+    await same('after the raid');
+  },
+
+  async duel() {
+    say('-- two of them fight each other, by the buttons');
+    closePanels();
+    const [a, b] = here(), pa = game(a).player, pb = game(b).player;
+    for (const s of [st(a), st(b)]) { s.hp = 10; s.units.length = 0; s.animals.length = 0; }
+    const beside = neighbors(pa.q, pa.r).map(n => game(a).map.get(n.q, n.r)).find(c => c && !isWater(c.terrain) && Math.abs(c.h - game(a).map.get(pa.q, pa.r).h) < 2);
+    pb.stop(); pb.q = beside.q; pb.r = beside.r;
+    const press = (i, re) => { const x = [...frames[i].contentDocument.querySelectorAll('.context-button, #fight-bar button')].find(e => re.test(e.textContent)); if (x) x.click(); return x; };
+    game(a).ui.selectedId = `duel:${mp(b).me}`;
+    await till(() => mp(a).party.duels && !mp(a).party.duels.why(mp(b).me), 'the two of them side by side');
+    game(a).mp.party.duels.open(mp(b).me); game(a).flush();
+    await till(() => mp(b).party.duels.cur, 'the other to be in it');
+    let rounds = 0, slowest = 0, at = Date.now();
+    const moves = [/^\s*Strike/, /^\s*Lunge/, /^\s*Guard/];
+    await play(() => {
+      const ca = mp(a).party.duels.cur, cb = mp(b).party.duels.cur;
+      if (!ca && !cb) return true;
+      if (ca && cb && ca.n > rounds) { rounds = ca.n; slowest = Math.max(slowest, Date.now() - at); at = Date.now(); }
+      if (ca && !ca.move) press(a, moves[Math.floor(Math.random() * 3)]);
+      if (cb && !cb.move) press(b, moves[Math.floor(Math.random() * 3)]);
+      return false;
+    }, 60000, 120);
+    await sleep(600 + LAG * 3);
+    ok(st(a).stats.deaths + st(b).stats.deaths > 0 && !mp(a).party.duels.cur, `it ended after ${rounds} rounds, the slowest ${(slowest / 1000).toFixed(1)} s; ${st(a).stats.deaths ? NAMES[a] : ''} ${st(b).stats.deaths ? NAMES[b] : ''} fell`);
+    await same('after that');
+    const fell = st(a).stats.deaths ? a : b;
+    await till(() => frames[fell].contentDocument.querySelector('.message-buttons button'), 'the page that says so', 6000);
+    frames[fell].contentDocument.querySelector('.message-buttons button').click();
+    await sleep(700);
+    ok(!game(fell).sim.asleep && mp(fell).party.doing === 'up', `${NAMES[fell]} is up again the same day, ${st(fell).turn % 24} hours into it`);
+    await sleep(300 + LAG * 2);
+    ok(mp(fell === a ? b : a).party.cards[mp(fell).me].fell, 'and is left alone until tomorrow');
+  },
+
+  async trade() {
+    say('-- two of them trade');
+    closePanels();
+    const [a, b] = here(), pa = game(a).player, pb = game(b).player;
+    const beside = neighbors(pa.q, pa.r).map(n => game(a).map.get(n.q, n.r)).find(c => c && !isWater(c.terrain) && Math.abs(c.h - game(a).map.get(pa.q, pa.r).h) < 2);
+    pb.stop(); pb.q = beside.q; pb.r = beside.r;
+    addItem(st(a), 'log', 3);
+    st(b).gold = 7;
+    const had = { log: count(a, 'log'), log2: count(b, 'log'), gold: st(a).gold || 0 };
+    const go = await till(() => [...frames[a].contentDocument.querySelectorAll('.context-button')].find(x => x.textContent.includes(`Trade with ${NAMES[b]}`)), 'the offer to trade', 9000).catch(() => null);
+    ok(go, 'somebody beside you can be traded with');
+    game(a).mp.openTrade(mp(b).me);
+    await till(() => game(b).ui.openPanelName === 'swap', 'the other to see it', 8000);
+    mp(a).tradeOffer({ log: 2 }, 0);
+    mp(b).tradeOffer({}, 5);
+    await sleep(500 + LAG * 3);
+    mp(a).tradeAccept();
+    await sleep(200 + LAG * 2);
+    mp(b).tradeAccept();
+    await play(() => count(b, 'log') === had.log2 + 2 && count(a, 'log') === had.log - 2, 8000);
+    ok(count(b, 'log') === had.log2 + 2 && count(a, 'log') === had.log - 2 && st(a).gold === had.gold + 5 && st(b).gold === 2, `two logs for five gold: ${count(a, 'log')} and ${count(b, 'log')} logs, ${st(a).gold} and ${st(b).gold} gold`);
+    closePanels();
+    await same('after a trade');
+  },
+
+  async reload() {
+    for (const who of [here()[1], here()[0]]) {
+      const host = mp(who).isHost, t = Date.now(), before = { turn: st(who).turn, pack: JSON.stringify(st(who).inventory), at: `${game(who).player.q},${game(who).player.r}` };
+      say(`-- ${NAMES[who]}${host ? ', the host,' : ''} loads the page again`);
+      closePanels();
+      const was = game(who);
+      frames[who].contentWindow.location.reload();
+      await till(() => game(who) && game(who) !== was && here().every(i => game(i)?.mp.active && !mp(i).cutOff && mp(i).roster.length === here().length && Object.values(mp(i).party.cards).every(c => c.away || !c.shaky)), 'everybody together again', 60000);
+      ok(mp(who).isHost === host, `they are back after ${((Date.now() - t) / 1000).toFixed(1)} s, and nobody else had to do anything`);
+      ok(Math.abs(st(who).turn - before.turn) <= 1 && JSON.stringify(st(who).inventory) === before.pack && `${game(who).player.q},${game(who).player.r}` === before.at, 'with the day, the pack and the place they had');
+      await sleep(800);
+      await same('after that');
+    }
+  },
+
+  async pocket() {
+    say('-- the host puts the phone in a pocket for a minute');
+    closePanels();
+    const host = here().find(i => mp(i).isHost), r = mp(host).room, hear = r.onData.bind(r), w = frames[host].contentWindow;
+    r.onData = () => {};
+    const send = r.peer;
+    for (const p of r.players.values()) if (p.line) p.line.pass = () => {};
+    void send; void w;
+    const rest = here().filter(i => i !== host);
+    await till(() => rest.every(i => game(i).mp.active && !game(i).mp.moving && !mp(i).cutOff && mp(i).roster.length === rest.length) && rest.some(i => mp(i).isHost), 'the others to go on', 90000);
+    ok(true, 'the others go on in a browser of theirs');
+    r.onData = hear;
+    await till(() => here().every(i => game(i).mp.active && !mp(i).cutOff && mp(i).roster.length === here().length), 'them to find each other again', 60000);
+    ok(!mp(host).isHost && here().filter(i => mp(i).isHost).length === 1, 'and when it comes out again, they go after the world');
+    await sleep(800);
+    await same('after the pocket');
+  },
+
+  async leave() {
+    say('-- the host closes the tab');
+    closePanels();
+    const gone = here().find(i => mp(i).isHost), one = here().find(i => i !== gone), turn = st(one).turn, name = NAMES[gone], cols = JSON.stringify(world(one).built), t = Date.now();
+    frames[gone].remove();
+    await till(() => here().every(i => game(i)?.mp.active && !game(i).mp.moving && game(i).mp.roster.length === here().length), `the world carries on without ${name}`, 120000);
+    ok(here().filter(i => mp(i).isHost).length === 1, `one of the others is the host now, ${((Date.now() - t) / 1000).toFixed(1)} s later`);
+    ok(Math.abs(st(one).turn - turn) <= 1 && JSON.stringify(world(one).built) === cols, 'and nothing was lost');
+    await same('without the one who opened it');
+  },
+};
+const fightAny = () => { for (const i of here()) { const p = mp(i).party; if (st(i).fight && !st(i).down && !p.acted && !game(i).g.acting) { const help = sim(i).fightOptions().find(o => o.do === 'help'); if (help && st(i).hp > 3) p.act(help); else fightBeat(sim(i)); } else if (game(i).ui.openPanelName) { const b = frames[i].contentDocument.querySelector('.message-buttons button, .modal button.big'); if (b) b.click(); } } };
+
+// --------------------------------------------------------------- and go
+
+try {
+  say(`${N} players, ${LAG} ms each way, ${DROP ? `the line breaks about every ${DROP} s` : 'a steady line'}`);
+  const seed = q.get('seed') || run;
+  say(`the world is ${seed}`);
+  open(0, `&seed=${seed}`);
+  await till(() => game(0)?.mp && game(0).g, 'the game to start');
+  await sleep(900);
+  closePanels();
+  const a = performance.now();
+  // As anybody would: the menu, the name, the button.
+  game(0).ui.openPanel('friends');
+  const d0 = frames[0].contentDocument;
+  d0.querySelector('#mp-name').value = NAMES[0];
+  if (q.get('mode')) d0.querySelector(`[name=mp-mode][value=${q.get('mode')}]`).click();
+  d0.querySelector('#mp-name').value = NAMES[0];
+  d0.querySelector('#mp-host').click();
+  const link = await till(() => d0.querySelector('#mp-link')?.value, 'the world to open');
+  ok(true, `the world is open, in ${((performance.now() - a) / 1000).toFixed(1)} s`);
+  closePanels();
+  for (let i = 1; i < N; i++) {
+    const b = performance.now();
+    open(i, `&join=${new URL(link).searchParams.get('join')}`);
+    const doc = () => frames[i].contentDocument;
+    (await till(() => doc()?.querySelector('#join-name'), 'the invitation')).value = NAMES[i];
+    doc().querySelector('#join-go').click();
+    (await till(() => doc().querySelectorAll('[data-color]:not([disabled])')[i] || doc().querySelector('.join-error')?.textContent && (() => { throw new Error(doc().querySelector('.join-error').textContent); })(), 'the colours')).click();
+    await till(() => game(i)?.mp?.active, `${NAMES[i]} to come in`);
+    await till(() => mp(0).roster.length === i + 1, 'the host to see them');
+    ok(true, `${NAMES[i]} is in, ${((performance.now() - b) / 1000).toFixed(1)} s after following the link`);
+    await lines(mp(i));
+  }
+  await sleep(1200);
+  closePanels();
+  await same('at the start');
+  for (const s of DO) if (SCENES[s]) {
+    // One that goes wrong is no reason not to play the rest.
+    try { await SCENES[s](); } catch (e) { fails++; say(`FAIL  ${s}: ${e.stack || e}`, 'bad'); await sleep(1500); closePanels(); }
+  }
+} catch (e) { fails++; say(`FAIL  ${e.stack || e}`, 'bad'); }
+say(fails ? `${fails} FAILED` : 'ALL PASSED', fails ? 'bad' : 'good');
+document.getElementById('head').textContent = fails ? `Done: ${fails} things failed.` : 'Done: all passed.';
+window.together = { fails, game, frames };
+</script></body></html>

@@ -13,6 +13,7 @@
 //   - Ore only exists in a world once Mind 4 (Lore) has revealed it, and each
 //     vein is finite (skill_map.md). Veins are placed here but stay hidden.
 
+import { rockFace, cutFace, uncut } from './rockface.js';
 import { Rng, SeededPerlin } from '../core/rng.js';
 import { distance, neighbors, neighbor } from './hexgrid.js';
 import { findPath, isOpenWater } from './pathfinding.js';
@@ -21,12 +22,13 @@ import { variantFor, isWater } from './tileset.js';
 
 export const DEFAULTS = {
   seed: 'hexworld',
-  radius: 26,          // board radius in hexes
+  radius: 22,          // board radius in hexes: smaller than it was, and deeper
   maxHeight: 20,       // what a mountain may reach, as in the old three.js world
   baseHeight: 5,       // ceiling of the rolling country you actually walk around
   rampCeiling: 7,      // stranded ground at or under this gets a ramp; above it is ladder country
-  villages: 5,
-  oreVeins: 7,
+  villages: 4,         // of six kinds: every world is missing two
+  oreVeins: 5,
+  places: 5,           // of the seven old places
 };
 
 /**
@@ -35,8 +37,21 @@ export const DEFAULTS = {
  */
 export function generateWorld(options = {}) {
   const opt = { ...DEFAULTS, ...options };
-  const gen = new Generator(opt);
-  return gen.build();
+  // The land falls as it falls, and now and then it falls badly: a home bank too
+  // small to live on, a village short. Such a world is thrown back and drawn
+  // again, always the same way for the same seed.
+  let best = null;
+  for (let i = 0; i < 12; i++) {
+    const gen = new Generator({ ...opt, seed: i ? `${opt.seed}~${i}` : opt.seed });
+    const map = gen.build();
+    const score = opt.strict === false ? 1 : gen.fitness(map);
+    if (!best || score > best.score) best = { map, score };
+    if (score >= 1) break;
+  }
+  best.map.seed = opt.seed;
+  best.map.name = `world ${opt.seed}`;
+  resolveAutotiles(best.map, opt.resolvers);
+  return best.map;
 }
 
 class Generator {
@@ -78,6 +93,8 @@ class Generator {
     this.chooseSpawn();
     this.connectByRamps();
     this.settleLedges();
+    this.raiseHeights();
+    this.makeIsland();
     this.settleWater();
 
     const map = new WorldMap({ seed: this.opt.seed, name: `world ${this.opt.seed}` });
@@ -85,16 +102,17 @@ class Generator {
     this.growForests(map);
     this.placeVillages(map);
     this.layRoads(map);
-    this.seedOre(map);
     this.placeCamps(map);
     map.spawn = this.spawn;
+    this.walkable = this.walkableOn(map);
+    this.placeOldPlaces(map);
+    this.seedOre(map);
     const spawnCol = map.get(this.spawn.q, this.spawn.r);
     if (spawnCol?.feature?.type === 'trees') {
       delete spawnCol.feature;
       map.place(this.spawn.q, this.spawn.r, 'grass', spawnCol.h);
     }
     this.placeCrossings(map);
-    resolveAutotiles(map, this.opt.resolvers);
     return map;
   }
 
@@ -382,6 +400,77 @@ class Generator {
     }
   }
 
+  // ------------------------------------------------------------- heights
+  //
+  // Ladders come in three lengths (build.js: ladderReach), and a world has to
+  // have something at the top of each: a table of rock three high, one five
+  // high, both on your bank and within a morning's walk, and the crown of the
+  // highest ground, which nothing but the best ladder will reach.
+
+  raiseHeights() {
+    this.mesas = [];
+    const open = this.reachableFrom(this.spawn);
+    const clear = c => this.inBoard(c.q, c.r) && !this.water.has(this.key(c.q, c.r));
+    for (const [rise, lo, hi] of [[3, 5, 12], [5, 7, 17]]) {
+      const seats = this.rng.shuffle(this.cells.filter(c => {
+        const d = distance(c.q, c.r, this.spawn.q, this.spawn.r);
+        return d >= lo && d <= hi && open.has(this.key(c.q, c.r)) && this.h(c.q, c.r) <= 6
+          && this.mesas.every(m => distance(m.seat.q, m.seat.r, c.q, c.r) > 7);
+      }));
+      let made = null;
+      for (const strict of [1, 2, 4]) {
+        for (const seat of seats) {
+          const body = [seat, ...this.rng.shuffle(neighbors(seat.q, seat.r)).slice(0, this.rng.irange(2, 4))];
+          const own = new Set(body.map(c => this.key(c.q, c.r)));
+          const ring = [];
+          for (const c of body) for (const n of neighbors(c.q, c.r)) if (!own.has(this.key(n.q, n.r))) ring.push(n);
+          if (!body.every(clear) || !ring.every(clear)) continue;
+          const hs = ring.map(c => this.h(c.q, c.r));
+          if (Math.max(...hs) - Math.min(...hs) > strict) continue;
+          if (!ring.some(c => this.h(c.q, c.r) === Math.max(...hs) && open.has(this.key(c.q, c.r)))) continue;
+          const top = Math.max(...hs) + rise;
+          for (const c of body) this.setH(c.q, c.r, top);
+          made = { seat, body, top, rise };
+          break;
+        }
+        if (made) break;
+      }
+      if (made) this.mesas.push(made);
+    }
+    // The crown: whatever is highest, higher, and sheer all the way round.
+    let seat = null;
+    for (const c of this.cells) {
+      if (!clear(c) || distance(c.q, c.r, this.spawn.q, this.spawn.r) < 7) continue;
+      if (this.mesas.some(m => distance(m.seat.q, m.seat.r, c.q, c.r) < 4)) continue;
+      if (!neighbors(c.q, c.r).every(clear)) continue;
+      const score = this.h(c.q, c.r) + (this.nearBank(c.q, c.r) ? 4 : 0);
+      if (!seat || score > seat.score) seat = { q: c.q, r: c.r, score };
+    }
+    if (seat) {
+      const body = [seat, ...neighbors(seat.q, seat.r).filter(clear)];
+      const own = new Set(body.map(c => this.key(c.q, c.r)));
+      let ring = 0;
+      for (const c of body) for (const n of neighbors(c.q, c.r)) if (this.inBoard(n.q, n.r) && !own.has(this.key(n.q, n.r))) ring = Math.max(ring, this.h(n.q, n.r));
+      const top = Math.min(this.maxHeight, ring + 6);
+      if (top - ring >= 4) {
+        for (const c of body) this.setH(c.q, c.r, top);
+        this.setH(seat.q, seat.r, Math.min(this.maxHeight, top + 1));
+        this.crown = { seat, body, top };
+      }
+    }
+  }
+
+  /** An island in the widest water there is, for whoever comes with a boat. */
+  makeIsland() {
+    const wet = (q, r) => this.inBoard(q, r) && this.water.has(this.key(q, r));
+    const seats = this.cells.filter(c => wet(c.q, c.r) && neighbors(c.q, c.r).every(n => wet(n.q, n.r)));
+    if (!seats.length) return;
+    const seat = this.rng.pick(seats);
+    this.water.delete(this.key(seat.q, seat.r));
+    this.setH(seat.q, seat.r, 1);
+    this.island = seat;
+  }
+
   // ------------------------------------------------------------ movement
 
   /** Is this column on the near bank — the side the player starts on? */
@@ -652,13 +741,18 @@ class Generator {
         && col.h >= 1 && col.h <= 3 && this.nearBank(q, r) && flat(q, r);
     }));
 
+    // The first is a morning's walk away, and none so far that you would never go.
+    const off = c => distance(c.q, c.r, this.spawn.q, this.spawn.r);
+    const first = candidates.filter(c => off(c) >= 5 && off(c) <= 10);
+    const second = candidates.filter(c => off(c) > 10 && off(c) <= 20);
+    const order = [...first.slice(0, 40), ...second, ...candidates.filter(c => off(c) >= 5)];
     this.villages = [];
     // One of each kind of village at most, in a seeded order, so a world with
     // five villages is missing one trade — sometimes the smiths. That is the
     // scarcity working, not a bug.
     const kinds = this.rng.shuffle(['farmers', 'woodcutters', 'masons', 'fishers', 'herbalists', 'smiths']);
     const minGap = Math.max(6, Math.floor(this.radius * 0.32));
-    for (const c of candidates) {
+    for (const c of order) {
       if (this.villages.length >= this.opt.villages) break;
       if (this.villages.some(v => distance(v.q, v.r, c.q, c.r) < minGap)) continue;
 
@@ -782,25 +876,151 @@ class Generator {
   }
 
   /**
-   * Ore veins. They exist in the map from the start but stay hidden until Mind 4
-   * (Lore) — the single knowledge gate the whole economy hangs on. Each vein is
-   * finite, and a world can legitimately generate with none, which locks
-   * metalworking entirely. That is the intended scarcity, not a bug.
+   * Ore veins. They are in the rock from the start and show themselves only to
+   * somebody who can read it (Mind 3), or who has cracked it with a fire. Two
+   * are always within reach of your bank, one is up on the second height, and
+   * the rest are wherever the rock is.
    */
   seedOre(map) {
-    const stone = this.cells.filter(({ q, r }) => {
-      const col = map.get(q, r);
-      return col && col.terrain === 'stony' && !col.feature && col.h >= 3;
-    });
+    const bare = col => col && !isWater(col.terrain) && !col.feature && col.terrain !== 'path';
+    const vein = col => { col.feature = { type: 'ore', remaining: this.rng.irange(5, 10), known: false }; };
+    const beside = (col, ok) => neighbors(col.q, col.r).some(n => ok.has(this.key(n.q, n.r)));
+    const cells = this.rng.shuffle(this.cells.map(c => map.get(c.q, c.r)).filter(bare));
+    const from = col => distance(col.q, col.r, this.spawn.q, this.spawn.r);
+    let left = this.opt.oreVeins;
+    const taken = [];
+    const take = (n, test) => {
+      for (const col of cells) {
+        if (n <= 0 || left <= 0) return;
+        if (!bare(col) || !test(col) || taken.some(t => distance(t.q, t.r, col.q, col.r) < 5)) continue;
+        vein(col); taken.push(col); n--; left--;
+      }
+    };
+    // A rock face you can stand at the foot of.
+    const face = col => beside(col, this.walkable) && !this.walkable.has(this.key(col.q, col.r))
+      && neighbors(col.q, col.r).some(n => col.h - map.heightAt(n.q, n.r) >= 2 && this.walkable.has(this.key(n.q, n.r)));
+    take(2, col => from(col) >= 6 && face(col));
+    if (taken.length < 2) take(2 - taken.length, col => from(col) >= 6 && this.walkable.has(this.key(col.q, col.r)) && ['stony', 'steppes'].includes(col.terrain));
+    const second = this.mesas[1];
+    if (second) take(1, col => second.body.some(c => c.q === col.q && c.r === col.r));
+    take(left, col => col.terrain === 'stony' && col.h >= 3);
+  }
 
-    const count = Math.min(this.opt.oreVeins, stone.length);
-    for (const c of this.rng.shuffle(stone).slice(0, count)) {
-      map.get(c.q, c.r).feature = {
-        type: 'ore',
-        remaining: this.rng.irange(4, 12),
-        known: false,          // revealed by Lore (mind 3)
-      };
+  /** Everywhere you can walk on the first day, with nothing built. */
+  walkableOn(map) {
+    const seen = new Set([this.key(this.spawn.q, this.spawn.r)]);
+    const queue = [this.spawn];
+    while (queue.length) {
+      const cur = queue.shift();
+      for (const n of neighbors(cur.q, cur.r)) {
+        const k = this.key(n.q, n.r);
+        if (seen.has(k) || !this.canStep(cur.q, cur.r, n.q, n.r)) continue;
+        const col = map.get(n.q, n.r);
+        if (!col || col.feature?.type === 'camp') continue;
+        seen.add(k);
+        queue.push(n);
+      }
     }
+    return seen;
+  }
+
+  /**
+   * The old places (src/game/places.js): five of the seven, each where it makes
+   * sense. The stones stand on the first height, the garden is on the island, a
+   * mine and a cave want a rock face, a watchtower a rise over the river.
+   */
+  placeOldPlaces(map) {
+    const here = c => map.get(c.q, c.r);
+    const from = c => distance(c.q, c.r, this.spawn.q, this.spawn.r);
+    const on = c => this.walkable.has(this.key(c.q, c.r));
+    const placed = [];
+    const free = c => { const col = here(c); return col && !isWater(col.terrain) && col.terrain !== 'path' && (!col.feature || col.feature.type === 'trees')
+      && from(c) >= 5 && placed.every(p => distance(p.q, p.r, c.q, c.r) >= 5) && !(this.villages || []).some(v => distance(v.q, v.r, c.q, c.r) < 3); };
+    const level = c => neighbors(c.q, c.r).filter(n => here(n) && !isWater(here(n).terrain) && Math.abs(here(n).h - here(c).h) <= 1).length;
+    const cells = this.rng.shuffle([...this.cells]);
+    const put = (id, c, extra = {}) => {
+      if (!c) return false;
+      const col = here(c);
+      if (col.feature?.type === 'trees') map.place(c.q, c.r, col.terrain.startsWith('pine') ? 'pine_floor' : 'forest_floor', col.h);
+      here(c).feature = { type: 'place', place: id, done: false, ...extra };
+      placed.push({ q: c.q, r: c.r });
+      return true;
+    };
+    // The mine and the cave go into a cliff, so they need one: three levels of
+    // rock behind them, facing us, and shoulders either side of it if there are any.
+    const dug = (id, test, like = null) => {
+      const spots = cells.filter(c => on(c) && free(c) && test(c) && level(c) >= 2)
+        .map(c => ({ c, score: rockFace(map, c) + (like?.(c) ? 0.5 : 0) })).filter(s => s.score > 0).sort((a, b) => b.score - a.score);
+      return spots.slice(0, 40).some(({ c }) => this.faceOf(map, c) && put(id, c));
+    };
+    const lay = {
+      standing_stones: () => this.mesas[0] && put('standing_stones', this.mesas[0].seat),
+      lost_garden: () => this.island && put('lost_garden', this.island),
+      old_mine: () => dug('old_mine', c => from(c) >= 7),
+      bear_cave: () => dug('bear_cave', c => from(c) >= 8, c => neighbors(c.q, c.r).some(n => here(n)?.feature?.type === 'trees')),
+      cold_forge: () => put('cold_forge', cells.find(c => on(c) && free(c) && from(c) >= 6 && from(c) <= 16 && level(c) >= 4 && neighbors(c.q, c.r).filter(n => here(n)?.feature?.type === 'trees').length >= 2)
+        || cells.find(c => on(c) && free(c) && from(c) >= 6 && level(c) >= 4)),
+      old_tower: () => put('old_tower', cells.filter(c => on(c) && free(c) && here(c).h >= 3 && level(c) >= 2)
+        .sort((a, b) => (Math.abs((this.riverQ.get(a.r) ?? 0) - a.q) - here(a).h * 1.5) - (Math.abs((this.riverQ.get(b.r) ?? 0) - b.q) - here(b).h * 1.5))[0]),
+      old_bridge: () => {
+        const spans = [];
+        for (const c of cells) {
+          if (!on(c) || !free(c) || !this.nearBank(c.q, c.r)) continue;
+          for (let e = 0; e < 6; e++) {
+            const tiles = [];
+            let cur = c, land = null;
+            for (let i = 0; i <= 6; i++) {
+              cur = neighbor(cur.q, cur.r, e);
+              const col = here(cur);
+              if (!col) break;
+              if (isWater(col.terrain)) { tiles.push({ q: col.q, r: col.r }); continue; }
+              land = col;
+              break;
+            }
+            const start = here(c);
+            if (!land || !tiles.length || on(land) || Math.abs(land.h - start.h) > 1 || land.feature) continue;
+            const h = Math.min(land.h, start.h);
+            if (tiles.some(t => here(t).h > h)) continue;
+            spans.push({ c, span: { edge: e, tiles, h }, score: tiles.length + Math.abs(from(c) - 12) * 0.2 });
+          }
+        }
+        spans.sort((a, b) => a.score - b.score);
+        return spans[0] ? put('old_bridge', spans[0].c, { span: spans[0].span }) : false;
+      },
+    };
+    let n = 0;
+    for (const id of this.rng.shuffle(Object.keys(lay))) {
+      if (n >= this.opt.places) break;
+      if (lay[id]()) n++;
+    }
+    this.placed = n;
+  }
+
+  /**
+   * Cut a rock face into the ground behind `c`. False, and nothing touched, if
+   * that would open a way up or shut one that was there.
+   */
+  faceOf(map, c) {
+    const was = cutFace(map, c, this.maxHeight);
+    if (!was) return false;
+    for (const o of was) this.setH(o.q, o.r, map.heightAt(o.q, o.r));
+    const now = this.walkableOn(map);
+    if (now.size === this.walkable.size && [...now].every(k => this.walkable.has(k))) return true;
+    uncut(map, was);
+    for (const o of was) this.setH(o.q, o.r, o.h);
+    return false;
+  }
+
+  /** Is this world fit to live in? 1 if it is, less if it falls short. */
+  fitness(map) {
+    const near = [...this.walkable].length;
+    const villages = this.villages.filter(v => neighbors(v.q, v.r).some(n => this.walkable.has(this.key(n.q, n.r)))).length;
+    const camps = [...map].filter(c => c.feature?.type === 'camp');
+    const water = this.cells.some(c => this.water.has(this.key(c.q, c.r)) && distance(c.q, c.r, this.spawn.q, this.spawn.r) <= 8);
+    const close = this.villages.some(v => distance(v.q, v.r, this.spawn.q, this.spawn.r) <= 11);
+    const across = camps.filter(c => !this.nearBank(c.q, c.r)).length;
+    return Math.min(1, near / 380) * (villages >= this.opt.villages ? 1 : 0.6) * (camps.length >= 3 && across >= 3 ? 1 : 0.5)
+      * (this.placed >= this.opt.places ? 1 : 0.8) * (this.mesas.length >= 2 && this.crown ? 1 : 0.8) * (water ? 1 : 0.7) * (map.hasCrossings() ? 1 : 0.7) * (close ? 1 : 0.8);
   }
 
   /**

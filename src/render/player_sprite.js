@@ -19,7 +19,7 @@
 //
 // Equipped slots:
 //   head    : amulet | null
-//   hand    : walking_stick | stone_knife | stone_axe | stone_hammer | iron_axe | pickaxe | bow | sword | null
+//   hand    : staff | bone_knife | stone_axe | stone_hammer | iron_axe | pickaxe | bow | sword | null
 //   offhand : shield | null
 //   body    : hide_armor | iron_mail | null
 //   feet    : boots | null
@@ -314,14 +314,17 @@ const CART_BACK = [
 
 /** Held items, upright, with the cell under the hand. Rotated for swings. */
 const ITEMS = {
-  walking_stick: { grip: [0, 5], rows: ['dd', 'wd', 'wd', 'tt', 'Wd', 'Wd', 'Wd', 'Wd', 'Wd', 'Wd', 'dd'] },
+  staff: { grip: [0, 5], rows: ['dd', 'wd', 'wd', 'tt', 'Wd', 'Wd', 'Wd', 'Wd', 'Wd', 'Wd', 'dd'] },
   sword: { grip: [1, 8], rows: ['.S.', '.SD', '.ED', '.ED', '.ED', '.ED', '.ED', 'GgG', '.d.', '.g.'] },
   bow: { grip: [2, 5], rows: ['.d.', 't.w', 't.w', 't.W', 't.W', 't.L', 't.W', 't.W', 't.w', 't.w', '.d.'] },
   iron_axe: { grip: [0, 6], rows: ['dES', 'wEc', 'WDE', 'W..', 'W..', 'W..', 'W..', 'd..'] },
   stone_axe: { grip: [0, 4], rows: ['tRr', 'wXr', 'W..', 'W..', 'W..', 'd..'] },
   pickaxe: { grip: [2, 5], rows: ['DEwES', 'D.W.c', '..W..', '..W..', '..W..', '..W..', '..d..'] },
   stone_hammer: { grip: [1, 4], rows: ['XRr', 'XRr', '.t.', '.W.', '.W.', '.d.'] },
-  stone_knife: { grip: [0, 2], rows: ['r', 'R', 'd', 'd'] },
+  iron_hammer: { grip: [1, 4], rows: ['DES', 'DES', '.t.', '.W.', '.W.', '.d.'] },
+  bone_knife: { grip: [0, 2], rows: ['r', 'R', 'd', 'd'] },
+  spear: { grip: [1, 7], rows: ['.r.', 'rRX', '.R.', '.t.', '.w.', '.W.', '.W.', '.W.', '.W.', '.W.', '.W.', '.d.'] },
+  yew_bow: { grip: [2, 5], rows: ['.g.', 't.r', 't.w', 't.w', 't.w', 't.g', 't.w', 't.w', 't.w', 't.r', '.g.'] },
   berry: { grip: [0, 0], rows: ['aA', 'aa'] },
 };
 
@@ -371,7 +374,7 @@ function drawItem(pen, id, gx, gy, orient = 'up') {
 /**
  * Normalize legacy `{ weapon, shield }` or 6-slot equipment snapshots, plus the
  * permanent `cloak` flag and the player's chosen `color`.
- * `walking_stick` belongs in `hand` (mutually exclusive with sword/weapons/tools).
+ * `staff` belongs in `hand` (mutually exclusive with sword/weapons/tools).
  */
 export function normalizeEquipped(eq) {
   if (!eq) {
@@ -390,12 +393,12 @@ export function normalizeEquipped(eq) {
   }
   let hand = eq.hand ?? eq.weapon ?? null;
   let offhand = eq.offhand ?? eq.shield ?? null;
-  if (offhand === 'walking_stick') {
-    if (!hand) hand = 'walking_stick';
+  if (offhand === 'staff') {
+    if (!hand) hand = 'staff';
     offhand = null;
   }
   const chopTool = eq.chopTool ?? (hand === 'iron_axe' || hand === 'stone_axe' ? hand : null);
-  const mineTool = eq.mineTool ?? (hand === 'pickaxe' || hand === 'stone_hammer' ? hand : null);
+  const mineTool = eq.mineTool ?? (['pickaxe', 'stone_hammer', 'iron_hammer'].includes(hand) ? hand : null);
   return {
     head: eq.head || null,
     hand,
@@ -420,13 +423,13 @@ function lookOf(eq = {}) {
   const pal = { k: INK, e: INK, E: '#6a3440', a: '#f2a48c', V: GEAR.V, v: GEAR.v, ...cloak, ...TRIM, ...SKIN, ...chest, ...feet };
   let hand = eq.hand ?? eq.weapon ?? null;
   let offhand = eq.offhand ?? eq.shield ?? null;
-  if (offhand === 'walking_stick') { hand = hand || 'walking_stick'; offhand = null; }
+  if (offhand === 'staff') { hand = hand || 'staff'; offhand = null; }
   const pack = eq.pack || null;
   return {
     pal, hand, offhand, pack,
     amulet: eq.head === 'amulet',
     chopTool: eq.chopTool ?? (hand === 'iron_axe' || hand === 'stone_axe' ? hand : null),
-    mineTool: eq.mineTool ?? (hand === 'pickaxe' || hand === 'stone_hammer' ? hand : null),
+    mineTool: eq.mineTool ?? (['pickaxe', 'stone_hammer', 'iron_hammer'].includes(hand) ? hand : null),
   };
 }
 
@@ -668,14 +671,15 @@ function drawActionHand(pen, view, look, action) {
   }
   // attack
   const hand = look.hand;
-  if (!hand || hand === 'walking_stick' || hand === 'bow') {
+  const bow = hand === 'bow' || hand === 'yew_bow';
+  if (!hand || hand === 'staff' || hand === 'spear' || bow) {
     const reach = p > 0.3 && p < 0.75 ? 2 : 0;
     const [hx, hy] = view === 's' ? [-5, -7 + reach] : view === 'n' ? [4, -9 - reach] : [5 + reach, -7];
     const orient = view === 's' ? 'down' : view === 'n' ? 'up' : 'fwd';
-    if (hand) drawItem(pen, hand === 'bow' ? 'bow' : 'walking_stick', hx, hy, hand === 'bow' ? 'up' : orient);
+    if (hand) drawItem(pen, hand, hx, hy, bow ? 'up' : orient);
     pen.put(SKIN.F, hx, hy);
     if (reach) {
-      const len = hand && hand !== 'bow' ? 8 : 2;
+      const len = hand && !bow ? 8 : 2;
       const [ix, iy] = view === 's' ? [hx, hy + len] : view === 'n' ? [hx, hy - len] : [hx + len, hy];
       pen.put(GEAR.S, ix, iy);
       for (const [a, b] of [[1, 0], [-1, 0], [0, -1], [0, 1]]) pen.put(SMEAR, ix + a, iy + b);
@@ -914,7 +918,7 @@ export function drawHooded(ctx, x, y, anim = {}, ghost = false) {
     if (view === 'se' || view === 's') drawPackBehind(pen, view, look, 3);
     // The stick laid down beside them.
     if (look.hand && !dying) {
-      const it = rotateItem(ITEMS[look.hand] || ITEMS.walking_stick, 'fwd');
+      const it = rotateItem(ITEMS[look.hand] || ITEMS.staff, 'fwd');
       pen.grid(G(view === 'n' || view === 'ne' ? -9 : -8, 0, it.rows.slice(0, 2)), GEAR);
     }
     if (look.pack === 'cart') pen.grid(G(-9, -4, ['OOOO', 'OAAO', 'OwWO', 'OOOO']), GEAR);

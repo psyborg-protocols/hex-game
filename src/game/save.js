@@ -1,25 +1,31 @@
 // save.js
 // Keeping a game.
 //
-// The world is saved whole rather than re-generated from its seed, because it is
-// no longer the world the seed produced: woods have been felled to bare floor,
-// cliffs mined down, veins emptied, structures put up. The seed is kept anyway,
-// so a save says which world it came from.
+// The world is saved whole rather than made again from its seed, because it is no
+// longer the world the seed produced: woods have been felled, rock split, fields
+// turned, structures put up. The seed is kept anyway, so a save says which world
+// it came from.
+//
+// The page this prototype lives on may not let it keep anything. Then the game
+// goes on without: everything here fails quietly, and says so when it is asked.
 
 import { WorldMap } from '../world/mapformat.js';
+import { rockFace, cutFace, uncut, walkFrom } from '../world/rockface.js';
+import { distance } from '../world/hexgrid.js';
+import { isWater } from '../world/tileset.js';
+import { moonOf } from './state.js';
+import { PLAYTEST_KEY, buildPlaytest } from './playtest.js';
 
-// The fork's saves are not the original game's: a different key, so the two can
-// sit side by side in one browser, and a new version, so neither reads the other.
-export const SAVE_VERSION = 2;
-export const SAVE_KEY = 'hexquest.save';
+export const SAVE_VERSION = 3;
+/** Not the released game's key: the two can sit side by side in one browser. */
+export const SAVE_KEY = 'hexquest.next.save';
 
 export function serialize(world, state, player) {
   return {
     version: SAVE_VERSION,
     savedAt: new Date().toISOString(),
     seed: world.seed,
-    // Columns only: `tiles` exists purely so editor.html can open a map, and it
-    // roughly doubles the size of a save for nothing.
+    // Columns only: `tiles` is there for the map editor, and doubles the size.
     map: { ...world.map.toJSON(), tiles: undefined },
     state,
     player: { q: player.q, r: player.r },
@@ -27,139 +33,125 @@ export function serialize(world, state, player) {
 }
 
 export function deserialize(data) {
-  if (!data || data.version !== SAVE_VERSION) {
-    throw new Error(`unreadable save (version ${data?.version ?? 'none'})`);
-  }
+  if (!data || data.version !== SAVE_VERSION) throw new Error(`unreadable save (version ${data?.version ?? 'none'})`);
   const map = WorldMap.fromJSON(data.map);
+  settle(map, data.player);
+  // Games kept when a moon was three days long: count the raids afresh, by the new one.
+  const raid = data.state.raid, moon = moonOf(data.state).moon;
+  if (raid && raid.moon > moon) { data.state.raid = { moon, stage: 'idle', from: null, target: null, band: [], startAt: null, route: null, routeAt: 0, felled: 0, lost: 0 }; data.state.signalled = null; for (const u of data.state.units || []) if (u.mode === 'raid') { u.mode = 'return'; u.target = null; } }
   return { map, state: data.state, player: data.player, seed: data.seed };
 }
 
-// -------------------------------------------------------------- local slot
-
-export function saveLocal(world, state, player) {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(serialize(world, state, player)));
-    return true;
-  } catch (err) {
-    // A full or blocked store should not take the game down mid-play.
-    console.warn('could not save', err);
-    return false;
+/**
+ * Worlds made before the mine and the cave went into the cliffs. Give each a rock
+ * face where it stands, if that shuts nobody in; or move it to one, if nobody has
+ * been there yet. A mine somebody has opened in the open stays where it is.
+ */
+function settle(map, player) {
+  for (const col of [...map]) {
+    const f = col.feature;
+    // Beans and herbs used to borrow the tomato and cabbage sheets.
+    if (f?.type === 'field' && ['beans', 'herb'].includes(f.crop) && col.sprite !== 'Tiles_FarmingBase') Object.assign(col, { sprite: 'Tiles_FarmingBase', frame: Math.abs(col.q * 7 + col.r * 13) % 3 });
+    if (f?.type !== 'place' || !['old_mine', 'bear_cave'].includes(f.place) || rockFace(map, col) >= 4) continue;
+    if (cutSafely(map, col, player) || f.done) continue;
+    const to = [...map].filter(c => (!c.feature || c.feature.type === 'trees') && !isWater(c.terrain) && c.terrain !== 'path' && distance(c.q, c.r, player.q, player.r) > 3 && rockFace(map, c) >= 4)
+      .sort((a, b) => distance(a.q, a.r, col.q, col.r) - distance(b.q, b.r, col.q, col.r)).slice(0, 30).find(c => cutSafely(map, c, player));
+    if (!to) continue;
+    delete col.feature;
+    map.get(to.q, to.r).feature = f;
   }
+}
+function cutSafely(map, col, player) {
+  const before = walkFrom(map, player), here = `${col.q},${col.r}`;
+  if (!before.has(here)) return false;
+  const was = cutFace(map, col);
+  if (!was) return false;
+  const after = walkFrom(map, player), cut = new Set(was.map(o => `${o.q},${o.r}`));
+  if (!cut.has(`${player.q},${player.r}`) && [...before].every(k => after.has(k) || cut.has(k))) return true;
+  uncut(map, was);
+  return false;
+}
+
+export const inText = (world, state, player) => JSON.stringify(serialize(world, state, player));
+/** Games kept before the knife was bone still say flint; it is the same knife. */
+export const fromText = text => { try { return deserialize(JSON.parse(text.replaceAll('"stone_knife"', '"bone_knife"'))); } catch { return null; } };
+
+export function saveLocal(text) {
+  try { localStorage.setItem(SAVE_KEY, text); return true; } catch { return false; }
 }
 
 export function loadLocal() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    return raw ? deserialize(JSON.parse(raw)) : null;
-  } catch (err) {
-    console.warn('could not load', err);
-    return null;
-  }
+    return raw ? fromText(raw) : null;
+  } catch { return null; }
 }
 
-/**
- * Put an already-parsed save — one read from a file — into the local slot, so an
- * import comes back up through exactly the same path a normal load takes.
- */
-export function writeLocal(bundle) {
-  localStorage.setItem(SAVE_KEY, JSON.stringify({
-    version: SAVE_VERSION,
-    savedAt: new Date().toISOString(),
-    seed: bundle.seed,
-    map: { ...bundle.map.toJSON(), tiles: undefined },
-    state: bundle.state,
-    player: bundle.player,
-  }));
-}
-
-export function hasLocal() {
-  try {
-    return !!localStorage.getItem(SAVE_KEY);
-  } catch {
-    return false;
-  }
-}
-
-export function clearLocal() {
-  try {
-    localStorage.removeItem(SAVE_KEY);
-  } catch { /* nothing to do */ }
-}
-
-/** When the local save was written, for the menu to show. */
-export function localSavedAt() {
+/** What the kept game is, for the menu to say: { savedAt, day }. */
+export function localInfo() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    return raw ? JSON.parse(raw).savedAt : null;
-  } catch {
-    return null;
-  }
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    return d.version === SAVE_VERSION ? { savedAt: d.savedAt, day: Math.floor((d.state.turn || 0) / 24) + 1, seed: d.seed } : null;
+  } catch { return null; }
 }
 
-// -------------------------------------------------------------- hosted game
+/** Can this browser keep anything at all? */
+export function canKeep() {
+  try { localStorage.setItem(`${SAVE_KEY}.try`, '1'); localStorage.removeItem(`${SAVE_KEY}.try`); return true; } catch { return false; }
+}
+
+// ------------------------------------------------------- a world with friends
 
 /**
- * A game you host has its own slot, so it never overwrites the one you play
- * alone. It keeps the world, you, and every friend's own progress (by player
- * id), so they get it back when they rejoin.
+ * Worlds with friends in them are kept apart, so that neither ever writes over
+ * the one you play alone: `room`, the one you opened, with what everybody had;
+ * and `left`, a copy of the last one you were a guest in.
  */
-export const ROOM_SAVE_KEY = 'hexquest.mp.save';
-
-export function saveRoom(world, state, player, room) {
+const own = new URLSearchParams(globalThis.location?.search || '').get('me');       // several of you in one browser, to try it out
+const SLOTS = Object.fromEntries(['room', 'left'].map(k => [k, `hexquest.next.${k}${own ? `:${own}` : ''}`]));
+export function saveRoom(slot, world, state, player, room) {
+  try { localStorage.setItem(SLOTS[slot], JSON.stringify({ ...serialize(world, state, player), room })); return true; } catch { return false; }
+}
+export function loadRoom(slot) {
   try {
-    localStorage.setItem(ROOM_SAVE_KEY, JSON.stringify({ ...serialize(world, state, player), room }));
-    return true;
-  } catch (err) {
-    console.warn('could not save the hosted game', err);
-    return false;
-  }
+    const d = JSON.parse(localStorage.getItem(SLOTS[slot]));
+    return d ? { ...deserialize(d), room: d.room } : null;
+  } catch { return null; }
+}
+export function roomInfo(slot) {
+  try {
+    const d = JSON.parse(localStorage.getItem(SLOTS[slot]));
+    return d?.version === SAVE_VERSION && d.room ? { slot, savedAt: d.savedAt, day: Math.floor((d.state.turn || 0) / 24) + 1, friends: d.room.friends || [] } : null;
+  } catch { return null; }
 }
 
-/** The hosted game, as { map, state, player, seed, room }, or null. */
-export function loadRoom() {
-  try {
-    const raw = localStorage.getItem(ROOM_SAVE_KEY);
-    if (!raw) return null;
-    const data = JSON.parse(raw);
-    return { ...deserialize(data), room: data.room || null };
-  } catch (err) {
-    console.warn('could not load the hosted game', err);
-    return null;
-  }
-}
+// -------------------------------------------------------------------- files
 
-export function roomSavedAt() {
-  try {
-    const raw = localStorage.getItem(ROOM_SAVE_KEY);
-    return raw ? JSON.parse(raw).savedAt : null;
-  } catch {
-    return null;
-  }
-}
-
-// ------------------------------------------------------------------- files
-
+/** The game as a file of its own, to keep or to take to another device. */
 export function downloadSave(world, state, player) {
-  const blob = new Blob([JSON.stringify(serialize(world, state, player))],
-    { type: 'application/json' });
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `hexquest-${world.seed}.json`;
+  a.href = URL.createObjectURL(new Blob([inText(world, state, player)], { type: 'application/json' }));
+  a.download = `across-the-river-day-${Math.floor((state.turn || 0) / 24) + 1}.json`;
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+export async function readSaveFile(file) {
+  const text = await file.text();
+  const d = JSON.parse(text);
+  if (d && d.version !== SAVE_VERSION && d.state) return { old: 'That game was saved by an older version, and the rules have changed too much since to carry it on.' };
+  const kept = fromText(text);
+  if (!kept) throw new Error('not a game');
+  return kept;
 }
 
-export function readSaveFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        resolve(deserialize(JSON.parse(reader.result)));
-      } catch (err) {
-        reject(err);
-      }
-    };
-    reader.onerror = () => reject(reader.error);
-    reader.readAsText(file);
-  });
+// --------------------------------------------------------------- the editor
+
+/** The map the editor left here to be walked about in. */
+export function loadPlaytest() {
+  try {
+    const d = JSON.parse(localStorage.getItem(PLAYTEST_KEY));
+    return d ? buildPlaytest(d) : null;
+  } catch { return null; }
 }

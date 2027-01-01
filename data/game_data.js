@@ -1,277 +1,325 @@
-// game_data.js — Hex Quest
-// Every item, recipe and skill level in the game.
+// game_data.js — Across the River
+// Every item, recipe, skill level and village in the game.
 //
-// DESIGN LAWS (see skill_map.md):
-//   - Minimal archetypes. 56 items, down from 93. If two items did the same job,
-//     one was cut; if an item did no job at all, it was cut. Every item left is
-//     either an input, a tool, a station, or has an effect you can feel.
-//   - True scarcity. Ore is hidden until Mind 3 (Lore), veins are finite, and some
-//     worlds have little or none. Villages are the counterweight: a smith village
-//     sells ore and ingots, a fisher village sells boats.
-//   - Redundancy. Cord from reeds or from hide. Planks by axe or by saw. The river
-//     by boat or by bridge. Ore by hammer or by pickaxe. A missing station can be
-//     borrowed from a village that trusts you.
-//   - Circularity. It takes tongs to make tongs, and a pickaxe (iron) to mine ore
-//     well enough to make a pickaxe.
-//   - Food is never "used". Carry it and it feeds your energy as you work.
+// DESIGN LAWS (docs/next/design.md; held by tests/laws.test.mjs):
+//   - Every thing opens something. If two items did the same job, one was cut.
+//   - No two routes are the same. Two ways to one end differ in cost, place,
+//     risk, or what else they give.
+//   - Every gate has two keys, and at least two skills lead into every other.
+//   - Every structure is better in one place than another.
+//   - Nothing can be bought, worked and sold back at a profit in the villages.
+//   - Food is never "used". Carry it and it feeds you as you work.
 //
 // `tools` entries: an item id, or an array meaning any one of them. A tool that
-//   is a structure means "stand next to one" (or at a village that has one and
-//   trusts you).
-// `needs` entries: 'skill:<skill>:<level>' or 'built:<item>'; nested arrays are any-of.
+//   is a structure means "stand next to one", or at a village that has one.
+// `needs` entries: 'skill:<skill>:<level>', 'way:<id>', 'green' (the green-wood
+//   shortcut) or 'built:<item>'; nested arrays are any-of.
+// `way`: the tool-way you must know to make it (WAYS below).
 // `kind`: raw | material | food | tool | gear | structure.
+
+// What a thing says about itself is all in words.js, in two voices.
+
+import { CLEAR, WAYS_SAY, DISH_SAY, CROP_CLEAR } from './words.js';
 
 const I = (id, name, kind, extra = {}) => ({
   id, name, kind, stack: kind === 'tool' || kind === 'gear' ? 1 : 30,
-  icon: `icons/${extra.iconId || id}.svg`, ...extra,
+  icon: `icons/${extra.iconId || id}.svg`, desc: CLEAR[id] || '', ...extra,
 });
 
+/**
+ * `weapon`: how a thing fights (src/game/fight.js). They differ in kind, not size.
+ *   dmg      what a plain blow takes
+ *   open     what it takes from a foe that has just missed (dmg + 1 if not said)
+ *   reach    hexes away it strikes (1 if not said)
+ *   push     drives the foe back a hex
+ *   stun     knocks the foe's next act out of it
+ *   pierce   takes no notice of armour
+ *   ranged   [nearest, farthest]: shot, not swung
+ *   reload   beats before it can be used again
+ *   brace    what a foe takes that steps in reach while you guard
+ *   riposte  what a foe takes whose blow you guard
+ *   wears    each blow may break it, as each stroke of work may
+ */
 export const ITEMS = {
   // ------------------------------------------------------------------ raw
-  berries: I('berries', 'Berries', 'raw', { food: 1, stack: 30, desc: 'Wild berries. I could probably live on these for a while...' }),
-  grain:   I('grain', 'Grain', 'raw', { food: 1, stack: 40, desc: 'Food, seed for a field, and the makings of bread and stew.' }),
-  meat:    I('meat', 'Raw Meat', 'raw', { food: 2, stack: 20, desc: 'Raw meat. I should probably cook this...' }),
-  fish:    I('fish', 'Fish', 'raw', { food: 2, stack: 20, desc: 'A fresh fish. It would be better cooked...' }),
-  herb:    I('herb', 'Herb', 'raw', { stack: 20, desc: 'Medicine found rarely in tall grass or grown from seed. Goes into salve, stew and shrines.' }),
-  herb_seed: I('herb_seed', 'Herb Seeds', 'raw', { iconId: 'seeds', stack: 20, desc: 'Rare wild herb seeds found in tall grass. Sow an herb patch to grow your own medicine.' }),
-  branch:  I('branch', 'Branch', 'raw', { desc: 'A dry branch. I could probably start a fire with this...' }),
-  log:     I('log', 'Log', 'raw', { desc: 'Wood. I could do anything with this!' }),
-  reed:    I('reed', 'Reed', 'raw', { desc: 'Reeds. I could probably twist these into cord...' }),
-  stone:   I('stone', 'Stone', 'raw', { desc: 'A rock.' }),
-  flint:   I('flint', 'Flint', 'raw', { desc: 'A sharp flintstone. I could start a fire with this.' }),
-  clay:    I('clay', 'Clay', 'raw', { desc: 'River clay. I could probably shape a pot out of this...' }),
-  hide:    I('hide', 'Hide', 'raw', { desc: 'Skinned from game with a knife. Cord, armour and packs.' }),
-  ore:     I('ore', 'Ore', 'raw', { desc: 'Only visible to someone who knows Lore (Mind 3). Smelted into ingots.' }),
+  berries: I('berries', 'Berries', 'raw', { food: 1 }),
+  grain:   I('grain', 'Grain', 'raw', { food: 1, stack: 40, seed: 'grain' }),
+  beans:   I('beans', 'Beans', 'raw', { food: 1, stack: 40, seed: 'beans' }),
+  pumpkin: I('pumpkin', 'Pumpkin', 'raw', { food: 3, stack: 5, seed: 'pumpkin' }),
+  herb:    I('herb', 'Herb', 'raw', { stack: 20, seed: 'herb' }),
+  honey:   I('honey', 'Honey', 'raw', { food: 3, stack: 20 }),
+  egg:     I('egg', 'Egg', 'raw', { food: 1, stack: 12 }),
+  meat:    I('meat', 'Raw Meat', 'raw', { food: 2, stack: 20 }),
+  fish:    I('fish', 'Fish', 'raw', { food: 2, stack: 20 }),
+  branch:  I('branch', 'Branch', 'raw'),
+  log:     I('log', 'Log', 'raw', { stack: 20 }),
+  reed:    I('reed', 'Reed', 'raw'),
+  stone:   I('stone', 'Stone', 'raw'),
+  flint:   I('flint', 'Flint', 'raw', { stack: 20 }),
+  clay:    I('clay', 'Clay', 'raw'),
+  bone:    I('bone', 'Bone', 'raw', { stack: 20 }),
+  hide:    I('hide', 'Hide', 'raw', { stack: 20 }),
+  ore:     I('ore', 'Ore', 'raw', { stack: 20 }),
 
   // ------------------------------------------------------------ materials
-  cord:    I('cord', 'Cord', 'material', { desc: 'Cord. I could probably set a snare with this...' }),
-  plank:   I('plank', 'Plank', 'material', { desc: 'Split and whittled from a log with an axe and knife. Every wooden build needs them.' }),
-  block:   I('block', 'Stone Block', 'material', { iconId: 'stone_block', desc: 'Dressed stone for walls, the forge and shrines.' }),
-  ingot:   I('ingot', 'Ingot', 'material', { desc: 'Smelted metal. The great unlock.' }),
+  cord:    I('cord', 'Cord', 'material'),
+  plank:   I('plank', 'Plank', 'material'),
+  block:   I('block', 'Stone Block', 'material', { iconId: 'stone_block' }),
+  brick:   I('brick', 'Brick', 'material'),
+  ingot:   I('ingot', 'Ingot', 'material', { stack: 20 }),
+  axe_head: I('axe_head', 'Axe Head', 'material', { stack: 5 }),
+  lime:    I('lime', 'Lime', 'material', { stack: 20, only: 'masons' }),
 
   // ----------------------------------------------------------------- food
-  meal:    I('meal', 'Cooked Meal', 'food', { food: 4, stack: 20, iconId: 'cooked_meat', desc: 'A hot meal. It smells wonderful.' }),
-  bread:   I('bread', 'Bread', 'food', { food: 4, stack: 20, desc: 'Baked from grain at a hearth. Keeps a farm fed.' }),
-  stew:    I('stew', 'Stew', 'food', { food: 7, stack: 20, desc: 'Meat, grain and herb in a pot. The best food per slot.' }),
-  rations: I('rations', 'Trail Rations', 'food', { food: 5, stack: 40, desc: 'Packed tight for long expeditions: stacks to 40.' }),
-  salve:   I('salve', 'Salve', 'food', { heal: 5, stack: 10, desc: 'Heals 5 health. Used automatically when you are badly hurt.' }),
+  meal:    I('meal', 'Roast', 'food', { food: 4, stack: 20, iconId: 'cooked_meat' }),
+  bread:   I('bread', 'Bread', 'food', { food: 4, stack: 20, dish: 'bread' }),
+  stew:    I('stew', 'Stew', 'food', { food: 7, stack: 10, dish: 'stew' }),
+  cake:    I('cake', 'Sweet Cake', 'food', { food: 5, stack: 10, dish: 'cake' }),
+  broth:   I('broth', 'Bone Broth', 'food', { food: 3, stack: 10, dish: 'broth' }),
+  salve:   I('salve', 'Salve', 'food', { heal: 5, stack: 10 }),
 
   // ---------------------------------------------------------------- tools
-  stone_knife:  I('stone_knife', 'Flint Knife', 'tool', { slot: 'hand', attack: 1, desc: 'A keen flint knife. I could probably whittle planks with this...' }),
-  stone_axe:    I('stone_axe', 'Stone Axe', 'tool', { slot: 'hand', attack: 2, desc: 'A stone axe. I could probably bring down a tree with this...' }),
-  stone_hammer: I('stone_hammer', 'Stone Hammer', 'tool', { slot: 'hand', attack: 1, desc: 'A stone hammer. I could probably cut stone into blocks with this...' }),
-  fishing_rod:  I('fishing_rod', 'Fishing Rod', 'tool', { desc: 'I should find a good fishing spot.' }),
-  pot:          I('pot', 'Clay Pot', 'tool', { desc: 'Needed to cook stew and mix salve.' }),
-  wood_tongs:   I('wood_tongs', 'Green-wood Tongs', 'tool', { iconId: 'bone_tongs', desc: 'Hold hot metal. Enough to smelt, and to forge iron tongs.' }),
-  iron_tongs:   I('iron_tongs', 'Iron Tongs', 'tool', { iconId: 'tongs', desc: 'Smelt 3 ore into 2 ingots instead of 2 into 1.' }),
-  iron_axe:     I('iron_axe', 'Iron Axe', 'tool', { slot: 'hand', attack: 3, iconId: 'axe', desc: 'Fells two logs at a time. A fine weapon too.' }),
-  pickaxe:      I('pickaxe', 'Pickaxe', 'tool', { slot: 'hand', attack: 2, desc: 'Mines ore three times faster than a hammer; quarries cliff faces swiftly.' }),
-  saw:          I('saw', 'Iron Saw', 'tool', { desc: 'Saws a log into four planks instead of two.' }),
-  boat:         I('boat', 'Boat', 'tool', { desc: 'Carry it and you can row across rivers and lakes.' }),
+  bone_knife:  I('bone_knife', 'Bone Knife', 'tool', { slot: 'hand', weapon: { dmg: 1, open: 5, wears: true } }),
+  stone_axe:    I('stone_axe', 'Stone Axe', 'tool', { slot: 'hand', weapon: { dmg: 3, wears: true } }),
+  stone_hammer: I('stone_hammer', 'Stone Hammer', 'tool', { slot: 'hand', weapon: { dmg: 2, stun: true, wears: true } }),
+  fishing_rod:  I('fishing_rod', 'Fishing Rod', 'tool'),
+  pot:          I('pot', 'Clay Pot', 'tool'),
+  wood_tongs:   I('wood_tongs', 'Green-wood Tongs', 'tool', { iconId: 'bone_tongs' }),
+  iron_tongs:   I('iron_tongs', 'Iron Tongs', 'tool', { iconId: 'tongs' }),
+  iron_hammer:  I('iron_hammer', 'Iron Hammer', 'tool', { slot: 'hand', iconId: 'hammer', weapon: { dmg: 3, stun: true } }),
+  iron_axe:     I('iron_axe', 'Iron Axe', 'tool', { slot: 'hand', iconId: 'axe', weapon: { dmg: 4 } }),
+  pickaxe:      I('pickaxe', 'Pickaxe', 'tool', { slot: 'hand', weapon: { dmg: 3, pierce: true } }),
+  saw:          I('saw', 'Iron Saw', 'tool'),
+  bellows:      I('bellows', 'Bellows', 'tool', { only: 'smiths' }),
+  boat:         I('boat', 'Boat', 'tool'),
 
   // ----------------------------------------------------------------- gear
-  basket:        I('basket', 'Basket', 'gear', { slot: 'pack', slots: 4, desc: 'A woven basket. I can carry more now.' }),
-  leather_pack:  I('leather_pack', 'Leather Pack', 'gear', { slot: 'pack', slots: 6, desc: '+6 pack slots while worn.' }),
-  cart:          I('cart', 'Cart', 'gear', { slot: 'pack', slots: 8, desc: '+8 pack slots, and you travel roads faster while worn.' }),
-  walking_stick: I('walking_stick', 'Walking Stick', 'gear', { slot: 'hand', moveBonus: 2, desc: 'A good stick will help me walk.' }),
-  boots:         I('boots', 'Leather Boots', 'gear', { slot: 'feet', moveBonus: 2, desc: 'Stout stitched leather boots. +2 hexes per turn while worn.' }),
-  bow:           I('bow', 'Bow', 'gear', { slot: 'hand', attack: 3, range: 2, desc: 'Hunt without spending cord, for more meat. Shoots raiders 2 hexes away while worn.' }),
-  sword:         I('sword', 'Sword', 'gear', { slot: 'hand', attack: 4, desc: 'The best weapon there is.' }),
-  hide_armor:    I('hide_armor', 'Hide Armour', 'gear', { slot: 'body', defense: 1, desc: '+1 defence die while worn.' }),
-  shield:        I('shield', 'Wooden Shield', 'gear', { slot: 'offhand', defense: 1, desc: '+1 defence die while worn.' }),
-  iron_mail:     I('iron_mail', 'Iron Mail', 'gear', { slot: 'body', defense: 2, desc: '+2 defence dice while worn.' }),
-  cloak:         I('cloak', 'Hooded Cloak', 'gear', { don: true, desc: 'A wool cloak and hood, dyed your colour. Put it on and it is yours for good: it keeps the night chill off when you sleep away from a fire. Sold in farming and herbalist villages.' }),
-  amulet:        I('amulet', 'Flint Amulet', 'gear', { slot: 'head', defense: 1, desc: '+1 defence die while worn. Also the heart of a shrine.' }),
-  whetstone:     I('whetstone', 'Whetstone', 'gear', { attackBonus: 1, desc: '+1 attack die with any blade or axe.' }),
-  rally_banner:  I('rally_banner', 'Rally Banner', 'gear', { desc: 'Near a raider camp, every village that trusts you sends a fighter to your side.' }),
-  dog:           I('dog', 'Dog', 'gear', { stack: 1, desc: 'Tamed from a rare wild dog. Follows you, +1 attack die, and an extra catch when you hunt or forage.' }),
+  basket:     I('basket', 'Basket', 'gear', { slot: 'pack', slots: 6 }),
+  cart:       I('cart', 'Cart', 'gear', { slot: 'pack', slots: 14 }),
+  staff:      I('staff', 'Staff', 'gear', { slot: 'hand', moveBonus: 2, iconId: 'staff', weapon: { dmg: 1, push: true } }),
+  spear:      I('spear', 'Spear', 'gear', { slot: 'hand', weapon: { dmg: 2, reach: 2, brace: 3 } }),
+  bow:        I('bow', 'Bow', 'gear', { slot: 'hand', weapon: { dmg: 2, ranged: [2, 4], reload: 1 } }),
+  yew_bow:    I('yew_bow', 'Yew Bow', 'gear', { slot: 'hand', only: 'woodcutters', iconId: 'yew_bow', weapon: { dmg: 3, ranged: [2, 6], reload: 1 } }),
+  sword:      I('sword', 'Sword', 'gear', { slot: 'hand', weapon: { dmg: 3, riposte: 3 } }),
+  shield:     I('shield', 'Wooden Shield', 'gear', { slot: 'offhand', guard: true }),
+  hide_armor: I('hide_armor', 'Hide Armour', 'gear', { slot: 'body', armor: 1 }),
+  iron_mail:  I('iron_mail', 'Iron Mail', 'gear', { slot: 'body', armor: 2 }),
+  boots:      I('boots', 'Hide Boots', 'gear', { slot: 'feet', moveBonus: 2 }),
+  cloak:      I('cloak', 'Hooded Cloak', 'gear', { don: true }),
+  whetstone:  I('whetstone', 'Whetstone', 'gear'),
+  dog:        I('dog', 'Dog', 'gear'),
+  tent:       I('tent', 'Hide Tent', 'gear', { placeable: true, iconId: 'tent' }),
+  hen:        I('hen', 'Hens', 'gear', { stack: 2, only: 'farmers' }),
+  skep:       I('skep', 'Bee Skep', 'gear', { only: 'herbalists' }),
+  skep_empty: I('skep_empty', 'Empty Skep', 'gear'),
+  wild_skep:  I('wild_skep', 'Skep of Wild Bees', 'gear', { iconId: 'skep_wild' }),
+  net:        I('net', 'Fishing Net', 'gear', { only: 'fishers' }),
 
   // ----------------------------------------------------------- structures
-  hearth:     I('hearth', 'Hearth', 'structure', { hp: 8, iconId: 'stone_oven', desc: 'A warm hearth. Somewhere to cook, and to rest.' }),
-  hut:        I('hut', 'Hut', 'structure', { hp: 14, iconId: 'cabin', desc: 'Home. +6 max energy, a 16-slot stash, full heal when you rest, respawn point.' }),
-  workbench:  I('workbench', 'Workbench', 'structure', { hp: 8, desc: 'Bows, boats, shields and carts are made here.' }),
-  field:      I('field', 'Field', 'structure', { hp: 4, desc: 'Sow grain or rare herb seeds; reap a rich harvest a day later.' }),
-  palisade:   I('palisade', 'Palisade', 'structure', { hp: 10, iconId: 'wood_fence', wall: true, desc: 'A wall raiders cannot pass; they must hack through it.' }),
-  stone_wall: I('stone_wall', 'Stone Wall', 'structure', { hp: 22, wall: true, desc: 'A wall twice as tough as a palisade.' }),
-  watchtower: I('watchtower', 'Watchtower', 'structure', { hp: 12, desc: 'Shoots any raider within 3 hexes, and warns you of raids early.' }),
-  forge:      I('forge', 'Forge', 'structure', { hp: 16, desc: 'Smelt ore into ingots and forge iron.' }),
-  shrine:     I('shrine', 'Shrine', 'structure', { hp: 16, desc: 'Heals you nearby, and raiders will not ransack anything within 2 hexes.' }),
-  ladder:     I('ladder', 'Ladder', 'structure', { desc: 'Climb a cliff face you could not otherwise.' }),
-  bridge:     I('bridge', 'Bridge', 'structure', { desc: 'Spans water for good. Costs 3 planks for every hex it crosses.' }),
+  campfire:      I('campfire', 'Campfire', 'structure', { hp: 3, iconId: 'hearth' }),
+  hearth:        I('hearth', 'Hearth', 'structure', { hp: 8, iconId: 'clay_oven' }),
+  brick_furnace: I('brick_furnace', 'Brick Furnace', 'structure', { hp: 10, iconId: 'kiln' }),
+  stone_furnace: I('stone_furnace', 'Stone Furnace', 'structure', { hp: 22, iconId: 'stone_oven' }),
+  tent_set:      I('tent_set', 'Tent', 'structure', { hp: 6, iconId: 'tent', home: true, stash: 6 }),
+  cart_set:      I('cart_set', 'Cart', 'structure', { hp: 6, iconId: 'cart', stash: 14 }),
+  hut:           I('hut', 'Hut', 'structure', { hp: 14, iconId: 'cabin', home: true, stash: 16 }),
+  house:         I('house', 'House', 'structure', { hp: 30, iconId: 'stone_house', home: true, stash: 32 }),
+  field:         I('field', 'Field', 'structure', { hp: 4 }),
+  coop:          I('coop', 'Coop', 'structure', { hp: 5, iconId: 'coop' }),
+  hive:          I('hive', 'Hive', 'structure', { hp: 4, iconId: 'skep' }),
+  net_set:       I('net_set', 'Net', 'structure', { hp: 3, iconId: 'net' }),
+  palisade:      I('palisade', 'Palisade', 'structure', { hp: 9, iconId: 'wood_fence', wall: true }),
+  stone_wall:    I('stone_wall', 'Stone Wall', 'structure', { hp: 20, wall: true, stand: true }),
+  watchtower:    I('watchtower', 'Watchtower', 'structure', { hp: 12 }),
+  shrine:        I('shrine', 'Shrine', 'structure', { hp: 16 }),
+  ladder:        I('ladder', 'Ladder', 'structure'),
+  bridge:        I('bridge', 'Bridge', 'structure'),
 };
 
+/** What the first dish you eat in a day does for that day. */
+export const DISHES = {
+  bread: { ...DISH_SAY.bread, walk: 1 / 3 },
+  stew:  { ...DISH_SAY.stew, hp: 3, heal: 3 },
+  cake:  { ...DISH_SAY.cake, work: 1 / 3 },
+  broth: { ...DISH_SAY.broth, awake: true },
+};
+
+/** Coin for one, before a village has its say (economy.js). Worked out from the labour in it. */
 export const ITEM_BASE_PRICES = {
-  berries: 1, grain: 1, meat: 2, fish: 2, herb: 3, herb_seed: 4, branch: 1, log: 2, reed: 1,
-  stone: 1, flint: 2, clay: 2, hide: 4, ore: 8,
-  cord: 2, plank: 3, block: 4, ingot: 16,
-  meal: 5, bread: 4, stew: 8, rations: 6, salve: 10,
-  stone_knife: 6, stone_axe: 8, stone_hammer: 8, fishing_rod: 8, pot: 8,
-  wood_tongs: 5, iron_tongs: 24, iron_axe: 30, pickaxe: 40, saw: 28, boat: 45,
-  basket: 10, leather_pack: 25, cart: 60, walking_stick: 8, boots: 22, bow: 22, sword: 70, hide_armor: 20,
-  shield: 18, iron_mail: 80, amulet: 12, cloak: 18, whetstone: 25, rally_banner: 30, dog: 40,
+  berries: 1, grain: 1, beans: 3, pumpkin: 4, herb: 3, honey: 5, egg: 2, meat: 3, fish: 3,
+  branch: 1, log: 5, reed: 1, stone: 1, flint: 2, clay: 1, bone: 2, hide: 4, ore: 7,
+  cord: 1, plank: 3, block: 3, brick: 1, ingot: 20, lime: 6, axe_head: 5,
+  meal: 5, bread: 3, stew: 9, cake: 7, broth: 7, salve: 9,
+  bone_knife: 7, stone_axe: 9, stone_hammer: 8, fishing_rod: 6, pot: 6,
+  wood_tongs: 6, iron_tongs: 28, iron_hammer: 30, iron_axe: 32, pickaxe: 52, saw: 32, bellows: 40, boat: 42,
+  basket: 10, cart: 60, staff: 5, spear: 9, bow: 14, yew_bow: 58, sword: 80, shield: 18,
+  hide_armor: 24, iron_mail: 110, boots: 14, cloak: 18, whetstone: 9, dog: 40, tent: 26,
+  hen: 10, skep: 20, net: 16, skep_empty: 5, wild_skep: 12,
 };
 
-/** How much damage a structure takes before raiders tear it down. */
+/** How much a structure takes before raiders tear it down. */
 export const STRUCTURE_HP = Object.fromEntries(
   Object.values(ITEMS).filter(i => i.kind === 'structure' && i.hp).map(i => [i.id, i.hp]));
 
+/** Stations, by what they can do. */
+const FIRE = ['campfire', 'hearth', 'brick_furnace'];
+const HEARTH = ['hearth', 'brick_furnace'];
+const FURNACE = ['brick_furnace', 'stone_furnace'];
+const TONGS = ['iron_tongs', 'wood_tongs'];
+const AXE = ['iron_axe', 'stone_axe'];
+const HAMMER = ['iron_hammer', 'stone_hammer'];
+const CUTTER = ['iron_hammer', 'stone_hammer', 'pickaxe'];
+
 const R = (id, name, skill, level, inputs, output, extra = {}) =>
-  ({ id, name, skill, level, inputs, output, xp: extra.xp ?? level * 3, ...extra });
+  ({ id, name, skill, level, inputs, output, xp: extra.xp ?? (level + 1) * 3, ...extra });
+const build = { category: 'build' };
 
 export const RECIPES = {
-  // ======================================================== STONEWORKING
-  stone_knife:  R('stone_knife', 'Flint Knife', 'stoneworking', 1, { flint: 1, branch: 1 }, { stone_knife: 1 }, { xp: 4 }),
-  stone_axe:    R('stone_axe', 'Stone Axe', 'stoneworking', 1, { stone: 2, branch: 1, cord: 1 }, { stone_axe: 1 }, { xp: 5 }),
-  stone_hammer: R('stone_hammer', 'Stone Hammer', 'stoneworking', 1, { stone: 2, branch: 1, cord: 1 }, { stone_hammer: 1 }, { xp: 5 }),
-  cut_block:    R('cut_block', 'Dress Stone Blocks', 'stoneworking', 2, { stone: 2 }, { block: 1 }, { xp: 3, tools: [['stone_hammer', 'pickaxe']] }),
-  stone_wall:   R('stone_wall', 'Stone Wall', 'stoneworking', 3, { block: 3 }, { stone_wall: 1 }, { xp: 8, category: 'build', tools: [['stone_hammer', 'pickaxe']] }),
-  forge:        R('forge', 'Forge', 'stoneworking', 3, { block: 6, clay: 4, log: 2 }, { forge: 1 }, { xp: 25, category: 'build', tools: [['stone_hammer', 'pickaxe']] }),
-  whetstone:    R('whetstone', 'Whetstone', 'stoneworking', 4, { block: 1, flint: 2 }, { whetstone: 1 }, { xp: 12, tools: [['stone_hammer', 'pickaxe']] }),
-  shrine:       R('shrine', 'Shrine', 'stoneworking', 4, { block: 4, herb: 3, amulet: 1 }, { shrine: 1 }, { xp: 20, category: 'build', tools: [['stone_hammer', 'pickaxe']], needs: ['skill:mind:3'] }),
-  mason_block:  R('mason_block', 'Master Masonry', 'stoneworking', 5, { stone: 1 }, { block: 1 }, { xp: 2, tools: [['stone_hammer', 'pickaxe']] }),
+  // ======================================================== WOOD CRAFTING
+  cord_reed:    R('cord_reed', 'Twist Cord', 'woodcrafting', 0, { reed: 2 }, { cord: 2 }, { xp: 3 }),
+  cord_hide:    R('cord_hide', 'Cut Hide Cord', 'woodcrafting', 0, { hide: 1 }, { cord: 4 }, { xp: 3, tools: ['bone_knife'] }),
+  weave_skep:   R('weave_skep', 'Weave a Skep', 'woodcrafting', 1, { reed: 6, cord: 1 }, { skep_empty: 1 }, { xp: 4 }),
+  basket:       R('basket', 'Basket', 'woodcrafting', 1, { reed: 5, branch: 2 }, { basket: 1 }),
+  fishing_rod:  R('fishing_rod', 'Fishing Rod', 'woodcrafting', 1, { branch: 1, cord: 1, bone: 1 }, { fishing_rod: 1 }, { xp: 5 }),
+  staff:        R('staff', 'Staff', 'woodcrafting', 1, { branch: 2, cord: 1 }, { staff: 1 }, { xp: 5 }),
+  stone_axe:    R('stone_axe', 'Stone Axe', 'woodcrafting', 0, { stone: 2, branch: 1, cord: 1 }, { stone_axe: 1 }, { xp: 5, way: 'axe' }),
+  haft_axe:     R('haft_axe', 'Tie On an Axe Head', 'woodcrafting', 0, { axe_head: 1, branch: 1, cord: 1 }, { stone_axe: 1 }, { xp: 1 }),
+  spear:        R('spear', 'Spear', 'woodcrafting', 1, { branch: 2, flint: 1, cord: 1 }, { spear: 1 }, { tools: ['bone_knife'] }),
+  split_planks: R('split_planks', 'Split Planks', 'woodcrafting', 2, { log: 1 }, { plank: 2 }, { xp: 4, tools: [AXE] }),
+  saw_planks:   R('saw_planks', 'Saw Planks', 'woodcrafting', 1, { log: 1 }, { plank: 4 }, { xp: 4, tools: ['saw'] }),
+  palisade:     R('palisade', 'Palisade', 'woodcrafting', 2, { log: 2 }, { palisade: 1 }, { xp: 6, ...build }),
+  ladder:       R('ladder', 'Ladder', 'woodcrafting', 3, { plank: 1, cord: 1 }, { ladder: 1 }, { xp: 10, ...build, perRise: { plank: 1 } }),
+  bow:          R('bow', 'Bow', 'woodcrafting', 3, { log: 1, cord: 3 }, { bow: 1 }, { tools: [['bone_knife', ...AXE]] }),
+  shield:       R('shield', 'Wooden Shield', 'woodcrafting', 3, { plank: 3, hide: 1 }, { shield: 1 }),
+  wood_tongs:   R('wood_tongs', 'Green-wood Tongs', 'woodcrafting', 1, { branch: 3, cord: 1 }, { wood_tongs: 1 }, { needs: [['green', 'skill:forging:2']] }),
+  boat:         R('boat', 'Boat', 'woodcrafting', 4, { plank: 5, log: 2, cord: 3 }, { boat: 1 }, { xp: 18 }),
+  watchtower:   R('watchtower', 'Watchtower', 'woodcrafting', 4, { log: 3, plank: 4, cord: 2 }, { watchtower: 1 }, { xp: 16, ...build }),
+  bridge:       R('bridge', 'Bridge', 'woodcrafting', 5, { log: 2 }, { bridge: 1 }, { xp: 25, ...build, perSpan: { plank: 2 } }),
+  cart:         R('cart', 'Cart', 'woodcrafting', 5, { plank: 6, log: 2, ingot: 1 }, { cart: 1 }, { xp: 20 }),
 
-  // ========================================================= WOODWORKING
-  cord_reed:    R('cord_reed', 'Twist Reed Cord', 'woodworking', 1, { reed: 2 }, { cord: 2 }, { xp: 3 }),
-  cord_hide:    R('cord_hide', 'Cut Hide Cord', 'woodworking', 1, { hide: 1 }, { cord: 3 }, { xp: 3, tools: ['stone_knife'] }),
-  basket:       R('basket', 'Basket', 'woodworking', 1, { reed: 4, branch: 2 }, { basket: 1 }, { xp: 6 }),
-  fishing_rod:  R('fishing_rod', 'Fishing Rod', 'woodworking', 1, { branch: 2, cord: 1 }, { fishing_rod: 1 }, { xp: 5 }),
-  walking_stick:R('walking_stick', 'Walking Stick', 'woodworking', 1, { branch: 2, cord: 1 }, { walking_stick: 1 }, { xp: 5, tools: ['stone_knife'] }),
-  split_planks: R('split_planks', 'Split Planks', 'woodworking', 2, { log: 1 }, { plank: 2 }, { xp: 4, tools: [['stone_axe', 'iron_axe'], 'stone_knife'] }),
-  saw_planks:   R('saw_planks', 'Saw Planks', 'woodworking', 2, { log: 1 }, { plank: 4 }, { xp: 5, tools: ['saw'] }),
-  palisade:     R('palisade', 'Palisade', 'woodworking', 2, { log: 3 }, { palisade: 1 }, { xp: 6, category: 'build' }),
-  workbench:    R('workbench', 'Workbench', 'woodworking', 2, { log: 2, plank: 4 }, { workbench: 1 }, { xp: 10, category: 'build', tools: [['stone_axe', 'iron_axe']] }),
-  ladder:       R('ladder', 'Ladder', 'woodworking', 3, { plank: 3, cord: 2 }, { ladder: 1 }, { xp: 8, category: 'build' }),
-  bow:          R('bow', 'Bow', 'woodworking', 3, { plank: 2, cord: 2 }, { bow: 1 }, { xp: 10, tools: ['workbench'] }),
-  shield:       R('shield', 'Wooden Shield', 'woodworking', 3, { plank: 4, hide: 1 }, { shield: 1 }, { xp: 10, tools: ['workbench'] }),
-  boat:         R('boat', 'Boat', 'woodworking', 4, { plank: 6, log: 2, cord: 2 }, { boat: 1 }, { xp: 20, tools: ['workbench'] }),
-  watchtower:   R('watchtower', 'Watchtower', 'woodworking', 4, { log: 4, plank: 4, cord: 2 }, { watchtower: 1 }, { xp: 16, category: 'build' }),
-  bridge:       R('bridge', 'Bridge', 'woodworking', 5, { log: 2 }, { bridge: 1 }, { xp: 25, category: 'build', perSpan: { plank: 3 } }),
-  cart:         R('cart', 'Cart', 'woodworking', 5, { plank: 8, log: 2, ingot: 1 }, { cart: 1 }, { xp: 20, tools: ['workbench'] }),
+  // ======================================================== STONEWORKING
+  stone_hammer: R('stone_hammer', 'Stone Hammer', 'stoneworking', 0, { stone: 2, branch: 1, cord: 1 }, { stone_hammer: 1 }, { xp: 5, way: 'hammer' }),
+  cut_block:    R('cut_block', 'Cut a Block', 'stoneworking', 1, { stone: 2 }, { block: 1 }, { xp: 3, tools: [CUTTER] }),
+  stone_furnace:R('stone_furnace', 'Stone Furnace', 'stoneworking', 2, { block: 6, clay: 2 }, { stone_furnace: 1 }, { xp: 20, ...build }),
+  wedge_planks: R('wedge_planks', 'Split Planks with Wedges', 'stoneworking', 2, { log: 1, stone: 1 }, { plank: 2 }, { xp: 4, tools: [HAMMER] }),
+  stone_hearth: R('stone_hearth', 'Stone Hearth', 'stoneworking', 2, { block: 5 }, { hearth: 1 }, { xp: 10, ...build }),
+  stone_wall:   R('stone_wall', 'Stone Wall', 'stoneworking', 3, { block: 2 }, { stone_wall: 1 }, { xp: 8, ...build }),
+  whetstone:    R('whetstone', 'Whetstone', 'stoneworking', 1, { stone: 2, flint: 1 }, { whetstone: 1 }),
+  shrine:       R('shrine', 'Shrine', 'stoneworking', 4, { block: 5, herb: 3 }, { shrine: 1 }, { xp: 20, ...build, needs: ['skill:mind:2'] }),
+  master_block: R('master_block', 'Cut a Block, Nothing Wasted', 'stoneworking', 5, { stone: 1 }, { block: 1 }, { xp: 2, tools: [CUTTER] }),
 
   // ======================================================== HOMESTEADING
-  hearth:       R('hearth', 'Hearth', 'homesteading', 1, { stone: 4, log: 5 }, { hearth: 1 }, { xp: 10, category: 'build' }),
-  cook_meat:    R('cook_meat', 'Cook Meat', 'homesteading', 1, { meat: 1 }, { meal: 1 }, { xp: 2, tools: ['hearth'] }),
-  cook_fish:    R('cook_fish', 'Cook Fish', 'homesteading', 1, { fish: 1 }, { meal: 1 }, { xp: 2, tools: ['hearth'] }),
-  field:        R('field', 'Sow a Field', 'homesteading', 2, { grain: 2 }, { field: 1 }, { xp: 6, category: 'build' }),
-  herb_field:   R('herb_field', 'Sow Herbs', 'homesteading', 2, { herb_seed: 2 }, { field: 1 }, { xp: 8, category: 'build' }),
-  bread:        R('bread', 'Bake Bread', 'homesteading', 2, { grain: 3 }, { bread: 2 }, { xp: 4, tools: ['hearth'] }),
-  pot:          R('pot', 'Fire a Clay Pot', 'homesteading', 2, { clay: 3 }, { pot: 1 }, { xp: 6, tools: ['hearth'] }),
-  boots:        R('boots', 'Leather Boots', 'homesteading', 2, { hide: 2, cord: 1 }, { boots: 1 }, { xp: 8, tools: ['stone_knife'] }),
-  hut:          R('hut', 'Hut', 'homesteading', 3, { log: 6, plank: 4, reed: 4 }, { hut: 1 }, { xp: 20, category: 'build' }),
-  stew:         R('stew', 'Stew', 'homesteading', 3, { meat: 1, grain: 1, herb: 1 }, { stew: 2 }, { xp: 6, tools: ['pot', 'hearth'] }),
-  fish_stew:    R('fish_stew', 'Fish Stew', 'homesteading', 3, { fish: 1, grain: 1, herb: 1 }, { stew: 2 }, { xp: 6, tools: ['pot', 'hearth'] }),
-  hide_armor:   R('hide_armor', 'Hide Armour', 'homesteading', 3, { hide: 3, cord: 2 }, { hide_armor: 1 }, { xp: 10, tools: ['stone_knife'] }),
-  leather_pack: R('leather_pack', 'Leather Pack', 'homesteading', 4, { hide: 4, cord: 2 }, { leather_pack: 1 }, { xp: 12, tools: ['stone_knife'] }),
-  rations:      R('rations', 'Pack Trail Rations', 'homesteading', 5, { bread: 1, meal: 1 }, { rations: 3 }, { xp: 5, tools: ['hearth'] }),
+  campfire:     R('campfire', 'Campfire', 'homesteading', 0, { branch: 3 }, { campfire: 1 }, { xp: 4, ...build, tools: ['flint'] }),
+  cook_meat:    R('cook_meat', 'Roast Meat', 'homesteading', 0, { meat: 1 }, { meal: 1 }, { xp: 2, tools: [FIRE] }),
+  cook_fish:    R('cook_fish', 'Roast Fish', 'homesteading', 0, { fish: 1 }, { meal: 1 }, { xp: 2, tools: [FIRE] }),
+  bone_knife:   R('bone_knife', 'Bone Knife', 'homesteading', 0, { bone: 1, branch: 1 }, { bone_knife: 1 }, { xp: 5, way: 'knife', tools: [['stone', 'whetstone']] }),
+  field:        R('field', 'Sow a Field', 'homesteading', 1, {}, { field: 1 }, { xp: 6, ...build, seed: 2 }),
+  tent:         R('tent', 'Hide Tent', 'homesteading', 1, { hide: 4, branch: 4, cord: 2 }, { tent: 1 }, { xp: 10, tools: ['bone_knife'] }),
+  hut:          R('hut', 'Hut', 'homesteading', 2, { log: 5, reed: 4, cord: 2 }, { hut: 1 }, { xp: 16, ...build, tools: [AXE] }),
+  hearth:       R('hearth', 'Brick Hearth', 'homesteading', 2, { brick: 6, branch: 2 }, { hearth: 1 }, { xp: 10, ...build }),
+  bread:        R('bread', 'Bake Bread', 'homesteading', 2, { grain: 3 }, { bread: 2 }, { xp: 4, tools: [HEARTH] }),
+  stew:         R('stew', 'Stew', 'homesteading', 2, { meat: 1, beans: 1 }, { stew: 1 }, { xp: 6, tools: ['pot', FIRE], swaps: { meat: ['fish'], beans: ['pumpkin'] } }),
+  boots:        R('boots', 'Hide Boots', 'homesteading', 2, { hide: 2, cord: 1 }, { boots: 1 }, { tools: ['bone_knife'] }),
+  brick_furnace:R('brick_furnace', 'Brick Furnace', 'homesteading', 3, { brick: 8, clay: 2 }, { brick_furnace: 1 }, { xp: 18, ...build, on: 'hearth', needs: ['skill:forging:1'] }),
+  cake:         R('cake', 'Sweet Cake', 'homesteading', 3, { grain: 2, honey: 1 }, { cake: 2 }, { xp: 6, tools: [HEARTH], swaps: { honey: ['egg'] } }),
+  broth:        R('broth', 'Bone Broth', 'homesteading', 3, { herb: 1, bone: 1 }, { broth: 1 }, { xp: 5, tools: ['pot', FIRE] }),
+  hide_armor:   R('hide_armor', 'Hide Armour', 'homesteading', 3, { hide: 4, cord: 2 }, { hide_armor: 1 }, { tools: ['bone_knife'] }),
+  coop:         R('coop', 'Coop', 'homesteading', 2, { hen: 2, branch: 6, cord: 2 }, { coop: 1 }, { xp: 12, ...build }),
+  hive:         R('hive', 'Set the Hive', 'homesteading', 2, { skep: 1 }, { hive: 1 }, { xp: 10, ...build }),
+  hive_wild:    R('hive_wild', 'Set the Wild Hive', 'homesteading', 2, { wild_skep: 1 }, { hive: 1 }, { xp: 10, ...build }),
+  net_set:      R('net_set', 'Set the Net', 'homesteading', 1, { net: 1, branch: 2 }, { net_set: 1 }, { xp: 8, ...build }),
+  house:        R('house', 'House', 'homesteading', 4, { block: 6, plank: 6, cord: 2 }, { house: 1 }, { xp: 40, ...build, on: 'hut', tools: ['iron_hammer'], needs: ['skill:stoneworking:3'] }),
+  feast:        R('feast', 'Lay a Feast', 'homesteading', 5, { bread: 3, stew: 3, cake: 2 }, {}, { xp: 20, tools: [['house', 'hut']], effect: 'feast' }),
 
-  // ======================================================== METALWORKING
-  wood_tongs:   R('wood_tongs', 'Green-wood Tongs', 'metalworking', 1, { branch: 3, cord: 1 }, { wood_tongs: 1 }, { xp: 4 }),
-  smelt:        R('smelt', 'Smelt Ingot', 'metalworking', 1, { ore: 2, log: 1 }, { ingot: 1 }, { xp: 8, tools: ['forge', ['wood_tongs', 'iron_tongs']] }),
-  smelt_fine:   R('smelt_fine', 'Smelt Ingots (iron tongs)', 'metalworking', 3, { ore: 3, log: 1 }, { ingot: 2 }, { xp: 10, tools: ['forge', 'iron_tongs'] }),
-  iron_axe:     R('iron_axe', 'Iron Axe', 'metalworking', 2, { ingot: 1, plank: 1 }, { iron_axe: 1 }, { xp: 10, tools: ['forge', ['wood_tongs', 'iron_tongs']] }),
-  pickaxe:      R('pickaxe', 'Pickaxe', 'metalworking', 2, { ingot: 2, plank: 1 }, { pickaxe: 1 }, { xp: 12, tools: ['forge', ['wood_tongs', 'iron_tongs']] }),
-  iron_tongs:   R('iron_tongs', 'Iron Tongs', 'metalworking', 3, { ingot: 1 }, { iron_tongs: 1 }, { xp: 10, tools: ['forge', ['wood_tongs', 'iron_tongs']] }),
-  saw:          R('saw', 'Iron Saw', 'metalworking', 3, { ingot: 1, plank: 1 }, { saw: 1 }, { xp: 10, tools: ['forge', ['wood_tongs', 'iron_tongs']] }),
-  sword:        R('sword', 'Sword', 'metalworking', 4, { ingot: 3, plank: 1 }, { sword: 1 }, { xp: 18, tools: ['forge', 'iron_tongs'] }),
-  iron_mail:    R('iron_mail', 'Iron Mail', 'metalworking', 4, { ingot: 4, hide: 2 }, { iron_mail: 1 }, { xp: 20, tools: ['forge', 'iron_tongs'] }),
+  // ============================================================= FORGING
+  pot:          R('pot', 'Clay Pot', 'forging', 0, { clay: 3 }, { pot: 1 }, { xp: 5, tools: [FIRE], cracks: true }),
+  brick:        R('brick', 'Fire Bricks', 'forging', 1, { clay: 3 }, { brick: 3 }, { xp: 4, tools: [FIRE], cracks: true }),
+  smelt:        R('smelt', 'Smelt Iron', 'forging', 0, { ore: 2 }, { ingot: 1 }, { xp: 9, fuel: 1, tools: [FURNACE, TONGS], needs: [['skill:forging:2', 'green']] }),
+  iron_tongs:   R('iron_tongs', 'Iron Tongs', 'forging', 2, { ingot: 1 }, { iron_tongs: 1 }, { tools: [FURNACE, TONGS, HAMMER] }),
+  iron_hammer:  R('iron_hammer', 'Iron Hammer', 'forging', 2, { ingot: 1, branch: 1 }, { iron_hammer: 1 }, { tools: [FURNACE, TONGS, HAMMER] }),
+  iron_axe:     R('iron_axe', 'Iron Axe', 'forging', 3, { ingot: 1, plank: 1 }, { iron_axe: 1 }, { tools: [FURNACE, TONGS, HAMMER, 'whetstone'] }),
+  saw:          R('saw', 'Iron Saw', 'forging', 3, { ingot: 1, plank: 1 }, { saw: 1 }, { tools: [FURNACE, TONGS, HAMMER] }),
+  pickaxe:      R('pickaxe', 'Pickaxe', 'forging', 3, { ingot: 2, branch: 1 }, { pickaxe: 1 }, { tools: [FURNACE, TONGS, HAMMER] }),
+  sword:        R('sword', 'Sword', 'forging', 4, { ingot: 3, hide: 1 }, { sword: 1 }, { xp: 20, tools: [FURNACE, 'iron_tongs', 'iron_hammer', 'whetstone'] }),
+  iron_mail:    R('iron_mail', 'Iron Mail', 'forging', 4, { ingot: 4, hide: 2 }, { iron_mail: 1 }, { xp: 22, tools: [FURNACE, 'iron_tongs', 'iron_hammer'] }),
 
   // ================================================================ MIND
-  amulet:       R('amulet', 'Flint Amulet', 'mind', 1, { flint: 1, cord: 1 }, { amulet: 1 }, { xp: 0 }),
-  salve:        R('salve', 'Mix Salve', 'mind', 2, { herb: 2, clay: 1 }, { salve: 2 }, { xp: 0, tools: ['pot'] }),
-  rally_banner: R('rally_banner', 'Rally Banner', 'mind', 5, { hide: 2, plank: 2, cord: 2 }, { rally_banner: 1 }, { xp: 0, tools: ['workbench'] }),
+  salve:        R('salve', 'Mix Salve', 'mind', 2, { herb: 2 }, { salve: 1 }, { xp: 0, tools: ['pot', FIRE] }),
 };
 
-/** One line per level: what reaching it opens up. */
+/** The tool-ways: how to make an axe, a hammer, a knife (src/game/ways.js). */
+export const WAYS = {
+  axe:    { id: 'axe', name: 'the axe', makes: 'stone_axe', icon: 'icons/stone_axe.svg', ...WAYS_SAY.axe },
+  hammer: { id: 'hammer', name: 'the hammer', makes: 'stone_hammer', icon: 'icons/stone_hammer.svg', ...WAYS_SAY.hammer },
+  knife:  { id: 'knife', name: 'the knife', makes: 'bone_knife', icon: 'icons/bone_knife.svg', ...WAYS_SAY.knife },
+};
+
+/** The five skills. What each level opens is on the tree (skill_tree.js). */
 export const SKILL_INFO = {
-  stoneworking: {
-    1: ['Flint Knife, Stone Axe, Stone Hammer.', 'Gather stone and flint; quarry cliff faces with a hammer.'],
-    2: ['Dress stone into blocks.'],
-    3: ['Stone Walls.', 'The Forge (needs clay and logs too).'],
-    4: ['Whetstone: +1 attack die.', 'Shrine (with Mind 3): a sanctuary raiders will not touch.'],
-    5: ['Master Masonry: one stone makes one block.'],
-  },
-  woodworking: {
-    1: ['Twist cord from reeds, or cut it from hide.', 'Basket (+4 slots), Fishing Rod, Walking Stick (+2 hexes/turn).'],
-    2: ['Split planks (with axe and knife).', 'Palisade walls, and the Workbench.'],
-    3: ['Ladders to climb cliffs.', 'Bow and Wooden Shield (at a workbench).'],
-    4: ['Boat: row across water.', 'Watchtower: shoots raiders, warns of raids.'],
-    5: ['Bridge across the river.', 'Cart: +8 slots and fast roads.'],
-  },
-  homesteading: {
-    1: ['Relight the campfire (branch + flint) or build a Hearth: cook, rest, respawn.', 'Cook meat and fish into meals.'],
-    2: ['Sow grain or herb fields, bake bread, fire clay pots, stitch Leather Boots (+2 hexes/turn).'],
-    3: ['Hut: home, stash, more energy.', 'Stew, and Hide Armour.'],
-    4: ['Leather Pack (+6 slots).'],
-    5: ['Trail Rations: dense food for long trips.'],
-  },
-  metalworking: {
-    1: ['Green-wood tongs. Smelt ore into ingots at a forge.'],
-    2: ['Iron Axe and Pickaxe.'],
-    3: ['Iron Tongs (it takes tongs to make tongs): richer smelting.', 'Iron Saw: four planks a log.'],
-    4: ['Sword and Iron Mail.'],
-    5: ['Master Smith: every smelt gives one ingot more.'],
-  },
-  mind: {
-    1: ['Mind grows by meditating at scenic places and exploring the wild.', 'Find herbs. Flint Amulet (+1 defence).'],
-    2: ['Salve heals 5 (needs a pot).', 'Wild dogs may trust you (feed Cooked Meal or Raw Meat).'],
-    3: ['LORE: read the rock. Ore shows itself, and you can prospect.', 'Shrines (with Stoneworking 4).'],
-    4: ['Wayfinding: every village you trust reveals twice as much land.'],
-    5: ['Rally Banner: villages that trust you fight beside you at raider camps.'],
-  },
+  woodcrafting: { name: 'Wood Crafting' },
+  stoneworking: { name: 'Stoneworking' },
+  homesteading: { name: 'Homesteading' },
+  forging: { name: 'Forging' },
+  mind: { name: 'Mind' },
+};
+
+/** Different things made in a skill before it will go past a level: [to reach 1, 2, 3, 4, 5]. */
+export const WORKS_FOR = [0, 2, 3, 5, 6];
+
+/** The four crops. `sheet` draws it; `days` to ripen; `soil` what it does to the ground. */
+export const CROPS = {
+  grain:   { id: 'grain', name: 'Grain', item: 'grain', days: 2, soil: -1, base: 3, desc: CROP_CLEAR.grain },
+  beans:   { id: 'beans', name: 'Beans', item: 'beans', days: 2, soil: 1, base: 2, desc: CROP_CLEAR.beans },
+  pumpkin: { id: 'pumpkin', name: 'Pumpkins', item: 'pumpkin', days: 3, soil: -1, base: 1, lure: 2, desc: CROP_CLEAR.pumpkin },
+  herb:    { id: 'herb', name: 'Herbs', item: 'herb', days: 2, soil: 0, base: 2, shade: true, desc: CROP_CLEAR.herb },
 };
 
 /**
- * Village specialties. Each village is one of these: what it sells cheap and the
- * station it lends once it trusts you. What it asks of a stranger is not its
- * kind's business: see FAVOUR_POOL.
+ * The villages. Each teaches, hires out, keeps something you can use on the
+ * spot, and has one thing found nowhere else (`only`).
  */
 export const VILLAGE_KINDS = {
-  farmers:    { name: 'Farmers',    sells: ['grain', 'bread', 'meal', 'pot', 'cloak'], station: 'hearth' },
-  woodcutters:{ name: 'Woodcutters', sells: ['log', 'plank', 'cord', 'stone_knife', 'walking_stick', 'bow'], station: 'workbench' },
-  masons:     { name: 'Masons',     sells: ['stone', 'block', 'stone_hammer', 'clay'], station: 'workbench' },
-  fishers:    { name: 'Fishers',    sells: ['fish', 'reed', 'fishing_rod', 'boat'], station: 'hearth' },
-  herbalists: { name: 'Herbalists', sells: ['herb', 'herb_seed', 'salve', 'stone_knife', 'amulet', 'clay', 'cloak'], station: 'hearth' },
-  smiths:     { name: 'Smiths',     sells: ['ore', 'ingot', 'wood_tongs', 'pickaxe'], station: 'forge' },
+  farmers:     { name: 'Farmers', sells: ['grain', 'beans', 'pumpkin', 'bread', 'cloak', 'hen'], only: 'hen',
+    amenities: ['hearth', 'pot'], hires: { cart: 4 }, teaches: null, spot: 'the bread oven' },
+  woodcutters: { name: 'Woodcutters', sells: ['log', 'plank', 'cord', 'staff', 'stone_axe', 'shield', 'yew_bow'], only: 'yew_bow',
+    amenities: ['saw', 'stone_axe'], hires: { iron_axe: 5 }, teaches: 'axe', spot: 'the saw pit' },
+  masons:      { name: 'Masons', sells: ['stone', 'block', 'clay', 'brick', 'stone_hammer', 'lime'], only: 'lime',
+    amenities: ['stone_hammer'], hires: { pickaxe: 6, whetstone: 2 }, teaches: 'hammer', spot: 'the yard' },
+  fishers:     { name: 'Fishers', sells: ['fish', 'reed', 'cord', 'fishing_rod', 'boat', 'net'], only: 'net',
+    amenities: ['campfire'], hires: { boat: 6 }, teaches: 'knife', ferry: 3, spot: 'the ferry' },
+  herbalists:  { name: 'Herbalists', sells: ['herb', 'salve', 'honey', 'bone_knife', 'cloak', 'skep'], only: 'skep',
+    amenities: ['campfire', 'pot'], hires: { pot: 1 }, teaches: 'knife', heals: 4, spot: 'the still' },
+  smiths:      { name: 'Smiths', sells: ['ore', 'ingot', 'iron_tongs', 'iron_axe', 'sword', 'bellows'], only: 'bellows',
+    amenities: ['stone_furnace', 'iron_tongs', 'whetstone'], hires: { iron_hammer: 4 }, teaches: null, fee: 2, spot: 'the forge' },
 };
 
+/** What a master asks to teach a Way, in coin. */
+export const LESSON_PRICE = 16;
+
 /**
- * What a village asks of a stranger before it will trust them. Each village
- * draws one at random (seeded, so it asks the same thing every visit), whatever
- * its kind. All of it can be had from the land, without trading or metal.
- * `easy` ones need no tool, and the first village you deal with asks one of
- * those. `word` is how the elder says what they are short of.
+ * What a village asks of a stranger before it will trust them. `easy` ones need
+ * no tool, and the first village you deal with asks one of those.
  */
 export const FAVOUR_POOL = [
   { item: 'berries', qty: 6, word: 'berries', easy: true },
   { item: 'branch', qty: 6, word: 'firewood', easy: true },
   { item: 'stone', qty: 6, word: 'stones', easy: true },
   { item: 'reed', qty: 6, word: 'reeds', easy: true },
-  { item: 'flint', qty: 3, word: 'flint', easy: true },
+  { item: 'flint', qty: 2, word: 'flint', easy: true },
   { item: 'clay', qty: 4, word: 'clay', easy: true },
-  { item: 'log', qty: 4, word: 'timber' },
+  { item: 'log', qty: 2, word: 'timber' },
   { item: 'fish', qty: 3, word: 'fish' },
   { item: 'meat', qty: 2, word: 'meat' },
-  { item: 'hide', qty: 2, word: 'hides' },
+  { item: 'hide', qty: 1, word: 'hides' },
 ];
 
 /**
  * Work in the villages (src/game/jobs.js). One job per village kind; herbalists
- * do not hire. A shift is half a day. Rank is earned by time served, not XP:
- * shifts worked and errands done at that village. See JOB_RANKS.
- *
- *   skill     what the work teaches (3 XP a shift, up to JOB_XP_CAP), or null
- *   errandSkill  whose level picks the errand (defaults to skill)
- *   pay       gold for a shift as a Hand; +1 Apprentice, +1 Journeyman
- *   goods     what else a full shift pays in kind
- *   bed       a free bed in the village the night after the shift
- *   gift      the trade's own tool, a good one, given once when you make Journeyman
- *   shift     'day' (6 daylight turns) or 'evening' (supper into the night, then bed)
- *   errands   by level: { bring: {item: qty}, lend: [id | [any-of ids]], needs?: 'skill:mind:3' }
- *   thanks    food added when an errand is handed in
+ * do not hire. A shift is half a day. Rank is earned by time served, not XP.
  */
 export const JOB_XP_CAP = 3;
 export const JOB_SHIFT_TURNS = 6;
-export const JOB_XP_PER_SHIFT = 3;
+export const JOB_XP_PER_SHIFT = 5;
 export const JOB_RANKS = {
   apprentice: { shifts: 3 },
   journeyman: { shifts: 6, errands: 1 },
@@ -279,8 +327,8 @@ export const JOB_RANKS = {
 
 export const VILLAGE_JOBS = {
   farmers: {
-    id: 'bakery', name: 'Bakery', master: 'baker', skill: null, errandSkill: 'homesteading',
-    pay: 3, goods: { bread: 2 }, gift: null, shift: 'day',
+    id: 'bakery', name: 'Bakery', master: 'baker', skill: 'homesteading',
+    pay: 5, goods: { bread: 2 }, gift: 'hen', giftQty: 2, shift: 'day',
     errands: {
       1: { bring: { berries: 6 } },
       2: { bring: { grain: 6 } },
@@ -290,7 +338,7 @@ export const VILLAGE_JOBS = {
   },
   fishers: {
     id: 'inn', name: 'Inn', master: 'innkeeper', skill: 'homesteading',
-    pay: 2, bed: true, gift: 'leather_pack', shift: 'evening',
+    pay: 4, bed: true, gift: 'net', shift: 'evening',
     errands: {
       1: { bring: { fish: 3 }, lend: ['fishing_rod'] },
       2: { bring: { meat: 2 }, lend: ['bow'] },
@@ -299,17 +347,17 @@ export const VILLAGE_JOBS = {
     thanks: { meal: 1 },
   },
   woodcutters: {
-    id: 'carpenter', name: "Carpenter's Shop", master: 'carpenter', skill: 'woodworking',
-    pay: 3, gift: 'iron_axe', shift: 'day',
+    id: 'carpenter', name: "Carpenter's Shop", master: 'carpenter', skill: 'woodcrafting',
+    pay: 5, gift: 'saw', shift: 'day',
     errands: {
-      1: { bring: { log: 4 }, lend: [['stone_axe', 'iron_axe']] },
-      2: { bring: { plank: 4 }, lend: [['stone_axe', 'iron_axe'], 'stone_knife'] },
-      3: { bring: { bow: 1 }, lend: ['stone_knife'] },
+      1: { bring: { log: 3 }, lend: [['stone_axe', 'iron_axe']] },
+      2: { bring: { plank: 4 }, lend: [['stone_axe', 'iron_axe']] },
+      3: { bring: { bow: 1 }, lend: ['bone_knife'] },
     },
   },
   masons: {
     id: 'mason', name: "Mason's Yard", master: 'mason', skill: 'stoneworking',
-    pay: 3, gift: 'pickaxe', shift: 'day',
+    pay: 5, gift: 'pickaxe', shift: 'day',
     errands: {
       1: { bring: { stone: 6 } },
       2: { bring: { block: 3 }, lend: [['stone_hammer', 'pickaxe']] },
@@ -317,12 +365,65 @@ export const VILLAGE_JOBS = {
     },
   },
   smiths: {
-    id: 'smithy', name: 'Smithy', master: 'smith', skill: 'metalworking',
-    pay: 3, gift: 'iron_tongs', shift: 'day',
+    id: 'smithy', name: 'Smithy', master: 'smith', skill: 'forging',
+    pay: 5, gift: 'iron_hammer', shift: 'day',
     errands: {
-      1: { bring: { log: 4 }, lend: ['iron_axe'] },
+      1: { bring: { log: 3 }, lend: ['iron_axe'] },
       2: { bring: { stone: 8 }, lend: ['pickaxe'] },
       3: { bring: { ore: 2 }, lend: ['pickaxe'], needs: 'skill:mind:3' },
     },
+  },
+};
+
+/**
+ * The old places: one of a kind, five of the seven in any world. Each is opened
+ * by a different mix, and gives what nothing else does (src/game/places.js).
+ */
+export const PLACES = {
+  old_mine: {
+    name: 'The Old Mine',
+    seen: "There's an old mine in the cliff here. The props have rotted through, and half the roof is on the floor.",
+    ways: [{ skill: 'woodcrafting', level: 2, inputs: { plank: 4, cord: 1 }, word: 'prop it with planks' },
+      { skill: 'stoneworking', level: 3, inputs: { block: 4 }, word: 'hold it up with blocks' }],
+    done: "The roof's holding. I can see iron in the walls already.",
+    gives: { ore: 3 }, vein: 10,
+  },
+  old_bridge: {
+    name: 'The Broken Bridge',
+    seen: "There used to be a bridge here. Both ends are still standing, but the middle's in the river.",
+    ways: [{ skill: 'stoneworking', level: 3, inputs: { block: 5 }, word: 'rebuild the middle on stone blocks' },
+      { skill: 'woodcrafting', level: 4, inputs: { plank: 6, cord: 2 }, word: 'lay planks across it' }],
+    done: "It's holding. I can walk to the other side now, and I suppose they can walk over here.",
+  },
+  cold_forge: {
+    name: 'The Cold Smithy',
+    seen: "It's an old smithy with no roof left. The furnace is cracked, but I think I could fix it.",
+    ways: [{ skill: 'forging', level: 1, inputs: { brick: 5, clay: 2 }, word: 'line it with new bricks' },
+      { skill: 'stoneworking', level: 2, inputs: { block: 4, clay: 2 }, word: 'patch it with blocks' }],
+    done: 'It works. I found a pair of iron tongs under the bench, too, and they still look fine.',
+    gives: { iron_tongs: 1 },
+  },
+  old_tower: {
+    name: 'The Fallen Watchtower',
+    seen: 'This must have been a watchtower. The stairs have all fallen in.',
+    ways: [{ skill: 'woodcrafting', level: 2, inputs: { log: 2, plank: 2, cord: 1 }, word: 'build new stairs' },
+      { skill: 'stoneworking', level: 3, inputs: { block: 5 }, word: 'rebuild it in stone' }],
+    done: 'I can see all of their fires from up here.',
+  },
+  standing_stones: {
+    name: 'The Standing Stones',
+    seen: "Someone dragged these stones all the way up here. I'd love to know why.",
+    done: 'I sat there until I started to understand the marks. They show you how to make something.',
+  },
+  lost_garden: {
+    name: 'The Lost Garden',
+    seen: "There's something orange growing on that island. It looks like someone planted it.",
+    done: "There are pumpkins growing everywhere, and bees living in the old wall. This must have been someone's garden.",
+    gives: { pumpkin: 4, honey: 3 },
+  },
+  bear_cave: {
+    name: "The Bear's Cave",
+    seen: "There's a dry cave here, and there are some very big paw prints outside it.",
+    done: "It's dry, it goes a long way back, and the bear's gone. I could live here.",
   },
 };

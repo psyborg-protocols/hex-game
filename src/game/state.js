@@ -9,7 +9,7 @@ export { ITEMS, RECIPES, SKILL_INFO, STRUCTURE_HP };
 export const SKILLS = Object.keys(SKILL_INFO);
 export const MAX_LEVEL = 5;
 
-/** Pack slots before any basket, pack or cart. */
+/** Pack slots before any basket or cart. */
 export const BASE_SLOTS = 16;
 /** The array is this long so gear can open slots without reshaping it. */
 export const MAX_SLOTS = 40;
@@ -24,7 +24,7 @@ export const TURNS_PER_DAY = DAY_TURNS + NIGHT_TURNS;
 export const DAY_LENGTH = TURNS_PER_DAY;
 
 /**
- * Bedtime. A turn is an hour: dusk is turn 12 of the day, so midnight is turn 18.
+ * Bedtime. A turn is an hour: nightfall is turn 12 of the day, so midnight is turn 18.
  * Still awake at midnight and you are tired all the next day; three turns later,
  * exhausted; one turn before dawn, you drop where you stand and sleep till morning.
  */
@@ -38,27 +38,21 @@ export const FATIGUE = [
   { id: 'exhausted', name: 'Exhausted', cut: 0.5 },
 ];
 
-/** How far through a day dusk falls. Night is everything after it. */
 export const DUSK = DAY_TURNS / TURNS_PER_DAY;
 
 /**
- * Days in a moon. Time is counted in moons because the three ways of playing
- * each get a part of one: two fair days and a morning in which no raid ever sets
- * out, an afternoon of omens when the next one is shown on the map, and the
- * night it comes. See moonOf, and raiders.js for what the night brings.
+ * Days in a moon: four fair days and a morning in which no raid ever sets out,
+ * an afternoon of omens, and the night it comes. See moonOf, and raiders.js. Two
+ * of the nights before it are quiet and the rest have a thief in them (bandit.js).
  */
-export const MOON_DAYS = 3;
-
-/** Turn within the final day of a moon when omens begin (midday). */
+export const MOON_DAYS = 5;
 export const OMENS_TURN = 6;
-/** How far through the moon's last day the omens begin. */
 export const OMENS_AT = OMENS_TURN / TURNS_PER_DAY;
 
 export const BASE_MOVE_DISTANCE = 9;
 export const ACTIONS_PER_TURN = 3;
 
 export const WORN_SLOTS = [
-  { id: 'head', label: 'Head' },
   { id: 'hand', label: 'Hand' },
   { id: 'offhand', label: 'Off-hand' },
   { id: 'body', label: 'Body' },
@@ -66,16 +60,10 @@ export const WORN_SLOTS = [
   { id: 'pack', label: 'Pack' },
 ];
 
-export const createWorn = () => ({ head: null, hand: null, offhand: null, body: null, feet: null, pack: null });
+export const createWorn = () => ({ hand: null, offhand: null, body: null, feet: null, pack: null });
 
-/**
- * Items that are structures rather than carryable goods: anything a recipe with
- * category 'build' produces. A recipe that lists one of these as a *tool* means
- * "you must be working at one", not "you must be carrying one".
- */
-export const BUILDINGS = new Set(
-  Object.values(RECIPES).filter(r => r.category === 'build')
-    .flatMap(r => Object.keys(r.output)));
+/** Items that are structures rather than carryable goods. */
+export const BUILDINGS = new Set(Object.values(ITEMS).filter(i => i.kind === 'structure').map(i => i.id));
 
 /** How close you have to be to a structure to work at it. */
 export const BUILD_REACH = 1;
@@ -83,10 +71,7 @@ export const BUILD_REACH = 1;
 export const isBuilding = id => BUILDINGS.has(id);
 export const itemName = id => ITEMS[id]?.name || id;
 
-/**
- * Free-resource mode: a testing switch that turns off every *cost* while leaving
- * every *rule* in place. One flag, read through `isFree`.
- */
+/** Free-resource mode: a testing switch that turns off every *cost* and leaves every *rule*. */
 export const isFree = state => !!state?.free;
 
 /** The part of the state Mind keeps: what you have explored and found. */
@@ -94,27 +79,32 @@ export function createMindState() {
   return {
     explored: {},    // "q,r" -> scenic tier (0 = common)
     surveyed: {},    // "q,r" -> scenic tier explored personally by the player
-    known: {},       // "q,r" -> 1 where the hidden resources are known
+    known: {},       // "q,r" -> how well you have looked: finds hidden less deep than this show
+    lookedOn: {},    // "q,r" -> the day you last looked with your own eyes
     meditated: {},   // "q,r" -> 1 where the player has meditated at a scenic spot
     oreSigns: {},    // "q,r" -> 1 where an explored hex showed traces of ore
-    roads: {},       // "q,r" -> 1 for each road tile walked
+    roads: {},
     villages: {},    // "q,r" -> 1 for each village visited
-    traded: {},      // "q,r" -> 1 for each village traded with
-    farthest: 0,     // furthest you have been from a road or village
-    done: {},        // achievement id -> 1
+    traded: {},
+    places: {},      // place id -> 'seen' | 'done'
+    farthest: 0,
+    done: {},
   };
 }
 
-export function createState({ gold = 10, free = false } = {}) {
+export function createState({ gold = 6, free = false } = {}) {
   const inventory = new Array(MAX_SLOTS).fill(null);
   // A few berries in your pocket, so the first minute is spent exploring rather
   // than starving.
   inventory[0] = { id: 'berries', qty: 5 };
+  // And what was left of somebody's supper, out of the ashes: half a knife, to
+  // whoever thinks of it.
+  inventory[4] = { id: 'bone', qty: 1 };        // the first slot that is not for food (FOOD_SLOTS)
   return {
     inventory,
     worn: createWorn(),
     cloak: false,           // donned for good once you put a Hooded Cloak on
-    playerColor: 'crimson', // your colour: dyes the cloak (see CLOAK_COLORS)
+    playerColor: 'crimson', // your colour: dyes the cloak
     free,
     gold,
     energy: BASE_MAX_ENERGY,
@@ -125,19 +115,28 @@ export function createState({ gold = 10, free = false } = {}) {
     fatigue: null,          // { level, until }: see FATIGUE and fatigueOf
     time: 0,                // animation / real-time frame seconds
     stepsWalked: 0,
-    skills: Object.fromEntries(SKILLS.map(s => [s, { level: 1, xp: 0 }])),
+    skills: Object.fromEntries(SKILLS.map(s => [s, { level: 0, xp: 0 }])),
+    works: {},              // skill -> { recipe or place id: times made }
+    ways: {},               // way id -> { how: 'taught' | 'own', grade }
+    insightsSpent: 0,
+    extraInsights: 0,       // the standing stones
+    grades: {},             // tool id -> [{ g, used }] for each one you have, first in hand first
+    dish: null,             // { id, day }: the dish that set today
+    foodPlan: [null, null, null, null],     // what you have put in each numbered food slot yourself
     built: [],              // { item, q, r }
-    stash: new Array(16).fill(null),
+    stash: new Array(32).fill(null),
     prices: {},             // "q,r" of a village -> { itemId: price }
-    trust: {},              // "q,r" of a village -> true once its favour is done
-    goals: {},              // journey goal id -> 1
+    trust: {},              // "q,r" of a village -> { done, favour }
+    purses: {},             // "q,r" -> { moon, left }
+    hired: [],              // { id, village, name, due }: tools hired by the day
     seen: { berries: 1 },   // items held or seen so far; unlocks recipes in UI
-    thoughts: {},           // one-time progression hints already shown
-    stats: { kills: 0, raidsRepelled: 0, campsBurned: 0, deaths: 0, crafted: 0 },
+    thoughts: {},           // one-time lines already said
+    journal: [],            // { id, day, text }: what you have seen and could not reach
+    stats: { kills: 0, campsBurned: 0, deaths: 0, crafted: 0, nightsHeld: 0 },
     raid: null,             // the raid schedule; see raiders.js
-    wildDogs: [],
-    wildDogsSeeded: false,
-    // Loot lying on the ground, for whoever picks it up (drops.js).
+    units: [],              // raiders, militia
+    animals: [],            // deer, boar, wild dogs, the bear
+    fight: null,            // the fight you are in; see fight.js
     drops: [],
     dropSeq: 0,
     won: false,
@@ -145,6 +144,9 @@ export function createState({ gold = 10, free = false } = {}) {
     mind: createMindState(),
   };
 }
+
+/** The clock everything runs on. */
+export const worldClock = state => Math.max(0, Math.floor(state?.turn || 0));
 
 /** Day number (from 1), turn within day (0..23), phase turn (1..12), and fraction (0..1). */
 export function dayOf(state) {
@@ -166,7 +168,7 @@ export function fatigueOf(state) {
 }
 
 /**
- * Stayed up past a bedtime: raise fatigue to `level` until the dusk after next
+ * Stayed up past a bedtime: raise fatigue to `level` until nightfall after next
  * dawn (all of tomorrow). Returns the level now in force.
  */
 export function setFatigue(state, level) {
@@ -179,13 +181,9 @@ export function setFatigue(state, level) {
 
 /**
  * Where we are in the moon (in turns).
- *
  *   phase   'fair'   nothing is coming
  *           'omens'  the last afternoon: tonight's raid is known
  *           'raid'   the last night
- *
- * @returns {{moon:number, day:number, turnInDay:number, frac:number, phase:string, progress:number,
- *            startAt:number, omensAt:number, duskAt:number, dawnAt:number}}
  */
 export function moonOf(state) {
   const t = Math.max(0, Math.floor(state?.turn || 0));
@@ -212,9 +210,9 @@ export function moonOf(state) {
 
 // ------------------------------------------------------------- structures
 
-/** Record a structure, owned by whoever built it ('local' when playing alone). */
+/** `race` and `me` are only there in a race with friends (party.js): then what you build is yours. */
 export function recordBuilt(state, item, q, r) {
-  state.built.push({ item, q, r, owner: state.room?.playerId || 'local' });
+  state.built.push({ item, q, r, ...(state.race ? { by: state.me } : {}) });
   return state.built[state.built.length - 1];
 }
 
@@ -222,19 +220,20 @@ export function forgetBuilt(state, q, r) {
   state.built = state.built.filter(b => !(b.q === q && b.r === r));
 }
 
-/**
- * Does this structure exist anywhere in the world yet? What `needs` asks.
- * Pass `owner` to count only one player's (Competitive goals; see shared.js).
- */
-export const hasBuilt = (state, item, owner) => state.built.some(b => b.item === item
-  && (owner == null || (b.owner || 'local') === owner));
+/** In a race: is this mine, or whose is it? */
+export const isMine = (state, b) => !state.race || !b?.by || b.by === state.me;
+export const builtAt = (state, q, r) => state.built.find(b => b.q === q && b.r === r) || null;
+export const theirsAt = (state, col) => { const b = state.race && col ? builtAt(state, col.q, col.r) : null; return b && !isMine(state, b) ? b : null; };
 
-/**
- * Is there one within reach of `at`? What a *tool* slot naming a structure asks.
- * Distance is measured by the caller, since only it knows the grid.
- */
+/** Does this structure stand anywhere in the world? */
+export const hasBuilt = (state, item) => state.built.some(b => b.item === item);
+
+/** Is there one within reach of `at`? */
 export function builtNear(state, item, at, withinTiles, distanceFn) {
   if (!at) return false;
   return state.built.some(b => b.item === item
     && distanceFn(b.q, b.r, at.q, at.r) <= withinTiles);
 }
+
+/** The homes you have: a tent, a hut, a house, or a cave you took. */
+export const homes = state => state.built.filter(b => (ITEMS[b.item]?.home || b.item === 'cave') && isMine(state, b));

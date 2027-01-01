@@ -16,7 +16,7 @@
 //   commit                          from the host: swap now
 //   cancel   { reason? }
 
-import { addItem, removeItem, countInPack, hasRoomFor } from '../game/inventory.js';
+import { addItem, removeItem, countInPack, hasRoomFor, lentCount } from '../game/inventory.js';
 import { itemName } from '../game/state.js';
 
 const clean = items => Object.fromEntries(Object.entries(items || {}).filter(([, n]) => n > 0));
@@ -63,15 +63,15 @@ export class PlayerTrade {
 
   /** Can this side go through with it? Checked against the pack right now. */
   check(state) {
-    if (state.gold < this.mine.gold) return { ok: false, reason: 'not enough gold' };
+    if (state.gold < this.mine.gold) return { ok: false, reason: "there isn't that much gold" };
     for (const [id, n] of Object.entries(this.mine.items)) {
-      if (countInPack(state, id) < n) return { ok: false, reason: `no longer has ${n} ${itemName(id)}` };
+      if (countInPack(state, id) - lentCount(state, id) < n) return { ok: false, reason: `there aren't ${n} ${itemName(id)} any more` };
     }
     // Room is checked with what you give already gone.
-    const trial = structuredClone({ inventory: state.inventory, worn: state.worn, gold: state.gold, built: state.built || [] });
+    const trial = JSON.parse(JSON.stringify(state));
     for (const [id, n] of Object.entries(this.mine.items)) removeItem(trial, id, n);
     for (const [id, n] of Object.entries(this.theirs.items)) {
-      if (!hasRoomFor(trial, id, n)) return { ok: false, reason: 'pack is full' };
+      if (!hasRoomFor(trial, id, n)) return { ok: false, reason: 'somebody\u2019s pack is full' };
       addItem(trial, id, n);
     }
     return { ok: true };
@@ -102,7 +102,7 @@ export class TradeReferee {
 
   /** Record one side's answer. Returns 'commit', 'refuse' (with reason) or null (wait). */
   onReady(tradeId, from, m) {
-    if (!m.ok) { this.ready.delete(tradeId); return { verdict: 'refuse', reason: m.reason || 'they could not' }; }
+    if (!m.ok) { this.ready.delete(tradeId); return { verdict: 'refuse', reason: m.reason || 'it couldn\u2019t be done' }; }
     const sides = this.ready.get(tradeId) || new Map();
     sides.set(from, m);
     this.ready.set(tradeId, sides);

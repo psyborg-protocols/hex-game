@@ -2,10 +2,10 @@
 // What a friend sees when they open a share link, before there is a world:
 // their name, then a colour nobody else has, then in.
 //
-// Resolves with { session, welcome, code }, or with null to play alone instead.
+// Resolves with { session, welcome, code, move }, or with null to play alone instead.
 
 import { CLOAK_COLORS } from '../render/player_sprite.js';
-import { connectAsGuest, myName, rememberName } from '../net/multiplayer.js';
+import { knock, myName, rememberName } from '../net/friends.js';
 import { escapeHtml } from './ui.js';
 
 const swatchStyle = c => `--sw-lit:${c.cloak.h};--sw-mid:${c.cloak.l};--sw-shade:${c.cloak.m};--sw-edge:${c.cloak.o};--sw-accent:${c.scarf.b}`;
@@ -17,6 +17,7 @@ export function joinScreen(code) {
     document.body.appendChild(root);
     let session = null;
     let hello = null;
+    let found = null;
 
     const done = value => { root.remove(); resolve(value); };
     const alone = () => {
@@ -46,10 +47,11 @@ export function joinScreen(code) {
       const go = async () => {
         const name = input.value.trim() || 'Wanderer';
         rememberName(name);
-        frame('<p class="lede">Finding your friend’s game…</p>');
+        frame('<p class="lede">Looking for your friend’s game…</p>');
         try {
-          ({ session, hello } = await connectAsGuest(code, name));
-          askColor(hello.previous);
+          found = await knock(code, name);
+          ({ session, hello } = found);
+          askColor(hello.before);
         } catch (e) {
           askName(e.message || String(e));
         }
@@ -62,7 +64,7 @@ export function joinScreen(code) {
     // 2. A colour nobody else has. First come, first served.
     const askColor = (preferred = null, note = '') => {
       const taken = new Set(hello.taken);
-      const mode = hello.mode === 'competitive' ? 'Competitive: race to the end of the journey, and fight if you must.' : 'Co-op: one world, one fight against the raiders.';
+      const mode = hello.mode === 'race' ? 'A race: whoever burns the most camps wins, and you can fight each other.' : 'Together: one world, and everybody against the raiders.';
       frame(`<p class="lede">Pick your colour.</p>
         <p class="dim">${escapeHtml(mode)} Playing: ${hello.roster.map(p => escapeHtml(p.name)).join(', ')}.</p>
         <div class="swatches" role="radiogroup" aria-label="Your colour">
@@ -80,7 +82,7 @@ export function joinScreen(code) {
           frame('<p class="lede">Stepping into their world…</p>');
           try {
             const welcome = await session.claim(b.dataset.color);
-            done({ session, welcome, code });
+            done({ session, welcome, code: found.code, move: found.move });
           } catch (e) {
             if (e?.refused) {
               hello.taken = e.taken;

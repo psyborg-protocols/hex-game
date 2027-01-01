@@ -7,7 +7,7 @@
 // village (JOB_RANKS). A job is an opening, not a career: XP from it stops at
 // JOB_XP_CAP, and by then your own work earns more than the wage.
 //
-// state.jobs (personal; see shared.js):
+// state.jobs:
 //   lastShiftDay   the day you last worked (one shift a day, anywhere)
 //   places         "q,r" -> { shifts, errandsDone, sinceErrand, firedUntil, rank }
 //   gifts          job id -> true, once given
@@ -19,7 +19,7 @@ import {
   VILLAGE_JOBS, JOB_RANKS, JOB_XP_CAP, JOB_SHIFT_TURNS, JOB_XP_PER_SHIFT,
 } from '../../data/game_data.js';
 import { DAY_TURNS, TURNS_PER_DAY, dayOf, moonOf, itemName } from './state.js';
-import { addXp, levelOf } from './skills.js';
+import { addXp, levelOf, learnWork } from './skills.js';
 import { addItem, removeItem, countItem, hasRoomFor, lentCount } from './inventory.js';
 import { villageKey, isRaided, sellPrice, kindOf, isTrusted } from './economy.js';
 
@@ -147,7 +147,8 @@ export function endShift(state, col, shift, rng = Math.random) {
   }
   if (teaches(state, job)) {
     out.xp = JOB_XP_PER_SHIFT;
-    out.levels = addXp(state, job.skill, JOB_XP_PER_SHIFT);
+    // Half a day in a workshop is one more thing you have had your hands on.
+    out.levels = learnWork(state, job.skill, `job:${job.id}`, JOB_XP_PER_SHIFT);
   }
   if (job.bed) {
     ensureJobs(state).bedDay = dayOf(state).day;
@@ -175,7 +176,7 @@ function promote(state, key, job, before) {
   if (rank === 'journeyman' && job.gift && !j.gifts[job.id]) {
     j.gifts[job.id] = true;
     // The pack may be full; the master waits for you to make room.
-    if (addItem(state, job.gift, 1)) res.gift = job.gift;
+    if (addItem(state, job.gift, job.giftQty || 1)) res.gift = job.gift;
     else { j.gifts[job.id] = false; res.giftWaiting = job.gift; }
   }
   return res;
@@ -225,18 +226,19 @@ export const bringText = bring => Object.entries(bring).map(([id, n]) => `${n} $
 const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 /** Goods as a person would ask for them: [singular, plural]. */
 const SPOKEN = {
-  log: ['log', 'logs'], plank: ['plank', 'planks'], block: ['dressed stone', 'dressed stones'],
+  log: ['log', 'logs'], plank: ['plank', 'planks'], block: ['cut stone', 'cut stones'],
   stone: ['stone', 'stones'], ore: ['lump of ore', 'lumps of ore'], berries: ['handful of berries', 'handfuls of berries'],
   grain: ['sheaf of grain', 'sheaves of grain'], bread: ['loaf', 'loaves'], fish: ['fish', 'fish'],
   meat: ['cut of meat', 'cuts of meat'], meal: ['hot meal', 'hot meals'], bow: ['bow', 'bows'],
 };
 
 /** Tools that come in pairs, said as such: "a pair of iron tongs", "these tongs". */
-const PAIRS = new Set(['wood_tongs', 'iron_tongs']);
+const PAIRS = new Set(['wood_tongs', 'iron_tongs', 'hen']);
 
 /** One tool, as a person would name it: "an iron axe", "a pair of iron tongs". */
 export function aTool(id) {
   const name = itemName(id).toLowerCase();
+  if (id === 'hen') return 'a pair of hens';
   if (PAIRS.has(id)) return `a pair of ${name}`;
   return `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
 }
@@ -378,54 +380,54 @@ export const MASTER_SPEAKS = 0.8;
 /** What the masters say while you work, now and then. */
 export const MASTER_LINES = {
   bakery: [
-    'Knead it like you mean it. The dough can tell.',
-    'Keep the oven fed, but not greedy: an even heat makes an even crust.',
-    'That loaf has a good shape to it. You have the hands for this.',
-    'There is flour on your nose already. You will do.',
-    'The whole village eats what comes out of this oven. That is a fine thing to be part of.',
-    'Turn the trays, mind the back corner: it always runs hot.',
-    'You are quicker than yesterday. I noticed.',
-    'Smell that? That is what an honest morning smells like.',
+    "I was up at three this morning. I'm always up at three. You get used to it, and then you get old.",
+    "Push it with the heel of your hand. No, harder than that. It's only dough.",
+    "Don't open the oven again. I know you want to look. Everybody wants to look.",
+    "The back corner burns everything. I've been meaning to fix it for eleven years.",
+    "That one's a bit lopsided. We'll eat it ourselves, and nobody has to know.",
+    "You've got flour all down your back. How did you even do that?",
+    "There's an old man down the lane who wants his bread without a crust. I just cut it off. Don't tell him it's that easy.",
+    "You're getting faster. Yesterday I could have had a nap between loaves.",
   ],
   inn: [
-    'Mugs to the long table, stew to the fire side. You have it.',
-    'Smile at the fishermen. They tip in stories, and the stories are worth it.',
-    'Mind the third stair, it creaks. Every guest hears it.',
-    'Keep the hearth bright. A warm room fills itself.',
-    'You carry a tray better than my last three hands put together.',
-    'Watch how the old cook seasons the pot. Half of keeping a house is in that.',
-    'Rooms swept, beds turned. You will sleep well in one of them tonight.',
-    "Nobody leaves here hungry. That's the whole of the trade.",
+    "The stew goes to the table by the fire. If they say they ordered fish, they didn't.",
+    "If the fishermen start telling you about the big one, just keep walking.",
+    "The third stair's loose. I like it that way. I can hear who's coming down.",
+    "Somebody's left a boot in the room upstairs. Just the one. I've stopped asking.",
+    "You haven't dropped anything all evening. I had a boy here once who got through nine bowls in a night.",
+    "Put another log on, would you? They drink more when they're warm.",
+    "You're sleeping here tonight, so I'd make that bed properly if I were you.",
+    "This soup's been going since spring. I just keep putting things in.",
   ],
   carpenter: [
-    'Follow the grain, not the line you drew. The wood knows better.',
-    'Measure twice. Then once more, because it is cheap.',
-    'Good. Let the tool do the work; you only steer it.',
-    'Every peg you cut today holds up somebody\'s roof tomorrow.',
-    'That joint is snug. I have seen journeymen do worse.',
-    'Sweep the shavings, they make the best kindling in the valley.',
-    'Keep that edge keen. A dull blade is how fingers go missing.',
-    'You are getting a feel for it. Wood talks, if you listen.',
+    "You're fighting it. Turn the board round and try it from the other end.",
+    "I measured that door twice, and it still doesn't shut. It's my own door, too.",
+    "Leave the knot in. Nobody ever looks up at a roof beam.",
+    "That's a good joint. I'd give it a pull before you go telling anyone, though.",
+    "Sweep up the shavings for me, will you? My sister gets through a sack of them a week, lighting her stove.",
+    "Watch your fingers. I've got nine and a half, and I was being careful.",
+    "I built half the roofs you can see from here. The ones that leak are my brother's.",
+    "That's oak. If you miss, it won't be the oak that breaks.",
   ],
   mason: [
-    'Strike where the stone wants to split. Find the line first.',
-    'A wall is only as good as its lowest course. Set it true.',
-    'Steady hammer, steady hand. There, see how clean it breaks?',
-    'Square it, then square it again. Raiders find the crooked stone.',
-    'You are learning to read rock. That is most of the craft.',
-    'Lift with the legs. Masons who forget that do not stay masons.',
-    'Fine dust on everything. That is how you know it was a good day.',
-    "That block would sit well in a lord's wall.",
+    "Tap along it until it sounds different. There, hear that? That's where it'll split.",
+    "You've been hitting that side for an hour. Turn it over, and it'll go in one.",
+    "Bend your knees when you lift that. I didn't, and now my back can tell you when it's going to rain.",
+    "It doesn't have to be pretty. It just has to be there when they come over the river.",
+    "My father laid the bottom of this wall. He got one stone wrong, and I've had to look at it every day since.",
+    "You're covered in dust. Please don't sneeze near the mortar.",
+    "That's a good block. I'm going to put it at the front, where people can see it.",
+    "I had a helper once who could carry two of those. He ate like it, too.",
   ],
   smithy: [
-    'Watch the colour of the iron. Cherry red, then strike.',
-    'Work the bellows steady. Fire is a creature that likes rhythm.',
-    'Iron forgives nothing and remembers everything. Strike true.',
-    'Quench it now. Hear it sing? That is a good temper.',
-    'Keep the tongs firm. Hot metal goes where it pleases otherwise.',
-    'You have a smith\'s patience. Most do not.',
-    'Every axe in this valley started as a lump of rock in somebody\'s hand.',
-    'Sweat and soot, the two marks of an honest smith. You wear them well.',
+    "Not yet. Not yet. Now! Hit it!",
+    "You'll have to speak up. Thirty years of this, and I can't hear a thing on that side.",
+    "It can be black and still burn you. Everybody learns that once.",
+    "Keep those bellows going. If you stop to talk, I have to start again.",
+    "I dropped that on my foot the week I started. I've never dropped it since.",
+    "That's not bad. I've sold worse. I won't say who to.",
+    "You've got soot on your face. No, other side. Never mind, now it's both.",
+    "Somebody brought me a sword to mend last week. They'd been chopping onions with it.",
   ],
 };
 
@@ -443,19 +445,19 @@ export function masterLine(job, turns, rng = Math.random) {
 export function milestoneLine(job, what, extra = {}) {
   const m = job.master;
   switch (what) {
-    case 'first': return `The ${m} looks you over. "I can use another pair of hands. Show me what yours can do."`;
-    case 'trusted': return `"You'll do. Our stalls are open to you now, and so is our door."`;
-    case 'apprentice': return `"You keep coming back, and you keep getting better. From today, you are my apprentice."`;
-    case 'journeyman': return `"You have earned the name of journeyman.${extra.gift ? ` ${PAIRS.has(extra.gift) ? 'These' : 'This'} ${itemName(extra.gift).toLowerCase()} ${PAIRS.has(extra.gift) ? 'are' : 'is'} yours now. Make good things with ${PAIRS.has(extra.gift) ? 'them' : 'it'}."` : '"'}`;
-    case 'capped': return `"There is little more I can teach you at this bench. The rest comes from your own hands."`;
+    case 'first': return `The ${m} looks me over. "Have you done this before? Well, never mind. Grab that and come with me."`;
+    case 'trusted': return `"You're all right, you are. Come and buy from us whenever you like, and there's a bed here if you need one."`;
+    case 'apprentice': return `"You keep turning up, and I've stopped checking your work. You're my apprentice now, if you'll have it."`;
+    case 'journeyman': return `"There isn't much left that I can show you. You're a journeyman, and I don't say that to many people.${extra.gift ? ` ${PAIRS.has(extra.gift) ? 'These' : 'This'} ${itemName(extra.gift).toLowerCase()} ${PAIRS.has(extra.gift) ? 'are' : 'is'} for you. Go on, take ${PAIRS.has(extra.gift) ? 'them' : 'it'}."` : '"'}`;
+    case 'capped': return `"You've learned everything you're going to learn from me. I've still got work for you, though, if you want it."`;
     case 'errand': {
       const tools = (extra.lent || []).map(id => itemName(id).toLowerCase()).join(' and ');
       const one = Object.values(extra.bring || {}).reduce((a, b) => a + b, 0) === 1;
-      return `"Bring me ${spokenGoods(extra.bring)}. I need ${one ? 'it' : 'them'} here ${extra.when ? `by ${extra.when}` : 'soon'}.${tools ? ` Take my ${tools}, and see that ${extra.lent.length > 1 ? 'they come' : 'it comes'} back to me."` : '"'}`;
+      return `"Could you get me ${spokenGoods(extra.bring)}? I need ${one ? 'it' : 'them'} here ${extra.when ? `by ${extra.when}` : 'soon'}.${tools ? ` You can take my ${tools}, but I do want ${extra.lent.length > 1 || PAIRS.has(extra.lent[0]) ? 'them' : 'it'} back."` : '"'}`;
     }
-    case 'handed': return `"Just what I needed. Here, this is yours."`;
-    case 'fired': return `"I asked for them in good time, and you never came. Find your work elsewhere for a while."`;
-    case 'taken': return `"You kept my ${extra.items.map(id => itemName(id).toLowerCase()).join(' and ')}. I will have ${extra.items.length > 1 ? 'those' : 'that'} back."`;
+    case 'handed': return `"Oh, good, you got it. I was starting to worry. Here, this is for you."`;
+    case 'fired': return `"I waited and waited, and you never came. I can't give you any more work for a while."`;
+    case 'taken': return `"You've still got my ${extra.items.map(id => itemName(id).toLowerCase()).join(' and ')}. I'll have ${extra.items.length > 1 || PAIRS.has(extra.items[0]) ? 'them' : 'it'} back now, please."`;
     default: return '';
   }
 }

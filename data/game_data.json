@@ -6,8 +6,8 @@
       "kind": "raw",
       "stack": 30,
       "icon": "icons/berries.svg",
-      "food": 1,
-      "desc": "Wild berries. I could probably live on these for a while..."
+      "desc": "Restores 1 energy. You can eat them raw.",
+      "food": 1
     },
     "grain": {
       "id": "grain",
@@ -15,26 +15,29 @@
       "kind": "raw",
       "stack": 40,
       "icon": "icons/grain.svg",
+      "desc": "Bake it into bread, sow it in a field, or feed it to hens. Raw, it only restores 1 energy.",
       "food": 1,
-      "desc": "Food, seed for a field, and the makings of bread and stew."
+      "seed": "grain"
     },
-    "meat": {
-      "id": "meat",
-      "name": "Raw Meat",
+    "beans": {
+      "id": "beans",
+      "name": "Beans",
       "kind": "raw",
-      "stack": 20,
-      "icon": "icons/meat.svg",
-      "food": 2,
-      "desc": "Raw meat. I should probably cook this..."
+      "stack": 40,
+      "icon": "icons/beans.svg",
+      "desc": "Cook them in a stew, or sow them to make tired soil good again. Raw, they only restore 1 energy.",
+      "food": 1,
+      "seed": "beans"
     },
-    "fish": {
-      "id": "fish",
-      "name": "Fish",
+    "pumpkin": {
+      "id": "pumpkin",
+      "name": "Pumpkin",
       "kind": "raw",
-      "stack": 20,
-      "icon": "icons/fish.svg",
-      "food": 2,
-      "desc": "A fresh fish. It would be better cooked..."
+      "stack": 5,
+      "icon": "icons/pumpkin.svg",
+      "desc": "Restores 3 energy without being cooked. Sow it, or put it in a stew instead of beans.",
+      "food": 3,
+      "seed": "pumpkin"
     },
     "herb": {
       "id": "herb",
@@ -42,16 +45,44 @@
       "kind": "raw",
       "stack": 20,
       "icon": "icons/herb.svg",
-      "desc": "Medicine found rarely in tall grass or grown from seed. Goes into salve, stew and shrines."
+      "desc": "Goes into salve, broth and shrines. It can be sown beside trees or water.",
+      "seed": "herb"
     },
-    "herb_seed": {
-      "id": "herb_seed",
-      "name": "Herb Seeds",
+    "honey": {
+      "id": "honey",
+      "name": "Honey",
       "kind": "raw",
       "stack": 20,
-      "icon": "icons/seeds.svg",
-      "iconId": "seeds",
-      "desc": "Rare wild herb seeds found in tall grass. Sow an herb patch to grow your own medicine."
+      "icon": "icons/honey.svg",
+      "desc": "Restores 3 energy. You can eat it raw, or bake it into a cake.",
+      "food": 3
+    },
+    "egg": {
+      "id": "egg",
+      "name": "Egg",
+      "kind": "raw",
+      "stack": 12,
+      "icon": "icons/egg.svg",
+      "desc": "Restores 1 energy. You can eat it, or bake it into a cake instead of honey.",
+      "food": 1
+    },
+    "meat": {
+      "id": "meat",
+      "name": "Raw Meat",
+      "kind": "raw",
+      "stack": 20,
+      "icon": "icons/meat.svg",
+      "desc": "Restores 2 energy raw and 4 roasted. You need it for stew.",
+      "food": 2
+    },
+    "fish": {
+      "id": "fish",
+      "name": "Fish",
+      "kind": "raw",
+      "stack": 20,
+      "icon": "icons/fish.svg",
+      "desc": "Restores 2 energy raw and 4 roasted. It works in a stew instead of meat.",
+      "food": 2
     },
     "branch": {
       "id": "branch",
@@ -59,15 +90,15 @@
       "kind": "raw",
       "stack": 30,
       "icon": "icons/branch.svg",
-      "desc": "A dry branch. I could probably start a fire with this..."
+      "desc": "For fires, handles, and almost everything you make early on."
     },
     "log": {
       "id": "log",
       "name": "Log",
       "kind": "raw",
-      "stack": 30,
+      "stack": 20,
       "icon": "icons/log.svg",
-      "desc": "Wood. I could do anything with this!"
+      "desc": "For planks, huts, palisades and boats. It also burns for a whole day."
     },
     "reed": {
       "id": "reed",
@@ -75,7 +106,7 @@
       "kind": "raw",
       "stack": 30,
       "icon": "icons/reed.svg",
-      "desc": "Reeds. I could probably twist these into cord..."
+      "desc": "Twist it into cord, or weave it into a basket."
     },
     "stone": {
       "id": "stone",
@@ -83,15 +114,15 @@
       "kind": "raw",
       "stack": 30,
       "icon": "icons/stone.svg",
-      "desc": "A rock."
+      "desc": "For tools, and for cutting into blocks. Keep one in your pack to sharpen a knife."
     },
     "flint": {
       "id": "flint",
       "name": "Flint",
       "kind": "raw",
-      "stack": 30,
+      "stack": 20,
       "icon": "icons/flint.svg",
-      "desc": "A sharp flintstone. I could start a fire with this."
+      "desc": "You need it to light a fire. It also makes spear points and whetstones."
     },
     "clay": {
       "id": "clay",
@@ -99,23 +130,31 @@
       "kind": "raw",
       "stack": 30,
       "icon": "icons/clay.svg",
-      "desc": "River clay. I could probably shape a pot out of this..."
+      "desc": "Fire it into pots and bricks."
+    },
+    "bone": {
+      "id": "bone",
+      "name": "Bone",
+      "kind": "raw",
+      "stack": 20,
+      "icon": "icons/bone.svg",
+      "desc": "For a knife, a fishing rod or a broth."
     },
     "hide": {
       "id": "hide",
       "name": "Hide",
       "kind": "raw",
-      "stack": 30,
+      "stack": 20,
       "icon": "icons/hide.svg",
-      "desc": "Skinned from game with a knife. Cord, armour and packs."
+      "desc": "For a tent, boots, armour and shields. You can only take one off an animal if you have a knife."
     },
     "ore": {
       "id": "ore",
       "name": "Ore",
       "kind": "raw",
-      "stack": 30,
+      "stack": 20,
       "icon": "icons/ore.svg",
-      "desc": "Only visible to someone who knows Lore (Mind 3). Smelted into ingots."
+      "desc": "Smelt two of these into one iron ingot."
     },
     "cord": {
       "id": "cord",
@@ -123,7 +162,7 @@
       "kind": "material",
       "stack": 30,
       "icon": "icons/cord.svg",
-      "desc": "Cord. I could probably set a snare with this..."
+      "desc": "Ties things together. Most tools and gear need some, and one length makes a snare."
     },
     "plank": {
       "id": "plank",
@@ -131,7 +170,7 @@
       "kind": "material",
       "stack": 30,
       "icon": "icons/plank.svg",
-      "desc": "Split and whittled from a log with an axe and knife. Every wooden build needs them."
+      "desc": "For ladders, shields, boats, watchtowers and houses."
     },
     "block": {
       "id": "block",
@@ -139,26 +178,51 @@
       "kind": "material",
       "stack": 30,
       "icon": "icons/stone_block.svg",
-      "iconId": "stone_block",
-      "desc": "Dressed stone for walls, the forge and shrines."
+      "desc": "For furnaces, walls, shrines and houses.",
+      "iconId": "stone_block"
+    },
+    "brick": {
+      "id": "brick",
+      "name": "Brick",
+      "kind": "material",
+      "stack": 30,
+      "icon": "icons/brick.svg",
+      "desc": "Fires three bricks at a time, for a hearth or a brick furnace. They may crack in the fire, less often as your Forging goes up."
     },
     "ingot": {
       "id": "ingot",
       "name": "Ingot",
       "kind": "material",
-      "stack": 30,
+      "stack": 20,
       "icon": "icons/ingot.svg",
-      "desc": "Smelted metal. The great unlock."
+      "desc": "For every iron tool, the sword, iron mail and the cart."
+    },
+    "axe_head": {
+      "id": "axe_head",
+      "name": "Axe Head",
+      "kind": "material",
+      "stack": 5,
+      "icon": "icons/axe_head.svg",
+      "desc": "Tie it to a branch and you have your axe back."
+    },
+    "lime": {
+      "id": "lime",
+      "name": "Lime",
+      "kind": "material",
+      "stack": 20,
+      "icon": "icons/lime.svg",
+      "desc": "Work it into a stone wall, a stone furnace, a shrine or a house, and it takes twice as much to break down. Only the masons make it.",
+      "only": "masons"
     },
     "meal": {
       "id": "meal",
-      "name": "Cooked Meal",
+      "name": "Roast",
       "kind": "food",
       "stack": 20,
       "icon": "icons/cooked_meat.svg",
+      "desc": "Restores 4 energy.",
       "food": 4,
-      "iconId": "cooked_meat",
-      "desc": "A hot meal. It smells wonderful."
+      "iconId": "cooked_meat"
     },
     "bread": {
       "id": "bread",
@@ -166,26 +230,39 @@
       "kind": "food",
       "stack": 20,
       "icon": "icons/bread.svg",
+      "desc": "Restores 4 energy. If it is the first dish you eat in a day, you walk a third further all day.",
       "food": 4,
-      "desc": "Baked from grain at a hearth. Keeps a farm fed."
+      "dish": "bread"
     },
     "stew": {
       "id": "stew",
       "name": "Stew",
       "kind": "food",
-      "stack": 20,
+      "stack": 10,
       "icon": "icons/stew.svg",
+      "desc": "Restores 7 energy. If it is the first dish you eat in a day, you get 3 more hearts for the day and heal 3.",
       "food": 7,
-      "desc": "Meat, grain and herb in a pot. The best food per slot."
+      "dish": "stew"
     },
-    "rations": {
-      "id": "rations",
-      "name": "Trail Rations",
+    "cake": {
+      "id": "cake",
+      "name": "Sweet Cake",
       "kind": "food",
-      "stack": 40,
-      "icon": "icons/rations.svg",
+      "stack": 10,
+      "icon": "icons/cake.svg",
+      "desc": "Restores 5 energy. If it is the first dish you eat in a day, you get four jobs done in the time three would take.",
       "food": 5,
-      "desc": "Packed tight for long expeditions: stacks to 40."
+      "dish": "cake"
+    },
+    "broth": {
+      "id": "broth",
+      "name": "Bone Broth",
+      "kind": "food",
+      "stack": 10,
+      "icon": "icons/broth.svg",
+      "desc": "Restores 3 energy. If it is the first dish you eat in a day, you can stay up all night without getting tired, and enemies have to be closer to notice you.",
+      "food": 3,
+      "dish": "broth"
     },
     "salve": {
       "id": "salve",
@@ -193,18 +270,22 @@
       "kind": "food",
       "stack": 10,
       "icon": "icons/salve.svg",
-      "heal": 5,
-      "desc": "Heals 5 health. Used automatically when you are badly hurt."
+      "desc": "Heals 5 hearts. You use it automatically in a fight when you are badly hurt.",
+      "heal": 5
     },
-    "stone_knife": {
-      "id": "stone_knife",
-      "name": "Flint Knife",
+    "bone_knife": {
+      "id": "bone_knife",
+      "name": "Bone Knife",
       "kind": "tool",
       "stack": 1,
-      "icon": "icons/stone_knife.svg",
+      "icon": "icons/bone_knife.svg",
+      "desc": "Takes whole hides off the animals you kill. Without a knife you only get the meat and bones. You need hides for a tent, boots and armour. It goes blunt with use, and any stone in your pack sharpens it again.",
       "slot": "hand",
-      "attack": 1,
-      "desc": "A keen flint knife. I could probably whittle planks with this..."
+      "weapon": {
+        "dmg": 1,
+        "open": 5,
+        "wears": true
+      }
     },
     "stone_axe": {
       "id": "stone_axe",
@@ -212,9 +293,12 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/stone_axe.svg",
+      "desc": "Fells trees for logs, which you need for planks, huts, boats and bridges. Hits for 3. It wears out and breaks, but the more of them you make, the longer they last.",
       "slot": "hand",
-      "attack": 2,
-      "desc": "A stone axe. I could probably bring down a tree with this..."
+      "weapon": {
+        "dmg": 3,
+        "wears": true
+      }
     },
     "stone_hammer": {
       "id": "stone_hammer",
@@ -222,9 +306,13 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/stone_hammer.svg",
+      "desc": "Cuts stone blocks, breaks stone out of a cliff and digs ore slowly. Hits for 2 and stuns. It can break, but less often the more of them you make.",
       "slot": "hand",
-      "attack": 1,
-      "desc": "A stone hammer. I could probably cut stone into blocks with this..."
+      "weapon": {
+        "dmg": 2,
+        "stun": true,
+        "wears": true
+      }
     },
     "fishing_rod": {
       "id": "fishing_rod",
@@ -232,7 +320,7 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/fishing_rod.svg",
-      "desc": "I should find a good fishing spot."
+      "desc": "Catch fish from any bank. A spot needs a while to recover after you fish it."
     },
     "pot": {
       "id": "pot",
@@ -240,7 +328,7 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/pot.svg",
-      "desc": "Needed to cook stew and mix salve."
+      "desc": "You need it to cook stew and broth, and to mix salve. It may crack in the fire, less often as your Forging goes up."
     },
     "wood_tongs": {
       "id": "wood_tongs",
@@ -248,8 +336,8 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/bone_tongs.svg",
-      "iconId": "bone_tongs",
-      "desc": "Hold hot metal. Enough to smelt, and to forge iron tongs."
+      "desc": "Hold hot metal, so you can smelt ore and make iron tongs or a hammer. They burn through after three uses.",
+      "iconId": "bone_tongs"
     },
     "iron_tongs": {
       "id": "iron_tongs",
@@ -257,8 +345,22 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/tongs.svg",
-      "iconId": "tongs",
-      "desc": "Smelt 3 ore into 2 ingots instead of 2 into 1."
+      "desc": "Hold hot metal, and never burn through. You need them to forge a sword or iron mail.",
+      "iconId": "tongs"
+    },
+    "iron_hammer": {
+      "id": "iron_hammer",
+      "name": "Iron Hammer",
+      "kind": "tool",
+      "stack": 1,
+      "icon": "icons/hammer.svg",
+      "desc": "Hits for 3 and stuns, cuts blocks, digs ore, and never breaks. You need it to build a house and to forge a sword or iron mail.",
+      "slot": "hand",
+      "iconId": "hammer",
+      "weapon": {
+        "dmg": 3,
+        "stun": true
+      }
     },
     "iron_axe": {
       "id": "iron_axe",
@@ -266,10 +368,12 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/axe.svg",
+      "desc": "Fells two logs at a time and never breaks. It hits for 4, the hardest hit of any weapon.",
       "slot": "hand",
-      "attack": 3,
       "iconId": "axe",
-      "desc": "Fells two logs at a time. A fine weapon too."
+      "weapon": {
+        "dmg": 4
+      }
     },
     "pickaxe": {
       "id": "pickaxe",
@@ -277,9 +381,12 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/pickaxe.svg",
+      "desc": "Mines ore three times faster than a hammer, and takes twice the stone out of a cliff. Hits for 3, straight through armour.",
       "slot": "hand",
-      "attack": 2,
-      "desc": "Mines ore three times faster than a hammer; quarries cliff faces swiftly."
+      "weapon": {
+        "dmg": 3,
+        "pierce": true
+      }
     },
     "saw": {
       "id": "saw",
@@ -287,7 +394,16 @@
       "kind": "tool",
       "stack": 1,
       "icon": "icons/saw.svg",
-      "desc": "Saws a log into four planks instead of two."
+      "desc": "Saws a log into four planks instead of two. No axe needed."
+    },
+    "bellows": {
+      "id": "bellows",
+      "name": "Bellows",
+      "kind": "tool",
+      "stack": 1,
+      "icon": "icons/bellows.svg",
+      "desc": "Keep it in your pack and every smelt gives you one more ingot. Only the smiths make it.",
+      "only": "smiths"
     },
     "boat": {
       "id": "boat",
@@ -303,19 +419,9 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/basket.svg",
+      "desc": "Wear it for 6 more pack slots. You also pick a few more berries, grain and beans.",
       "slot": "pack",
-      "slots": 4,
-      "desc": "A woven basket. I can carry more now."
-    },
-    "leather_pack": {
-      "id": "leather_pack",
-      "name": "Leather Pack",
-      "kind": "gear",
-      "stack": 1,
-      "icon": "icons/leather_pack.svg",
-      "slot": "pack",
-      "slots": 6,
-      "desc": "+6 pack slots while worn."
+      "slots": 6
     },
     "cart": {
       "id": "cart",
@@ -323,29 +429,38 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/cart.svg",
+      "desc": "14 more pack slots, and you travel roads with half the effort. You can't take it up a ladder, but you can leave it anywhere with everything in it and come back for it.",
       "slot": "pack",
-      "slots": 8,
-      "desc": "+8 pack slots, and you travel roads faster while worn."
+      "slots": 14
     },
-    "walking_stick": {
-      "id": "walking_stick",
-      "name": "Walking Stick",
+    "staff": {
+      "id": "staff",
+      "name": "Staff",
       "kind": "gear",
       "stack": 1,
-      "icon": "icons/walking_stick.svg",
+      "icon": "icons/staff.svg",
+      "desc": "Walk 2 more hexes each turn while you hold it. In a fight it hits for 1 and pushes an enemy back a step.",
       "slot": "hand",
       "moveBonus": 2,
-      "desc": "A good stick will help me walk."
+      "iconId": "staff",
+      "weapon": {
+        "dmg": 1,
+        "push": true
+      }
     },
-    "boots": {
-      "id": "boots",
-      "name": "Leather Boots",
+    "spear": {
+      "id": "spear",
+      "name": "Spear",
       "kind": "gear",
       "stack": 1,
-      "icon": "icons/boots.svg",
-      "slot": "feet",
-      "moveBonus": 2,
-      "desc": "Stout stitched leather boots. +2 hexes per turn while worn."
+      "icon": "icons/spear.svg",
+      "desc": "Hits for 2 from two hexes away. Guard with it, and anything that charges you runs onto the point and takes 3.",
+      "slot": "hand",
+      "weapon": {
+        "dmg": 2,
+        "reach": 2,
+        "brace": 3
+      }
     },
     "bow": {
       "id": "bow",
@@ -353,10 +468,35 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/bow.svg",
+      "desc": "Shoots for 2 at anything 2 to 4 hexes away, then takes a turn to reload. Hunt deer before they run, and rabbits without spending cord.",
       "slot": "hand",
-      "attack": 3,
-      "range": 2,
-      "desc": "Hunt without spending cord, for more meat. Shoots raiders 2 hexes away while worn."
+      "weapon": {
+        "dmg": 2,
+        "ranged": [
+          2,
+          4
+        ],
+        "reload": 1
+      }
+    },
+    "yew_bow": {
+      "id": "yew_bow",
+      "name": "Yew Bow",
+      "kind": "gear",
+      "stack": 1,
+      "icon": "icons/yew_bow.svg",
+      "desc": "Shoots for 3 at anything 2 to 6 hexes away, then takes a turn to reload. Only the woodcutters make it.",
+      "slot": "hand",
+      "only": "woodcutters",
+      "iconId": "yew_bow",
+      "weapon": {
+        "dmg": 3,
+        "ranged": [
+          2,
+          6
+        ],
+        "reload": 1
+      }
     },
     "sword": {
       "id": "sword",
@@ -364,19 +504,12 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/sword.svg",
+      "desc": "Hits for 3. Guard when someone swings at you and you hit straight back for 3.",
       "slot": "hand",
-      "attack": 4,
-      "desc": "The best weapon there is."
-    },
-    "hide_armor": {
-      "id": "hide_armor",
-      "name": "Hide Armour",
-      "kind": "gear",
-      "stack": 1,
-      "icon": "icons/hide_armor.svg",
-      "slot": "body",
-      "defense": 1,
-      "desc": "+1 defence die while worn."
+      "weapon": {
+        "dmg": 3,
+        "riposte": 3
+      }
     },
     "shield": {
       "id": "shield",
@@ -384,9 +517,19 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/shield.svg",
+      "desc": "Worn on your other arm. While you guard, it stops one hit completely every turn.",
       "slot": "offhand",
-      "defense": 1,
-      "desc": "+1 defence die while worn."
+      "guard": true
+    },
+    "hide_armor": {
+      "id": "hide_armor",
+      "name": "Hide Armour",
+      "kind": "gear",
+      "stack": 1,
+      "icon": "icons/hide_armor.svg",
+      "desc": "Takes 1 off every hit while you wear it.",
+      "slot": "body",
+      "armor": 1
     },
     "iron_mail": {
       "id": "iron_mail",
@@ -394,9 +537,19 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/iron_mail.svg",
+      "desc": "Takes 2 off every hit while you wear it.",
       "slot": "body",
-      "defense": 2,
-      "desc": "+2 defence dice while worn."
+      "armor": 2
+    },
+    "boots": {
+      "id": "boots",
+      "name": "Hide Boots",
+      "kind": "gear",
+      "stack": 1,
+      "icon": "icons/boots.svg",
+      "desc": "Walk 2 more hexes each turn.",
+      "slot": "feet",
+      "moveBonus": 2
     },
     "cloak": {
       "id": "cloak",
@@ -404,18 +557,8 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/cloak.svg",
-      "don": true,
-      "desc": "A wool cloak and hood, dyed your colour. Put it on and it is yours for good: it keeps the night chill off when you sleep away from a fire. Sold in farming and herbalist villages."
-    },
-    "amulet": {
-      "id": "amulet",
-      "name": "Flint Amulet",
-      "kind": "gear",
-      "stack": 1,
-      "icon": "icons/amulet.svg",
-      "slot": "head",
-      "defense": 1,
-      "desc": "+1 defence die while worn. Also the heart of a shrine."
+      "desc": "A wool cloak and hood, dyed your colour. Put it on and it is yours for good: the cold can't hurt you when you sleep outside.",
+      "don": true
     },
     "whetstone": {
       "id": "whetstone",
@@ -423,16 +566,7 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/whetstone.svg",
-      "attackBonus": 1,
-      "desc": "+1 attack die with any blade or axe."
-    },
-    "rally_banner": {
-      "id": "rally_banner",
-      "name": "Rally Banner",
-      "kind": "gear",
-      "stack": 1,
-      "icon": "icons/rally_banner.svg",
-      "desc": "Near a raider camp, every village that trusts you sends a fighter to your side."
+      "desc": "Keep it in your pack and every edge lasts longer, and hits harder right after an enemy has swung and missed. You need one to make an iron axe or a sword. It is never used up."
     },
     "dog": {
       "id": "dog",
@@ -440,17 +574,124 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/dog.svg",
-      "desc": "Tamed from a rare wild dog. Follows you, +1 attack die, and an extra catch when you hunt or forage."
+      "desc": "Follows you, bites in a fight, guards your field if you ask, and wakes you when something comes in the night."
+    },
+    "tent": {
+      "id": "tent",
+      "name": "Hide Tent",
+      "kind": "gear",
+      "stack": 1,
+      "icon": "icons/tent.svg",
+      "desc": "A home you can carry. Pitch it anywhere flat to sleep out of the cold, and pack it up again in the morning. It won't keep a thief out.",
+      "placeable": true,
+      "iconId": "tent"
+    },
+    "hen": {
+      "id": "hen",
+      "name": "Hens",
+      "kind": "gear",
+      "stack": 2,
+      "icon": "icons/hen.svg",
+      "desc": "You need two to fill a coop. They lay an egg a day for a handful of grain. Only the farmers sell them.",
+      "only": "farmers"
+    },
+    "skep": {
+      "id": "skep",
+      "name": "Bee Skep",
+      "kind": "gear",
+      "stack": 1,
+      "icon": "icons/skep.svg",
+      "desc": "Set it down by your fields for a hive: honey every other day, and one more from every field beside it. A meadow beside it gives you more honey. Only the herbalists sell it.",
+      "only": "herbalists"
+    },
+    "skep_empty": {
+      "id": "skep_empty",
+      "name": "Empty Skep",
+      "kind": "gear",
+      "stack": 1,
+      "icon": "icons/skep_empty.svg",
+      "desc": "An empty hive woven from reeds, for catching wild bees in."
+    },
+    "wild_skep": {
+      "id": "wild_skep",
+      "name": "Skep of Wild Bees",
+      "kind": "gear",
+      "stack": 1,
+      "icon": "icons/skep_wild.svg",
+      "desc": "A swarm you caught yourself. Set it down by your fields.",
+      "iconId": "skep_wild"
+    },
+    "net": {
+      "id": "net",
+      "name": "Fishing Net",
+      "kind": "gear",
+      "stack": 1,
+      "icon": "icons/net.svg",
+      "desc": "Set it across narrow water and it catches two fish every night. Only the fishers sell it.",
+      "only": "fishers"
+    },
+    "campfire": {
+      "id": "campfire",
+      "name": "Campfire",
+      "kind": "structure",
+      "stack": 30,
+      "icon": "icons/hearth.svg",
+      "desc": "Cook on it, fire clay in it, and sleep beside it without freezing. Beasts stay away from it, but raiders can see it from 7 hexes off. It burns for about 14 hours.",
+      "hp": 3,
+      "iconId": "hearth"
     },
     "hearth": {
       "id": "hearth",
       "name": "Hearth",
       "kind": "structure",
       "stack": 30,
-      "icon": "icons/stone_oven.svg",
+      "icon": "icons/clay_oven.svg",
+      "desc": "A fire you can keep burning for good. Bake bread and cake here, cook, and rest beside it. If you fall, this is where you wake up.",
       "hp": 8,
-      "iconId": "stone_oven",
-      "desc": "A warm hearth. Somewhere to cook, and to rest."
+      "iconId": "clay_oven"
+    },
+    "brick_furnace": {
+      "id": "brick_furnace",
+      "name": "Brick Furnace",
+      "kind": "structure",
+      "stack": 30,
+      "icon": "icons/kiln.svg",
+      "desc": "Built up from a hearth. It smelts ore into iron, and you can still cook and bake on it.",
+      "hp": 10,
+      "iconId": "kiln"
+    },
+    "stone_furnace": {
+      "id": "stone_furnace",
+      "name": "Stone Furnace",
+      "kind": "structure",
+      "stack": 30,
+      "icon": "icons/stone_oven.svg",
+      "desc": "Smelts ore into iron without needing any bricks. It burns twice the wood of a brick furnace, and you can't cook on it.",
+      "hp": 22,
+      "iconId": "stone_oven"
+    },
+    "tent_set": {
+      "id": "tent_set",
+      "name": "Tent",
+      "kind": "structure",
+      "stack": 30,
+      "icon": "icons/tent.svg",
+      "desc": "",
+      "hp": 6,
+      "iconId": "tent",
+      "home": true,
+      "stash": 6
+    },
+    "cart_set": {
+      "id": "cart_set",
+      "name": "Cart",
+      "kind": "structure",
+      "stack": 30,
+      "icon": "icons/cart.svg",
+      "desc": "",
+      "hp": 6,
+      "iconId": "cart",
+      "stash": 14
     },
     "hut": {
       "id": "hut",
@@ -458,18 +699,23 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/cabin.svg",
+      "desc": "Home. Sleep here and no thief or cold can reach you. You wake with 8 hearts back and 6 more energy for the day. It also holds 16 slots of your things.",
       "hp": 14,
       "iconId": "cabin",
-      "desc": "Home. +6 max energy, a 16-slot stash, full heal when you rest, respawn point."
+      "home": true,
+      "stash": 16
     },
-    "workbench": {
-      "id": "workbench",
-      "name": "Workbench",
+    "house": {
+      "id": "house",
+      "name": "House",
       "kind": "structure",
       "stack": 30,
-      "icon": "icons/workbench.svg",
-      "hp": 8,
-      "desc": "Bows, boats, shields and carts are made here."
+      "icon": "icons/stone_house.svg",
+      "desc": "Turns your hut into a house. You heal fully overnight, wake with 8 more energy, store 32 slots, and can keep fields up to 3 hexes away. Somebody moves in and looks after the farm while you are gone, as long as there is food in the store.",
+      "hp": 30,
+      "iconId": "stone_house",
+      "home": true,
+      "stash": 32
     },
     "field": {
       "id": "field",
@@ -477,8 +723,38 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/field.svg",
+      "desc": "Sow two grain, beans, pumpkins or herbs, and harvest two or three days later. It has to be within 2 hexes of your home, and good soil gives more.",
+      "hp": 4
+    },
+    "coop": {
+      "id": "coop",
+      "name": "Coop",
+      "kind": "structure",
+      "stack": 30,
+      "icon": "icons/coop.svg",
+      "desc": "Home for two hens. Bring them grain and they lay an egg every day, and the fields beside them get richer. Wild dogs will come after them.",
+      "hp": 5,
+      "iconId": "coop"
+    },
+    "hive": {
+      "id": "hive",
+      "name": "Hive",
+      "kind": "structure",
+      "stack": 30,
+      "icon": "icons/skep.svg",
+      "desc": "Gives you honey every other day, and every field beside it grows one more of whatever you sowed. With a meadow beside it you get one more honey each time.",
       "hp": 4,
-      "desc": "Sow grain or rare herb seeds; reap a rich harvest a day later."
+      "iconId": "skep"
+    },
+    "net_set": {
+      "id": "net_set",
+      "name": "Net",
+      "kind": "structure",
+      "stack": 30,
+      "icon": "icons/net.svg",
+      "desc": "Catches two fish every night. It needs narrow water, with land on at least two sides.",
+      "hp": 3,
+      "iconId": "net"
     },
     "palisade": {
       "id": "palisade",
@@ -486,10 +762,10 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/wood_fence.svg",
-      "hp": 10,
+      "desc": "A wall that animals can't get past. Raiders have to stop and chop through it. Put it where they would come: a gap, a bridge, the edge of a field.",
+      "hp": 9,
       "iconId": "wood_fence",
-      "wall": true,
-      "desc": "A wall raiders cannot pass; they must hack through it."
+      "wall": true
     },
     "stone_wall": {
       "id": "stone_wall",
@@ -497,9 +773,10 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/stone_wall.svg",
-      "hp": 22,
+      "desc": "A wall twice as tough as a palisade. You can climb up and fight from the top, where you hit harder and get hit softer.",
+      "hp": 20,
       "wall": true,
-      "desc": "A wall twice as tough as a palisade."
+      "stand": true
     },
     "watchtower": {
       "id": "watchtower",
@@ -507,17 +784,8 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/watchtower.svg",
-      "hp": 12,
-      "desc": "Shoots any raider within 3 hexes, and warns you of raids early."
-    },
-    "forge": {
-      "id": "forge",
-      "name": "Forge",
-      "kind": "structure",
-      "stack": 30,
-      "icon": "icons/forge.svg",
-      "hp": 16,
-      "desc": "Smelt ore into ingots and forge iron."
+      "desc": "Shoots any raider within 3 hexes, and warns you of raids a day early. The higher the ground, the more you see from it.",
+      "hp": 12
     },
     "shrine": {
       "id": "shrine",
@@ -525,8 +793,8 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/shrine.svg",
-      "hp": 16,
-      "desc": "Heals you nearby, and raiders will not ransack anything within 2 hexes."
+      "desc": "Raiders won't come within 3 hexes of it. Every morning it teaches you a little Mind and finds something in the land around it, further off the higher it stands.",
+      "hp": 16
     },
     "ladder": {
       "id": "ladder",
@@ -534,7 +802,7 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/ladder.svg",
-      "desc": "Climb a cliff face you could not otherwise."
+      "desc": "Climb a cliff face you could not otherwise. It reaches 3 steps up at Wood Crafting 3, 5 steps at level 4, and any cliff at level 5."
     },
     "bridge": {
       "id": "bridge",
@@ -542,235 +810,81 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/bridge.svg",
-      "desc": "Spans water for good. Costs 3 planks for every hex it crosses."
+      "desc": "Spans the river for good, from one bank to the other. Raiders can use it too."
     }
   },
   "ITEM_BASE_PRICES": {
     "berries": 1,
     "grain": 1,
-    "meat": 2,
-    "fish": 2,
+    "beans": 3,
+    "pumpkin": 4,
     "herb": 3,
-    "herb_seed": 4,
+    "honey": 5,
+    "egg": 2,
+    "meat": 3,
+    "fish": 3,
     "branch": 1,
-    "log": 2,
+    "log": 5,
     "reed": 1,
     "stone": 1,
     "flint": 2,
-    "clay": 2,
+    "clay": 1,
+    "bone": 2,
     "hide": 4,
-    "ore": 8,
-    "cord": 2,
+    "ore": 7,
+    "cord": 1,
     "plank": 3,
-    "block": 4,
-    "ingot": 16,
+    "block": 3,
+    "brick": 1,
+    "ingot": 20,
+    "lime": 6,
+    "axe_head": 5,
     "meal": 5,
-    "bread": 4,
-    "stew": 8,
-    "rations": 6,
-    "salve": 10,
-    "stone_knife": 6,
-    "stone_axe": 8,
+    "bread": 3,
+    "stew": 9,
+    "cake": 7,
+    "broth": 7,
+    "salve": 9,
+    "bone_knife": 7,
+    "stone_axe": 9,
     "stone_hammer": 8,
-    "fishing_rod": 8,
-    "pot": 8,
-    "wood_tongs": 5,
-    "iron_tongs": 24,
-    "iron_axe": 30,
-    "pickaxe": 40,
-    "saw": 28,
-    "boat": 45,
+    "fishing_rod": 6,
+    "pot": 6,
+    "wood_tongs": 6,
+    "iron_tongs": 28,
+    "iron_hammer": 30,
+    "iron_axe": 32,
+    "pickaxe": 52,
+    "saw": 32,
+    "bellows": 40,
+    "boat": 42,
     "basket": 10,
-    "leather_pack": 25,
     "cart": 60,
-    "walking_stick": 8,
-    "boots": 22,
-    "bow": 22,
-    "sword": 70,
-    "hide_armor": 20,
+    "staff": 5,
+    "spear": 9,
+    "bow": 14,
+    "yew_bow": 58,
+    "sword": 80,
     "shield": 18,
-    "iron_mail": 80,
-    "amulet": 12,
+    "hide_armor": 24,
+    "iron_mail": 110,
+    "boots": 14,
     "cloak": 18,
-    "whetstone": 25,
-    "rally_banner": 30,
-    "dog": 40
+    "whetstone": 9,
+    "dog": 40,
+    "tent": 26,
+    "hen": 10,
+    "skep": 20,
+    "net": 16,
+    "skep_empty": 5,
+    "wild_skep": 12
   },
   "RECIPES": {
-    "stone_knife": {
-      "id": "stone_knife",
-      "name": "Flint Knife",
-      "skill": "stoneworking",
-      "level": 1,
-      "inputs": {
-        "flint": 1,
-        "branch": 1
-      },
-      "output": {
-        "stone_knife": 1
-      },
-      "xp": 4
-    },
-    "stone_axe": {
-      "id": "stone_axe",
-      "name": "Stone Axe",
-      "skill": "stoneworking",
-      "level": 1,
-      "inputs": {
-        "stone": 2,
-        "branch": 1,
-        "cord": 1
-      },
-      "output": {
-        "stone_axe": 1
-      },
-      "xp": 5
-    },
-    "stone_hammer": {
-      "id": "stone_hammer",
-      "name": "Stone Hammer",
-      "skill": "stoneworking",
-      "level": 1,
-      "inputs": {
-        "stone": 2,
-        "branch": 1,
-        "cord": 1
-      },
-      "output": {
-        "stone_hammer": 1
-      },
-      "xp": 5
-    },
-    "cut_block": {
-      "id": "cut_block",
-      "name": "Dress Stone Blocks",
-      "skill": "stoneworking",
-      "level": 2,
-      "inputs": {
-        "stone": 2
-      },
-      "output": {
-        "block": 1
-      },
-      "xp": 3,
-      "tools": [
-        [
-          "stone_hammer",
-          "pickaxe"
-        ]
-      ]
-    },
-    "stone_wall": {
-      "id": "stone_wall",
-      "name": "Stone Wall",
-      "skill": "stoneworking",
-      "level": 3,
-      "inputs": {
-        "block": 3
-      },
-      "output": {
-        "stone_wall": 1
-      },
-      "xp": 8,
-      "category": "build",
-      "tools": [
-        [
-          "stone_hammer",
-          "pickaxe"
-        ]
-      ]
-    },
-    "forge": {
-      "id": "forge",
-      "name": "Forge",
-      "skill": "stoneworking",
-      "level": 3,
-      "inputs": {
-        "block": 6,
-        "clay": 4,
-        "log": 2
-      },
-      "output": {
-        "forge": 1
-      },
-      "xp": 25,
-      "category": "build",
-      "tools": [
-        [
-          "stone_hammer",
-          "pickaxe"
-        ]
-      ]
-    },
-    "whetstone": {
-      "id": "whetstone",
-      "name": "Whetstone",
-      "skill": "stoneworking",
-      "level": 4,
-      "inputs": {
-        "block": 1,
-        "flint": 2
-      },
-      "output": {
-        "whetstone": 1
-      },
-      "xp": 12,
-      "tools": [
-        [
-          "stone_hammer",
-          "pickaxe"
-        ]
-      ]
-    },
-    "shrine": {
-      "id": "shrine",
-      "name": "Shrine",
-      "skill": "stoneworking",
-      "level": 4,
-      "inputs": {
-        "block": 4,
-        "herb": 3,
-        "amulet": 1
-      },
-      "output": {
-        "shrine": 1
-      },
-      "xp": 20,
-      "category": "build",
-      "tools": [
-        [
-          "stone_hammer",
-          "pickaxe"
-        ]
-      ],
-      "needs": [
-        "skill:mind:3"
-      ]
-    },
-    "mason_block": {
-      "id": "mason_block",
-      "name": "Master Masonry",
-      "skill": "stoneworking",
-      "level": 5,
-      "inputs": {
-        "stone": 1
-      },
-      "output": {
-        "block": 1
-      },
-      "xp": 2,
-      "tools": [
-        [
-          "stone_hammer",
-          "pickaxe"
-        ]
-      ]
-    },
     "cord_reed": {
       "id": "cord_reed",
-      "name": "Twist Reed Cord",
-      "skill": "woodworking",
-      "level": 1,
+      "name": "Twist Cord",
+      "skill": "woodcrafting",
+      "level": 0,
       "inputs": {
         "reed": 2
       },
@@ -782,26 +896,40 @@
     "cord_hide": {
       "id": "cord_hide",
       "name": "Cut Hide Cord",
-      "skill": "woodworking",
-      "level": 1,
+      "skill": "woodcrafting",
+      "level": 0,
       "inputs": {
         "hide": 1
       },
       "output": {
-        "cord": 3
+        "cord": 4
       },
       "xp": 3,
       "tools": [
-        "stone_knife"
+        "bone_knife"
       ]
+    },
+    "weave_skep": {
+      "id": "weave_skep",
+      "name": "Weave a Skep",
+      "skill": "woodcrafting",
+      "level": 1,
+      "inputs": {
+        "reed": 6,
+        "cord": 1
+      },
+      "output": {
+        "skep_empty": 1
+      },
+      "xp": 4
     },
     "basket": {
       "id": "basket",
       "name": "Basket",
-      "skill": "woodworking",
+      "skill": "woodcrafting",
       "level": 1,
       "inputs": {
-        "reed": 4,
+        "reed": 5,
         "branch": 2
       },
       "output": {
@@ -812,38 +940,85 @@
     "fishing_rod": {
       "id": "fishing_rod",
       "name": "Fishing Rod",
-      "skill": "woodworking",
+      "skill": "woodcrafting",
       "level": 1,
       "inputs": {
-        "branch": 2,
-        "cord": 1
+        "branch": 1,
+        "cord": 1,
+        "bone": 1
       },
       "output": {
         "fishing_rod": 1
       },
       "xp": 5
     },
-    "walking_stick": {
-      "id": "walking_stick",
-      "name": "Walking Stick",
-      "skill": "woodworking",
+    "staff": {
+      "id": "staff",
+      "name": "Staff",
+      "skill": "woodcrafting",
       "level": 1,
       "inputs": {
         "branch": 2,
         "cord": 1
       },
       "output": {
-        "walking_stick": 1
+        "staff": 1
+      },
+      "xp": 5
+    },
+    "stone_axe": {
+      "id": "stone_axe",
+      "name": "Stone Axe",
+      "skill": "woodcrafting",
+      "level": 0,
+      "inputs": {
+        "stone": 2,
+        "branch": 1,
+        "cord": 1
+      },
+      "output": {
+        "stone_axe": 1
       },
       "xp": 5,
+      "way": "axe"
+    },
+    "haft_axe": {
+      "id": "haft_axe",
+      "name": "Tie On an Axe Head",
+      "skill": "woodcrafting",
+      "level": 0,
+      "inputs": {
+        "axe_head": 1,
+        "branch": 1,
+        "cord": 1
+      },
+      "output": {
+        "stone_axe": 1
+      },
+      "xp": 1
+    },
+    "spear": {
+      "id": "spear",
+      "name": "Spear",
+      "skill": "woodcrafting",
+      "level": 1,
+      "inputs": {
+        "branch": 2,
+        "flint": 1,
+        "cord": 1
+      },
+      "output": {
+        "spear": 1
+      },
+      "xp": 6,
       "tools": [
-        "stone_knife"
+        "bone_knife"
       ]
     },
     "split_planks": {
       "id": "split_planks",
       "name": "Split Planks",
-      "skill": "woodworking",
+      "skill": "woodcrafting",
       "level": 2,
       "inputs": {
         "log": 1
@@ -854,24 +1029,23 @@
       "xp": 4,
       "tools": [
         [
-          "stone_axe",
-          "iron_axe"
-        ],
-        "stone_knife"
+          "iron_axe",
+          "stone_axe"
+        ]
       ]
     },
     "saw_planks": {
       "id": "saw_planks",
       "name": "Saw Planks",
-      "skill": "woodworking",
-      "level": 2,
+      "skill": "woodcrafting",
+      "level": 1,
       "inputs": {
         "log": 1
       },
       "output": {
         "plank": 4
       },
-      "xp": 5,
+      "xp": 4,
       "tools": [
         "saw"
       ]
@@ -879,10 +1053,10 @@
     "palisade": {
       "id": "palisade",
       "name": "Palisade",
-      "skill": "woodworking",
+      "skill": "woodcrafting",
       "level": 2,
       "inputs": {
-        "log": 3
+        "log": 2
       },
       "output": {
         "palisade": 1
@@ -890,101 +1064,101 @@
       "xp": 6,
       "category": "build"
     },
-    "workbench": {
-      "id": "workbench",
-      "name": "Workbench",
-      "skill": "woodworking",
-      "level": 2,
-      "inputs": {
-        "log": 2,
-        "plank": 4
-      },
-      "output": {
-        "workbench": 1
-      },
-      "xp": 10,
-      "category": "build",
-      "tools": [
-        [
-          "stone_axe",
-          "iron_axe"
-        ]
-      ]
-    },
     "ladder": {
       "id": "ladder",
       "name": "Ladder",
-      "skill": "woodworking",
+      "skill": "woodcrafting",
       "level": 3,
       "inputs": {
-        "plank": 3,
-        "cord": 2
+        "plank": 1,
+        "cord": 1
       },
       "output": {
         "ladder": 1
       },
-      "xp": 8,
-      "category": "build"
+      "xp": 10,
+      "category": "build",
+      "perRise": {
+        "plank": 1
+      }
     },
     "bow": {
       "id": "bow",
       "name": "Bow",
-      "skill": "woodworking",
+      "skill": "woodcrafting",
       "level": 3,
       "inputs": {
-        "plank": 2,
-        "cord": 2
+        "log": 1,
+        "cord": 3
       },
       "output": {
         "bow": 1
       },
-      "xp": 10,
+      "xp": 12,
       "tools": [
-        "workbench"
+        [
+          "bone_knife",
+          "iron_axe",
+          "stone_axe"
+        ]
       ]
     },
     "shield": {
       "id": "shield",
       "name": "Wooden Shield",
-      "skill": "woodworking",
+      "skill": "woodcrafting",
       "level": 3,
       "inputs": {
-        "plank": 4,
+        "plank": 3,
         "hide": 1
       },
       "output": {
         "shield": 1
       },
-      "xp": 10,
-      "tools": [
-        "workbench"
+      "xp": 12
+    },
+    "wood_tongs": {
+      "id": "wood_tongs",
+      "name": "Green-wood Tongs",
+      "skill": "woodcrafting",
+      "level": 1,
+      "inputs": {
+        "branch": 3,
+        "cord": 1
+      },
+      "output": {
+        "wood_tongs": 1
+      },
+      "xp": 6,
+      "needs": [
+        [
+          "green",
+          "skill:forging:2"
+        ]
       ]
     },
     "boat": {
       "id": "boat",
       "name": "Boat",
-      "skill": "woodworking",
+      "skill": "woodcrafting",
       "level": 4,
       "inputs": {
-        "plank": 6,
+        "plank": 5,
         "log": 2,
-        "cord": 2
+        "cord": 3
       },
       "output": {
         "boat": 1
       },
-      "xp": 20,
-      "tools": [
-        "workbench"
-      ]
+      "xp": 18
     },
     "watchtower": {
       "id": "watchtower",
       "name": "Watchtower",
-      "skill": "woodworking",
+      "skill": "woodcrafting",
       "level": 4,
       "inputs": {
-        "log": 4,
+        "log": 3,
         "plank": 4,
         "cord": 2
       },
@@ -997,7 +1171,7 @@
     "bridge": {
       "id": "bridge",
       "name": "Bridge",
-      "skill": "woodworking",
+      "skill": "woodcrafting",
       "level": 5,
       "inputs": {
         "log": 2
@@ -1008,35 +1182,102 @@
       "xp": 25,
       "category": "build",
       "perSpan": {
-        "plank": 3
+        "plank": 2
       }
     },
     "cart": {
       "id": "cart",
       "name": "Cart",
-      "skill": "woodworking",
+      "skill": "woodcrafting",
       "level": 5,
       "inputs": {
-        "plank": 8,
+        "plank": 6,
         "log": 2,
         "ingot": 1
       },
       "output": {
         "cart": 1
       },
-      "xp": 20,
-      "tools": [
-        "workbench"
-      ]
+      "xp": 20
     },
-    "hearth": {
-      "id": "hearth",
-      "name": "Hearth",
-      "skill": "homesteading",
+    "stone_hammer": {
+      "id": "stone_hammer",
+      "name": "Stone Hammer",
+      "skill": "stoneworking",
+      "level": 0,
+      "inputs": {
+        "stone": 2,
+        "branch": 1,
+        "cord": 1
+      },
+      "output": {
+        "stone_hammer": 1
+      },
+      "xp": 5,
+      "way": "hammer"
+    },
+    "cut_block": {
+      "id": "cut_block",
+      "name": "Cut a Block",
+      "skill": "stoneworking",
       "level": 1,
       "inputs": {
-        "stone": 4,
-        "log": 5
+        "stone": 2
+      },
+      "output": {
+        "block": 1
+      },
+      "xp": 3,
+      "tools": [
+        [
+          "iron_hammer",
+          "stone_hammer",
+          "pickaxe"
+        ]
+      ]
+    },
+    "stone_furnace": {
+      "id": "stone_furnace",
+      "name": "Stone Furnace",
+      "skill": "stoneworking",
+      "level": 2,
+      "inputs": {
+        "block": 6,
+        "clay": 2
+      },
+      "output": {
+        "stone_furnace": 1
+      },
+      "xp": 20,
+      "category": "build"
+    },
+    "wedge_planks": {
+      "id": "wedge_planks",
+      "name": "Split Planks with Wedges",
+      "skill": "stoneworking",
+      "level": 2,
+      "inputs": {
+        "log": 1,
+        "stone": 1
+      },
+      "output": {
+        "plank": 2
+      },
+      "xp": 4,
+      "tools": [
+        [
+          "iron_hammer",
+          "stone_hammer"
+        ]
+      ]
+    },
+    "stone_hearth": {
+      "id": "stone_hearth",
+      "name": "Stone Hearth",
+      "skill": "stoneworking",
+      "level": 2,
+      "inputs": {
+        "block": 5
       },
       "output": {
         "hearth": 1
@@ -1044,11 +1285,94 @@
       "xp": 10,
       "category": "build"
     },
+    "stone_wall": {
+      "id": "stone_wall",
+      "name": "Stone Wall",
+      "skill": "stoneworking",
+      "level": 3,
+      "inputs": {
+        "block": 2
+      },
+      "output": {
+        "stone_wall": 1
+      },
+      "xp": 8,
+      "category": "build"
+    },
+    "whetstone": {
+      "id": "whetstone",
+      "name": "Whetstone",
+      "skill": "stoneworking",
+      "level": 1,
+      "inputs": {
+        "stone": 2,
+        "flint": 1
+      },
+      "output": {
+        "whetstone": 1
+      },
+      "xp": 6
+    },
+    "shrine": {
+      "id": "shrine",
+      "name": "Shrine",
+      "skill": "stoneworking",
+      "level": 4,
+      "inputs": {
+        "block": 5,
+        "herb": 3
+      },
+      "output": {
+        "shrine": 1
+      },
+      "xp": 20,
+      "category": "build",
+      "needs": [
+        "skill:mind:2"
+      ]
+    },
+    "master_block": {
+      "id": "master_block",
+      "name": "Cut a Block, Nothing Wasted",
+      "skill": "stoneworking",
+      "level": 5,
+      "inputs": {
+        "stone": 1
+      },
+      "output": {
+        "block": 1
+      },
+      "xp": 2,
+      "tools": [
+        [
+          "iron_hammer",
+          "stone_hammer",
+          "pickaxe"
+        ]
+      ]
+    },
+    "campfire": {
+      "id": "campfire",
+      "name": "Campfire",
+      "skill": "homesteading",
+      "level": 0,
+      "inputs": {
+        "branch": 3
+      },
+      "output": {
+        "campfire": 1
+      },
+      "xp": 4,
+      "category": "build",
+      "tools": [
+        "flint"
+      ]
+    },
     "cook_meat": {
       "id": "cook_meat",
-      "name": "Cook Meat",
+      "name": "Roast Meat",
       "skill": "homesteading",
-      "level": 1,
+      "level": 0,
       "inputs": {
         "meat": 1
       },
@@ -1057,14 +1381,18 @@
       },
       "xp": 2,
       "tools": [
-        "hearth"
+        [
+          "campfire",
+          "hearth",
+          "brick_furnace"
+        ]
       ]
     },
     "cook_fish": {
       "id": "cook_fish",
-      "name": "Cook Fish",
+      "name": "Roast Fish",
       "skill": "homesteading",
-      "level": 1,
+      "level": 0,
       "inputs": {
         "fish": 1
       },
@@ -1073,35 +1401,100 @@
       },
       "xp": 2,
       "tools": [
-        "hearth"
+        [
+          "campfire",
+          "hearth",
+          "brick_furnace"
+        ]
+      ]
+    },
+    "bone_knife": {
+      "id": "bone_knife",
+      "name": "Bone Knife",
+      "skill": "homesteading",
+      "level": 0,
+      "inputs": {
+        "bone": 1,
+        "branch": 1
+      },
+      "output": {
+        "bone_knife": 1
+      },
+      "xp": 5,
+      "way": "knife",
+      "tools": [
+        [
+          "stone",
+          "whetstone"
+        ]
       ]
     },
     "field": {
       "id": "field",
       "name": "Sow a Field",
       "skill": "homesteading",
-      "level": 2,
-      "inputs": {
-        "grain": 2
-      },
+      "level": 1,
+      "inputs": {},
       "output": {
         "field": 1
       },
       "xp": 6,
-      "category": "build"
+      "category": "build",
+      "seed": 2
     },
-    "herb_field": {
-      "id": "herb_field",
-      "name": "Sow Herbs",
+    "tent": {
+      "id": "tent",
+      "name": "Hide Tent",
+      "skill": "homesteading",
+      "level": 1,
+      "inputs": {
+        "hide": 4,
+        "branch": 4,
+        "cord": 2
+      },
+      "output": {
+        "tent": 1
+      },
+      "xp": 10,
+      "tools": [
+        "bone_knife"
+      ]
+    },
+    "hut": {
+      "id": "hut",
+      "name": "Hut",
       "skill": "homesteading",
       "level": 2,
       "inputs": {
-        "herb_seed": 2
+        "log": 5,
+        "reed": 4,
+        "cord": 2
       },
       "output": {
-        "field": 1
+        "hut": 1
       },
-      "xp": 8,
+      "xp": 16,
+      "category": "build",
+      "tools": [
+        [
+          "iron_axe",
+          "stone_axe"
+        ]
+      ]
+    },
+    "hearth": {
+      "id": "hearth",
+      "name": "Brick Hearth",
+      "skill": "homesteading",
+      "level": 2,
+      "inputs": {
+        "brick": 6,
+        "branch": 2
+      },
+      "output": {
+        "hearth": 1
+      },
+      "xp": 10,
       "category": "build"
     },
     "bread": {
@@ -1117,28 +1510,45 @@
       },
       "xp": 4,
       "tools": [
-        "hearth"
+        [
+          "hearth",
+          "brick_furnace"
+        ]
       ]
     },
-    "pot": {
-      "id": "pot",
-      "name": "Fire a Clay Pot",
+    "stew": {
+      "id": "stew",
+      "name": "Stew",
       "skill": "homesteading",
       "level": 2,
       "inputs": {
-        "clay": 3
+        "meat": 1,
+        "beans": 1
       },
       "output": {
-        "pot": 1
+        "stew": 1
       },
       "xp": 6,
       "tools": [
-        "hearth"
-      ]
+        "pot",
+        [
+          "campfire",
+          "hearth",
+          "brick_furnace"
+        ]
+      ],
+      "swaps": {
+        "meat": [
+          "fish"
+        ],
+        "beans": [
+          "pumpkin"
+        ]
+      }
     },
     "boots": {
       "id": "boots",
-      "name": "Leather Boots",
+      "name": "Hide Boots",
       "skill": "homesteading",
       "level": 2,
       "inputs": {
@@ -1148,63 +1558,75 @@
       "output": {
         "boots": 1
       },
-      "xp": 8,
+      "xp": 9,
       "tools": [
-        "stone_knife"
+        "bone_knife"
       ]
     },
-    "hut": {
-      "id": "hut",
-      "name": "Hut",
+    "brick_furnace": {
+      "id": "brick_furnace",
+      "name": "Brick Furnace",
       "skill": "homesteading",
       "level": 3,
       "inputs": {
-        "log": 6,
-        "plank": 4,
-        "reed": 4
+        "brick": 8,
+        "clay": 2
       },
       "output": {
-        "hut": 1
+        "brick_furnace": 1
       },
-      "xp": 20,
-      "category": "build"
+      "xp": 18,
+      "category": "build",
+      "on": "hearth",
+      "needs": [
+        "skill:forging:1"
+      ]
     },
-    "stew": {
-      "id": "stew",
-      "name": "Stew",
+    "cake": {
+      "id": "cake",
+      "name": "Sweet Cake",
       "skill": "homesteading",
       "level": 3,
       "inputs": {
-        "meat": 1,
-        "grain": 1,
-        "herb": 1
+        "grain": 2,
+        "honey": 1
       },
       "output": {
-        "stew": 2
+        "cake": 2
       },
       "xp": 6,
       "tools": [
-        "pot",
-        "hearth"
-      ]
+        [
+          "hearth",
+          "brick_furnace"
+        ]
+      ],
+      "swaps": {
+        "honey": [
+          "egg"
+        ]
+      }
     },
-    "fish_stew": {
-      "id": "fish_stew",
-      "name": "Fish Stew",
+    "broth": {
+      "id": "broth",
+      "name": "Bone Broth",
       "skill": "homesteading",
       "level": 3,
       "inputs": {
-        "fish": 1,
-        "grain": 1,
-        "herb": 1
+        "herb": 1,
+        "bone": 1
       },
       "output": {
-        "stew": 2
+        "broth": 1
       },
-      "xp": 6,
+      "xp": 5,
       "tools": [
         "pot",
-        "hearth"
+        [
+          "campfire",
+          "hearth",
+          "brick_furnace"
+        ]
       ]
     },
     "hide_armor": {
@@ -1213,109 +1635,251 @@
       "skill": "homesteading",
       "level": 3,
       "inputs": {
-        "hide": 3,
+        "hide": 4,
         "cord": 2
       },
       "output": {
         "hide_armor": 1
       },
-      "xp": 10,
+      "xp": 12,
       "tools": [
-        "stone_knife"
+        "bone_knife"
       ]
     },
-    "leather_pack": {
-      "id": "leather_pack",
-      "name": "Leather Pack",
+    "coop": {
+      "id": "coop",
+      "name": "Coop",
       "skill": "homesteading",
-      "level": 4,
+      "level": 2,
       "inputs": {
-        "hide": 4,
+        "hen": 2,
+        "branch": 6,
         "cord": 2
       },
       "output": {
-        "leather_pack": 1
+        "coop": 1
       },
       "xp": 12,
+      "category": "build"
+    },
+    "hive": {
+      "id": "hive",
+      "name": "Set the Hive",
+      "skill": "homesteading",
+      "level": 2,
+      "inputs": {
+        "skep": 1
+      },
+      "output": {
+        "hive": 1
+      },
+      "xp": 10,
+      "category": "build"
+    },
+    "hive_wild": {
+      "id": "hive_wild",
+      "name": "Set the Wild Hive",
+      "skill": "homesteading",
+      "level": 2,
+      "inputs": {
+        "wild_skep": 1
+      },
+      "output": {
+        "hive": 1
+      },
+      "xp": 10,
+      "category": "build"
+    },
+    "net_set": {
+      "id": "net_set",
+      "name": "Set the Net",
+      "skill": "homesteading",
+      "level": 1,
+      "inputs": {
+        "net": 1,
+        "branch": 2
+      },
+      "output": {
+        "net_set": 1
+      },
+      "xp": 8,
+      "category": "build"
+    },
+    "house": {
+      "id": "house",
+      "name": "House",
+      "skill": "homesteading",
+      "level": 4,
+      "inputs": {
+        "block": 6,
+        "plank": 6,
+        "cord": 2
+      },
+      "output": {
+        "house": 1
+      },
+      "xp": 40,
+      "category": "build",
+      "on": "hut",
       "tools": [
-        "stone_knife"
+        "iron_hammer"
+      ],
+      "needs": [
+        "skill:stoneworking:3"
       ]
     },
-    "rations": {
-      "id": "rations",
-      "name": "Pack Trail Rations",
+    "feast": {
+      "id": "feast",
+      "name": "Lay a Feast",
       "skill": "homesteading",
       "level": 5,
       "inputs": {
-        "bread": 1,
-        "meal": 1
+        "bread": 3,
+        "stew": 3,
+        "cake": 2
+      },
+      "output": {},
+      "xp": 20,
+      "tools": [
+        [
+          "house",
+          "hut"
+        ]
+      ],
+      "effect": "feast"
+    },
+    "pot": {
+      "id": "pot",
+      "name": "Clay Pot",
+      "skill": "forging",
+      "level": 0,
+      "inputs": {
+        "clay": 3
       },
       "output": {
-        "rations": 3
+        "pot": 1
       },
       "xp": 5,
       "tools": [
-        "hearth"
-      ]
+        [
+          "campfire",
+          "hearth",
+          "brick_furnace"
+        ]
+      ],
+      "cracks": true
     },
-    "wood_tongs": {
-      "id": "wood_tongs",
-      "name": "Green-wood Tongs",
-      "skill": "metalworking",
+    "brick": {
+      "id": "brick",
+      "name": "Fire Bricks",
+      "skill": "forging",
       "level": 1,
       "inputs": {
-        "branch": 3,
-        "cord": 1
+        "clay": 3
       },
       "output": {
-        "wood_tongs": 1
+        "brick": 3
       },
-      "xp": 4
+      "xp": 4,
+      "tools": [
+        [
+          "campfire",
+          "hearth",
+          "brick_furnace"
+        ]
+      ],
+      "cracks": true
     },
     "smelt": {
       "id": "smelt",
-      "name": "Smelt Ingot",
-      "skill": "metalworking",
-      "level": 1,
+      "name": "Smelt Iron",
+      "skill": "forging",
+      "level": 0,
       "inputs": {
-        "ore": 2,
-        "log": 1
+        "ore": 2
       },
       "output": {
         "ingot": 1
       },
-      "xp": 8,
+      "xp": 9,
+      "fuel": 1,
       "tools": [
-        "forge",
         [
-          "wood_tongs",
-          "iron_tongs"
+          "brick_furnace",
+          "stone_furnace"
+        ],
+        [
+          "iron_tongs",
+          "wood_tongs"
+        ]
+      ],
+      "needs": [
+        [
+          "skill:forging:2",
+          "green"
         ]
       ]
     },
-    "smelt_fine": {
-      "id": "smelt_fine",
-      "name": "Smelt Ingots (iron tongs)",
-      "skill": "metalworking",
-      "level": 3,
+    "iron_tongs": {
+      "id": "iron_tongs",
+      "name": "Iron Tongs",
+      "skill": "forging",
+      "level": 2,
       "inputs": {
-        "ore": 3,
-        "log": 1
+        "ingot": 1
       },
       "output": {
-        "ingot": 2
+        "iron_tongs": 1
       },
-      "xp": 10,
+      "xp": 9,
       "tools": [
-        "forge",
-        "iron_tongs"
+        [
+          "brick_furnace",
+          "stone_furnace"
+        ],
+        [
+          "iron_tongs",
+          "wood_tongs"
+        ],
+        [
+          "iron_hammer",
+          "stone_hammer"
+        ]
+      ]
+    },
+    "iron_hammer": {
+      "id": "iron_hammer",
+      "name": "Iron Hammer",
+      "skill": "forging",
+      "level": 2,
+      "inputs": {
+        "ingot": 1,
+        "branch": 1
+      },
+      "output": {
+        "iron_hammer": 1
+      },
+      "xp": 9,
+      "tools": [
+        [
+          "brick_furnace",
+          "stone_furnace"
+        ],
+        [
+          "iron_tongs",
+          "wood_tongs"
+        ],
+        [
+          "iron_hammer",
+          "stone_hammer"
+        ]
       ]
     },
     "iron_axe": {
       "id": "iron_axe",
       "name": "Iron Axe",
-      "skill": "metalworking",
-      "level": 2,
+      "skill": "forging",
+      "level": 3,
       "inputs": {
         "ingot": 1,
         "plank": 1
@@ -1323,60 +1887,27 @@
       "output": {
         "iron_axe": 1
       },
-      "xp": 10,
-      "tools": [
-        "forge",
-        [
-          "wood_tongs",
-          "iron_tongs"
-        ]
-      ]
-    },
-    "pickaxe": {
-      "id": "pickaxe",
-      "name": "Pickaxe",
-      "skill": "metalworking",
-      "level": 2,
-      "inputs": {
-        "ingot": 2,
-        "plank": 1
-      },
-      "output": {
-        "pickaxe": 1
-      },
       "xp": 12,
       "tools": [
-        "forge",
         [
-          "wood_tongs",
-          "iron_tongs"
-        ]
-      ]
-    },
-    "iron_tongs": {
-      "id": "iron_tongs",
-      "name": "Iron Tongs",
-      "skill": "metalworking",
-      "level": 3,
-      "inputs": {
-        "ingot": 1
-      },
-      "output": {
-        "iron_tongs": 1
-      },
-      "xp": 10,
-      "tools": [
-        "forge",
+          "brick_furnace",
+          "stone_furnace"
+        ],
         [
-          "wood_tongs",
-          "iron_tongs"
-        ]
+          "iron_tongs",
+          "wood_tongs"
+        ],
+        [
+          "iron_hammer",
+          "stone_hammer"
+        ],
+        "whetstone"
       ]
     },
     "saw": {
       "id": "saw",
       "name": "Iron Saw",
-      "skill": "metalworking",
+      "skill": "forging",
       "level": 3,
       "inputs": {
         "ingot": 1,
@@ -1385,37 +1916,77 @@
       "output": {
         "saw": 1
       },
-      "xp": 10,
+      "xp": 12,
       "tools": [
-        "forge",
         [
-          "wood_tongs",
-          "iron_tongs"
+          "brick_furnace",
+          "stone_furnace"
+        ],
+        [
+          "iron_tongs",
+          "wood_tongs"
+        ],
+        [
+          "iron_hammer",
+          "stone_hammer"
+        ]
+      ]
+    },
+    "pickaxe": {
+      "id": "pickaxe",
+      "name": "Pickaxe",
+      "skill": "forging",
+      "level": 3,
+      "inputs": {
+        "ingot": 2,
+        "branch": 1
+      },
+      "output": {
+        "pickaxe": 1
+      },
+      "xp": 12,
+      "tools": [
+        [
+          "brick_furnace",
+          "stone_furnace"
+        ],
+        [
+          "iron_tongs",
+          "wood_tongs"
+        ],
+        [
+          "iron_hammer",
+          "stone_hammer"
         ]
       ]
     },
     "sword": {
       "id": "sword",
       "name": "Sword",
-      "skill": "metalworking",
+      "skill": "forging",
       "level": 4,
       "inputs": {
         "ingot": 3,
-        "plank": 1
+        "hide": 1
       },
       "output": {
         "sword": 1
       },
-      "xp": 18,
+      "xp": 20,
       "tools": [
-        "forge",
-        "iron_tongs"
+        [
+          "brick_furnace",
+          "stone_furnace"
+        ],
+        "iron_tongs",
+        "iron_hammer",
+        "whetstone"
       ]
     },
     "iron_mail": {
       "id": "iron_mail",
       "name": "Iron Mail",
-      "skill": "metalworking",
+      "skill": "forging",
       "level": 4,
       "inputs": {
         "ingot": 4,
@@ -1424,25 +1995,15 @@
       "output": {
         "iron_mail": 1
       },
-      "xp": 20,
+      "xp": 22,
       "tools": [
-        "forge",
-        "iron_tongs"
+        [
+          "brick_furnace",
+          "stone_furnace"
+        ],
+        "iron_tongs",
+        "iron_hammer"
       ]
-    },
-    "amulet": {
-      "id": "amulet",
-      "name": "Flint Amulet",
-      "skill": "mind",
-      "level": 1,
-      "inputs": {
-        "flint": 1,
-        "cord": 1
-      },
-      "output": {
-        "amulet": 1
-      },
-      "xp": 0
     },
     "salve": {
       "id": "salve",
@@ -1450,146 +2011,55 @@
       "skill": "mind",
       "level": 2,
       "inputs": {
-        "herb": 2,
-        "clay": 1
+        "herb": 2
       },
       "output": {
-        "salve": 2
+        "salve": 1
       },
       "xp": 0,
       "tools": [
-        "pot"
-      ]
-    },
-    "rally_banner": {
-      "id": "rally_banner",
-      "name": "Rally Banner",
-      "skill": "mind",
-      "level": 5,
-      "inputs": {
-        "hide": 2,
-        "plank": 2,
-        "cord": 2
-      },
-      "output": {
-        "rally_banner": 1
-      },
-      "xp": 0,
-      "tools": [
-        "workbench"
+        "pot",
+        [
+          "campfire",
+          "hearth",
+          "brick_furnace"
+        ]
       ]
     }
   },
   "SKILL_INFO": {
-    "stoneworking": {
-      "1": [
-        "Flint Knife, Stone Axe, Stone Hammer.",
-        "Gather stone and flint; quarry cliff faces with a hammer."
-      ],
-      "2": [
-        "Dress stone into blocks."
-      ],
-      "3": [
-        "Stone Walls.",
-        "The Forge (needs clay and logs too)."
-      ],
-      "4": [
-        "Whetstone: +1 attack die.",
-        "Shrine (with Mind 3): a sanctuary raiders will not touch."
-      ],
-      "5": [
-        "Master Masonry: one stone makes one block."
-      ]
+    "woodcrafting": {
+      "name": "Wood Crafting"
     },
-    "woodworking": {
-      "1": [
-        "Twist cord from reeds, or cut it from hide.",
-        "Basket (+4 slots), Fishing Rod, Walking Stick (+2 hexes/turn)."
-      ],
-      "2": [
-        "Split planks (with axe and knife).",
-        "Palisade walls, and the Workbench."
-      ],
-      "3": [
-        "Ladders to climb cliffs.",
-        "Bow and Wooden Shield (at a workbench)."
-      ],
-      "4": [
-        "Boat: row across water.",
-        "Watchtower: shoots raiders, warns of raids."
-      ],
-      "5": [
-        "Bridge across the river.",
-        "Cart: +8 slots and fast roads."
-      ]
+    "stoneworking": {
+      "name": "Stoneworking"
     },
     "homesteading": {
-      "1": [
-        "Relight the campfire (branch + flint) or build a Hearth: cook, rest, respawn.",
-        "Cook meat and fish into meals."
-      ],
-      "2": [
-        "Sow grain or herb fields, bake bread, fire clay pots, stitch Leather Boots (+2 hexes/turn)."
-      ],
-      "3": [
-        "Hut: home, stash, more energy.",
-        "Stew, and Hide Armour."
-      ],
-      "4": [
-        "Leather Pack (+6 slots)."
-      ],
-      "5": [
-        "Trail Rations: dense food for long trips."
-      ]
+      "name": "Homesteading"
     },
-    "metalworking": {
-      "1": [
-        "Green-wood tongs. Smelt ore into ingots at a forge."
-      ],
-      "2": [
-        "Iron Axe and Pickaxe."
-      ],
-      "3": [
-        "Iron Tongs (it takes tongs to make tongs): richer smelting.",
-        "Iron Saw: four planks a log."
-      ],
-      "4": [
-        "Sword and Iron Mail."
-      ],
-      "5": [
-        "Master Smith: every smelt gives one ingot more."
-      ]
+    "forging": {
+      "name": "Forging"
     },
     "mind": {
-      "1": [
-        "Mind grows by meditating at scenic places and exploring the wild.",
-        "Find herbs. Flint Amulet (+1 defence)."
-      ],
-      "2": [
-        "Salve heals 5 (needs a pot).",
-        "Wild dogs may trust you (feed Cooked Meal or Raw Meat)."
-      ],
-      "3": [
-        "LORE: read the rock. Ore shows itself, and you can prospect.",
-        "Shrines (with Stoneworking 4)."
-      ],
-      "4": [
-        "Wayfinding: every village you trust reveals twice as much land."
-      ],
-      "5": [
-        "Rally Banner: villages that trust you fight beside you at raider camps."
-      ]
+      "name": "Mind"
     }
   },
   "STRUCTURE_HP": {
+    "campfire": 3,
     "hearth": 8,
+    "brick_furnace": 10,
+    "stone_furnace": 22,
+    "tent_set": 6,
+    "cart_set": 6,
     "hut": 14,
-    "workbench": 8,
+    "house": 30,
     "field": 4,
-    "palisade": 10,
-    "stone_wall": 22,
+    "coop": 5,
+    "hive": 4,
+    "net_set": 3,
+    "palisade": 9,
+    "stone_wall": 20,
     "watchtower": 12,
-    "forge": 16,
     "shrine": 16
   },
   "VILLAGE_KINDS": {
@@ -1597,12 +2067,22 @@
       "name": "Farmers",
       "sells": [
         "grain",
+        "beans",
+        "pumpkin",
         "bread",
-        "meal",
-        "pot",
-        "cloak"
+        "cloak",
+        "hen"
       ],
-      "station": "hearth"
+      "only": "hen",
+      "amenities": [
+        "hearth",
+        "pot"
+      ],
+      "hires": {
+        "cart": 4
+      },
+      "teaches": null,
+      "spot": "the bread oven"
     },
     "woodcutters": {
       "name": "Woodcutters",
@@ -1610,54 +2090,108 @@
         "log",
         "plank",
         "cord",
-        "stone_knife",
-        "walking_stick",
-        "bow"
+        "staff",
+        "stone_axe",
+        "shield",
+        "yew_bow"
       ],
-      "station": "workbench"
+      "only": "yew_bow",
+      "amenities": [
+        "saw",
+        "stone_axe"
+      ],
+      "hires": {
+        "iron_axe": 5
+      },
+      "teaches": "axe",
+      "spot": "the saw pit"
     },
     "masons": {
       "name": "Masons",
       "sells": [
         "stone",
         "block",
+        "clay",
+        "brick",
         "stone_hammer",
-        "clay"
+        "lime"
       ],
-      "station": "workbench"
+      "only": "lime",
+      "amenities": [
+        "stone_hammer"
+      ],
+      "hires": {
+        "pickaxe": 6,
+        "whetstone": 2
+      },
+      "teaches": "hammer",
+      "spot": "the yard"
     },
     "fishers": {
       "name": "Fishers",
       "sells": [
         "fish",
         "reed",
+        "cord",
         "fishing_rod",
-        "boat"
+        "boat",
+        "net"
       ],
-      "station": "hearth"
+      "only": "net",
+      "amenities": [
+        "campfire"
+      ],
+      "hires": {
+        "boat": 6
+      },
+      "teaches": "knife",
+      "ferry": 3,
+      "spot": "the ferry"
     },
     "herbalists": {
       "name": "Herbalists",
       "sells": [
         "herb",
-        "herb_seed",
         "salve",
-        "stone_knife",
-        "amulet",
-        "clay",
-        "cloak"
+        "honey",
+        "bone_knife",
+        "cloak",
+        "skep"
       ],
-      "station": "hearth"
+      "only": "skep",
+      "amenities": [
+        "campfire",
+        "pot"
+      ],
+      "hires": {
+        "pot": 1
+      },
+      "teaches": "knife",
+      "heals": 4,
+      "spot": "the still"
     },
     "smiths": {
       "name": "Smiths",
       "sells": [
         "ore",
         "ingot",
-        "wood_tongs",
-        "pickaxe"
+        "iron_tongs",
+        "iron_axe",
+        "sword",
+        "bellows"
       ],
-      "station": "forge"
+      "only": "bellows",
+      "amenities": [
+        "stone_furnace",
+        "iron_tongs",
+        "whetstone"
+      ],
+      "hires": {
+        "iron_hammer": 4
+      },
+      "teaches": null,
+      "fee": 2,
+      "spot": "the forge"
     }
   },
   "VILLAGE_JOBS": {
@@ -1665,13 +2199,13 @@
       "id": "bakery",
       "name": "Bakery",
       "master": "baker",
-      "skill": null,
-      "errandSkill": "homesteading",
-      "pay": 3,
+      "skill": "homesteading",
+      "pay": 5,
       "goods": {
         "bread": 2
       },
-      "gift": null,
+      "gift": "hen",
+      "giftQty": 2,
       "shift": "day",
       "errands": {
         "1": {
@@ -1699,9 +2233,9 @@
       "name": "Inn",
       "master": "innkeeper",
       "skill": "homesteading",
-      "pay": 2,
+      "pay": 4,
       "bed": true,
-      "gift": "leather_pack",
+      "gift": "net",
       "shift": "evening",
       "errands": {
         "1": {
@@ -1734,14 +2268,14 @@
       "id": "carpenter",
       "name": "Carpenter's Shop",
       "master": "carpenter",
-      "skill": "woodworking",
-      "pay": 3,
-      "gift": "iron_axe",
+      "skill": "woodcrafting",
+      "pay": 5,
+      "gift": "saw",
       "shift": "day",
       "errands": {
         "1": {
           "bring": {
-            "log": 4
+            "log": 3
           },
           "lend": [
             [
@@ -1758,8 +2292,7 @@
             [
               "stone_axe",
               "iron_axe"
-            ],
-            "stone_knife"
+            ]
           ]
         },
         "3": {
@@ -1767,7 +2300,7 @@
             "bow": 1
           },
           "lend": [
-            "stone_knife"
+            "bone_knife"
           ]
         }
       }
@@ -1777,7 +2310,7 @@
       "name": "Mason's Yard",
       "master": "mason",
       "skill": "stoneworking",
-      "pay": 3,
+      "pay": 5,
       "gift": "pickaxe",
       "shift": "day",
       "errands": {
@@ -1814,14 +2347,14 @@
       "id": "smithy",
       "name": "Smithy",
       "master": "smith",
-      "skill": "metalworking",
-      "pay": 3,
-      "gift": "iron_tongs",
+      "skill": "forging",
+      "pay": 5,
+      "gift": "iron_hammer",
       "shift": "day",
       "errands": {
         "1": {
           "bring": {
-            "log": 4
+            "log": 3
           },
           "lend": [
             "iron_axe"

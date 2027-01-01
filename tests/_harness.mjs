@@ -22,7 +22,7 @@ export async function run(title) {
       console.log(`  ok   ${c.name}`);
     } catch (e) {
       failed++;
-      console.log(`  FAIL ${c.name}\n    ${e.message.split('\n').join('\n    ')}`);
+      console.log(`  FAIL ${c.name}\n    ${String(e?.message || JSON.stringify(e)).split('\n').join('\n    ')}`);
     }
   }
   console.log(failed ? `\n${failed} of ${cases.length} failed` : `\nall ${cases.length} passed`);

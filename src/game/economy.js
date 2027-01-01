@@ -1,30 +1,27 @@
 // economy.js
-// Villages: the favour that earns their trust, and the trade it opens.
+// Villages: the favour that earns their trust, and everything it opens.
 //
-// A village will not deal with a stranger. Each asks one small favour first,
-// sized to where you are in the game, and once it is done the village trades,
-// lets you work at its station, and tells you about the land around it. That is
-// the whole of the quest system: one more gate among the others.
+// A village will not deal with a stranger. Each asks one small favour first;
+// once it is done they trade, let you use what stands there, hire out a tool by
+// the day, and (some) teach a Way for coin. Each kind sells one thing found
+// nowhere else in the world.
 //
-// Each village has a kind (farmers, smiths...) which decides what it sells cheap
-// and which station it lends. Not every world has every kind.
+// Coin is the wall on this road. A village buys at half what a thing is worth, a
+// third if it is their own trade, and only while its purse holds: the purse
+// fills again each market day, every third one.
 
 import { Rng } from '../core/rng.js';
-import { ITEM_BASE_PRICES, ITEMS, VILLAGE_KINDS, FAVOUR_POOL, VILLAGE_JOBS } from '../../data/game_data.js';
-import { isBuilding, itemName, isFree, TURNS_PER_DAY } from './state.js';
-import { worldClock } from './shared.js';
-import { addItem, removeItem, hasItem, hasRoomFor, countItem, canPart, lentBy } from './inventory.js';
+import { ITEM_BASE_PRICES, ITEMS, VILLAGE_KINDS, FAVOUR_POOL, VILLAGE_JOBS, LESSON_PRICE, WAYS } from '../../data/game_data.js';
+import { isBuilding, itemName, isFree, TURNS_PER_DAY, worldClock, dayOf, moonOf, forgetBuilt } from './state.js';
+import { addDrop } from './drops.js';
+import { addItem, removeItem, hasItem, hasRoomFor, countItem, canPart, lentBy, lentCount } from './inventory.js';
+import { beTaught, knowsWay } from './ways.js';
+import { maxHp } from './gear.js';
 import { staffPrice } from './jobs.js';
 
 export const villageKey = (q, r) => `${q},${r}`;
 
 export const kindOf = feature => VILLAGE_KINDS[feature?.kind] || VILLAGE_KINDS.farmers;
-
-/**
- * Gold a village pays for its favour: none. Its trust is the reward (its market,
- * its station, its map); early gold comes from selling and from work (jobs.js).
- */
-export const FAVOUR_REWARD = 0;
 
 /**
  * Fill in a village's prices and favour the first time it is visited. Prices are
@@ -37,24 +34,14 @@ export function ensureVillage(state, village, q, r, worldSeed = '') {
   if (!state.prices[key]) {
     const rng = new Rng(`${worldSeed}:village:${key}`);
     const kind = kindOf(village);
-    const extras = rng.shuffle(['berries', 'branch', 'stone', 'reed', 'hide', 'cord', 'meat', 'grain', 'herb', 'clay'])
+    const extras = rng.shuffle(['berries', 'flint', 'stone', 'reed', 'hide', 'cord', 'meat', 'grain', 'herb', 'clay', 'log'])
       .filter(id => !kind.sells.includes(id)).slice(0, 3);
     const prices = {};
     for (const id of kind.sells) prices[id] = Math.max(1, Math.round(ITEM_BASE_PRICES[id] * rng.range(0.7, 0.95)));
     for (const id of extras) prices[id] = Math.max(1, Math.round(ITEM_BASE_PRICES[id] * rng.range(1.0, 1.3)));
-    if (!prices.stone_knife) prices.stone_knife = Math.max(1, Math.round(ITEM_BASE_PRICES.stone_knife * rng.range(0.95, 1.15)));
     state.prices[key] = prices;
   }
-  // Older saves: a village first visited before its kind sold something new
-  // (the cloak) stocks it now, at its usual discount.
-  const prices = state.prices[key];
-  for (const id of kindOf(village).sells) {
-    if (prices[id] == null && ITEM_BASE_PRICES[id] != null) {
-      const rng = new Rng(`${worldSeed}:village:${key}:${id}`);
-      prices[id] = Math.max(1, Math.round(ITEM_BASE_PRICES[id] * rng.range(0.7, 0.95)));
-    }
-  }
-  return prices;
+  return state.prices[key];
 }
 
 /**
@@ -83,10 +70,10 @@ export const isRaided = (state, q, r) => (state.raidedUntil?.[villageKey(q, r)] 
 /** What crafting needs to know about a village you are standing at. */
 export function villageContext(state, col) {
   if (!col) return null;
+  const kind = kindOf(col.feature);
   return {
-    name: col.feature.name,
-    kind: col.feature.kind,
-    station: kindOf(col.feature).station,
+    name: col.feature.name, kind: col.feature.kind, q: col.q, r: col.r,
+    amenities: kind.amenities, fee: kind.fee || 0,
     trusted: isTrusted(state, col.q, col.r) && !isRaided(state, col.q, col.r),
   };
 }
@@ -101,29 +88,32 @@ export function giveFavour(state, col) {
   }
   if (!isFree(state)) removeItem(state, item, qty);
   t.done = true;
-  if (FAVOUR_REWARD) state.gold += FAVOUR_REWARD;
-  return { ok: true, message: `${col.feature.name} trusts you now. Their market and their ${itemName(kindOf(col.feature).station).toLowerCase()} are open to you.` };
+  return { ok: true, message: `${col.feature.name} trusts you now. You can trade there and use ${kindOf(col.feature).spot}.` };
 }
 
 export const stockOf = (state, q, r) => state.prices[villageKey(q, r)] || {};
 
 /**
- * A stall holds only so much. The village's own plain goods (a farm's grain, a
- * mason's stone) never run out; its tools and gear, and whatever it buys in from
- * elsewhere, are a few of each, and gone when bought. Every moon the stall is
- * stocked again.
+ * A stall holds only so much: a dozen of the village's own plain goods, a couple
+ * of its tools, a few of whatever it buys in from elsewhere. Every third day is
+ * market day: the stall is stocked again, and the purse is filled.
  */
 export const RESTOCK_TURNS = 3 * TURNS_PER_DAY;
+/** When the next market day is, in words: 'tomorrow', 'in 2 days'. */
+export function marketDay(state) {
+  const days = Math.ceil((RESTOCK_TURNS - (worldClock(state) % RESTOCK_TURNS)) / TURNS_PER_DAY);
+  return days <= 1 ? 'tomorrow' : `in ${days} days`;
+}
 const PLAIN = new Set(['raw', 'material', 'food']);
 
-/** How many of `id` a full stall holds: Infinity for the village's own plain goods. */
+/** How many of `id` a full stall holds. */
 function fullStock(feature, id, rng) {
   const plain = PLAIN.has(ITEMS[id]?.kind);
-  if (kindOf(feature).sells.includes(id)) return plain ? Infinity : 2;
+  if (kindOf(feature).sells.includes(id)) return ITEMS[id]?.only ? (id === 'hen' ? 2 : id === 'lime' ? 6 : 1) : plain ? (ITEMS[id].dish || id === 'ingot' || id === 'ore' ? 4 : 12) : 2;
   return plain ? rng.irange(3, 6) : 1;
 }
 
-/** This moon's stall, stocked afresh when a new moon has begun. */
+/** The stall as it stands, stocked afresh each market day. */
 function stall(state, col) {
   const key = villageKey(col.q, col.r);
   const moon = Math.floor(worldClock(state) / RESTOCK_TURNS);
@@ -185,13 +175,129 @@ export function sell(state, col, itemId) {
   if (!isTrusted(state, q, r)) return { ok: false, message: 'They will not trade with a stranger.' };
   if (isRaided(state, q, r)) return { ok: false, message: 'The stalls are wrecked. Come back tomorrow.' };
   if (!hasItem(state, itemId, 1)) return { ok: false, message: `You have no ${itemName(itemId)}.` };
+  if (!ITEM_BASE_PRICES[itemId]) return { ok: false, message: "They don't buy that here." };
   if (isBuilding(itemId) || !ITEMS[itemId]) return { ok: false, message: 'That is not yours to sell.' };
   if (!canPart(state, itemId, 1)) return { ok: false, message: `That ${itemName(itemId).toLowerCase()} isn't yours to sell. It belongs to ${lenderOf(state, itemId)}.` };
   const price = sellPrice(col.feature, itemId);
+  const purse = purseOf(state, col);
+  if (!isFree(state) && purse.left < price) return { ok: false, message: `They've run out of money until market day, ${marketDay(state)}.` };
   removeItem(state, itemId, 1);
   state.gold += price;
+  purse.left -= price;
   // What they stock but can run out of, they put out on the stall again.
   const s = stall(state, col);
   if (s.left[itemId] != null) s.left[itemId] += 1;
   return { ok: true, message: '', price };
 }
+
+// ----------------------------------------------------------------- the purse
+
+export const PURSE = 26;
+export const PURSE_PER_MOON = 8;
+/** What a village has left to spend before market day. */
+export function purseOf(state, col) {
+  const key = villageKey(col.q, col.r);
+  const moon = Math.floor(worldClock(state) / RESTOCK_TURNS);
+  state.purses ||= {};
+  const p = state.purses[key];
+  if (!p || p.moon !== moon) state.purses[key] = { moon, left: PURSE + PURSE_PER_MOON * Math.min(4, moon) };
+  return state.purses[key];
+}
+
+// ------------------------------------------------------------ hired by the day
+
+/** What a village hires out, with the price: [{ id, price, ok, reason }]. */
+export function hireOffers(state, col) {
+  const kind = kindOf(col.feature);
+  return Object.entries(kind.hires || {}).map(([id, price]) => {
+    const barred = (state.hireBarred || {})[villageKey(col.q, col.r)] > worldClock(state);
+    const have = (state.hired || []).some(h => h.id === id);
+    const reason = barred ? "You brought the last one back late, so they won't hire you another yet." : have ? "You've already got one." : !isFree(state) && state.gold < price ? "You can't afford that." : '';
+    return { id, price, ok: !reason, reason };
+  });
+}
+
+/** Take a tool until this time tomorrow. */
+export function hire(state, col, id) {
+  if (!isTrusted(state, col.q, col.r) || isRaided(state, col.q, col.r)) return { ok: false, message: 'Not today.' };
+  const offer = hireOffers(state, col).find(o => o.id === id);
+  if (!offer?.ok) return { ok: false, message: offer?.reason || "They don't hire that out." };
+  if (!hasRoomFor(state, id, 1)) return { ok: false, message: 'No room to carry it.' };
+  if (!isFree(state)) state.gold -= offer.price;
+  addItem(state, id, 1);
+  (state.hired ||= []).push({ id, village: villageKey(col.q, col.r), name: col.feature.name, due: worldClock(state) + TURNS_PER_DAY + 6, price: offer.price });
+  return { ok: true, message: `The ${itemName(id).toLowerCase()} is yours until tomorrow evening.` };
+}
+
+/** Bring back what you hired here. A late one costs another day. */
+export function returnHired(state, col) {
+  const key = villageKey(col.q, col.r);
+  const mine = (state.hired || []).filter(h => h.village === key);
+  if (!mine.length) return { ok: false, message: '' };
+  if (mine.every(h => h.left)) return { ok: false, message: `The ${itemName(mine[0].id).toLowerCase()} is still standing where you left it. Fetch it first.` };
+  let late = 0;
+  for (const h of mine.filter(x => !x.left)) {
+    state.hired = state.hired.filter(x => x !== h);
+    removeItem(state, h.id, 1);
+    if (worldClock(state) > h.due) late += Math.min(state.gold, h.price);
+  }
+  state.gold -= late;
+  return { ok: true, returned: mine.filter(h => !h.left).map(h => h.id), late, message: late ? `It's a day late, so that's another ${late} coin.` : 'They look it over and take it back.' };
+}
+export const hiredFrom = (state, col) => (state.hired || []).filter(h => h.village === villageKey(col.q, col.r));
+
+/** Two days past the time, they come and get it, and will not hire to you for a while. */
+export function checkHired(state, map = null) {
+  const gone = [];
+  for (const h of [...(state.hired || [])]) {
+    if (worldClock(state) <= h.due + 2 * TURNS_PER_DAY) continue;
+    state.hired = state.hired.filter(x => x !== h);
+    const left = h.left && map?.get(h.left.q, h.left.r);
+    if (left?.feature?.item === 'cart_set') {
+      // They tip out what was in it, and wheel it home.
+      addDrop(state, left.q, left.r, { items: left.feature.stash.filter(Boolean) });
+      forgetBuilt(state, left.q, left.r);
+      delete left.feature;
+    } else if (countItem(state, h.id)) removeItem(state, h.id, 1);
+    (state.hireBarred ||= {})[h.village] = worldClock(state) + 6 * TURNS_PER_DAY;
+    gone.push(h);
+  }
+  return gone;
+}
+
+// --------------------------------------------------- lessons, healing, the ferry
+
+/** The Way a village teaches, if any and if you do not know it. */
+export function lessonOffer(state, col) {
+  const id = kindOf(col.feature).teaches;
+  if (!id || knowsWay(state, id)) return null;
+  return { id, way: WAYS[id], price: LESSON_PRICE, ok: isFree(state) || state.gold >= LESSON_PRICE };
+}
+export function takeLesson(state, col) {
+  const o = lessonOffer(state, col);
+  if (!o || !isTrusted(state, col.q, col.r) || isRaided(state, col.q, col.r)) return { ok: false, message: 'Not today.' };
+  if (!o.ok) return { ok: false, message: "You can't afford that." };
+  if (!isFree(state)) state.gold -= o.price;
+  beTaught(state, o.id);
+  return { ok: true, way: o.way, message: `They've shown me how to make ${o.way.name}. ${o.way.line}` };
+}
+
+export function healOffer(state, col) {
+  const price = kindOf(col.feature).heals;
+  return price && state.hp < maxHp(state) ? { price, ok: isFree(state) || state.gold >= price } : null;
+}
+export function beHealed(state, col) {
+  const o = healOffer(state, col);
+  if (!o || !isTrusted(state, col.q, col.r)) return { ok: false, message: '' };
+  if (!o.ok) return { ok: false, message: "You can't afford that." };
+  if (!isFree(state)) state.gold -= o.price;
+  state.hp = maxHp(state);
+  return { ok: true, message: 'They cleaned me up and bandaged me. I feel so much better.' };
+}
+
+/** Coin for the crossing, where the fishers have a boat out. */
+export const ferryPrice = col => kindOf(col.feature).ferry || 0;
+
+/** Villages near enough their fire to be asked, that know you. */
+export const trustingVillages = (map, state) => [...map].filter(c => c.feature?.type === 'village' && isTrusted(state, c.q, c.r) && !isRaided(state, c.q, c.r));
+export { dayOf, moonOf, lentCount, hasItem };

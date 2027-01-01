@@ -46,8 +46,8 @@ function renderSig(facing = 1, ghost = false, anim = {}) {
   return ctx.signature();
 }
 
-test('walking_stick shares hand slot with weapons, updates live, and migrates legacy offhand saves', () => {
-  eq(ITEMS.walking_stick.slot, 'hand', 'walking_stick must occupy hand slot');
+test('staff shares hand slot with weapons, and updates live', () => {
+  eq(ITEMS.staff.slot, 'hand', 'staff must occupy hand slot');
 
   const s = createState();
   const empty = playerGearSnapshot(s);
@@ -58,18 +58,17 @@ test('walking_stick shares hand slot with weapons, updates live, and migrates le
   eq(empty.feet, null);
   eq(empty.pack, null);
 
-  addItem(s, 'walking_stick', 1);
+  addItem(s, 'staff', 1);
   addItem(s, 'shield', 1);
   addItem(s, 'hide_armor', 1);
   addItem(s, 'boots', 1);
-  addItem(s, 'amulet', 1);
   addItem(s, 'basket', 1);
   addItem(s, 'iron_axe', 1);
   addItem(s, 'pickaxe', 1);
 
   const snap = playerGearSnapshot(s);
-  eq(snap.head, 'amulet');
-  eq(snap.hand, 'walking_stick');
+  eq(snap.head, null);
+  eq(snap.hand, 'staff');
   eq(snap.offhand, 'shield');
   eq(snap.body, 'hide_armor');
   eq(snap.feet, 'boots');
@@ -77,29 +76,16 @@ test('walking_stick shares hand slot with weapons, updates live, and migrates le
   eq(snap.chopTool, 'iron_axe');
   eq(snap.mineTool, 'pickaxe');
 
-  // Equipping a sword swaps walking_stick back into pack (impossible to hold both)
+  // Equipping a sword swaps staff back into pack (impossible to hold both)
   addItem(s, 'sword', 1);
   const swordIdx = s.inventory.findIndex(x => x?.id === 'sword');
   ok(swordIdx >= 0);
   ok(equipFromPack(s, swordIdx).ok);
   eq(playerGearSnapshot(s).hand, 'sword');
-  eq(countInPack(s, 'walking_stick'), 1, 'walking_stick returns to pack when sword equipped');
+  eq(countInPack(s, 'staff'), 1, 'staff returns to pack when sword equipped');
 
   ok(unequipSlot(s, 'offhand').ok);
   eq(playerGearSnapshot(s).offhand, null);
-
-  // Legacy save migration: offhand walking_stick moves cleanly
-  const leg1 = createState();
-  leg1.worn.offhand = 'walking_stick';
-  eq(ensureWorn(leg1).hand, 'walking_stick');
-  eq(ensureWorn(leg1).offhand, null);
-
-  const leg2 = createState();
-  leg2.worn.hand = 'sword';
-  leg2.worn.offhand = 'walking_stick';
-  eq(ensureWorn(leg2).hand, 'sword');
-  eq(ensureWorn(leg2).offhand, null);
-  eq(countInPack(leg2, 'walking_stick'), 1, 'legacy dual-held walking_stick moves to pack without loss');
 });
 
 test('4-direction facing (side, down, up) and 4-frame walk cycle render cleanly across all poses', () => {
@@ -121,10 +107,10 @@ test('4-direction facing (side, down, up) and 4-frame walk cycle render cleanly 
   ok(sideIdle !== downIdle && downIdle !== upIdle && sideIdle !== upIdle,
     'side, down, and up silhouettes must look distinctly different');
 
-  // Legacy offhand walking_stick + hand sword in normalizeEquipped drops offhand
-  const merged = normalizeEquipped({ hand: 'sword', offhand: 'walking_stick' });
+  // Legacy offhand staff + hand sword in normalizeEquipped drops offhand
+  const merged = normalizeEquipped({ hand: 'sword', offhand: 'staff' });
   eq(merged.hand, 'sword');
-  eq(merged.offhand, null, 'normalizeEquipped prevents holding sword and walking_stick at once');
+  eq(merged.offhand, null, 'normalizeEquipped prevents holding sword and staff at once');
 
   const poses = [
     { name: 'idle', anim: { t: 0, moving: false } },
@@ -160,9 +146,9 @@ test('walking stick and sword have sleek silhouettes and no phantom gear appears
         : poseName === 'boat' ? { boat: true, moving: true, legT: 0.25 }
           : { dir: poseName, moving: false };
     const bareSig = renderSig(1, false, { ...baseAnim, equipped: {} });
-    const stickSig = renderSig(1, false, { ...baseAnim, equipped: { hand: 'walking_stick' } });
+    const stickSig = renderSig(1, false, { ...baseAnim, equipped: { hand: 'staff' } });
     const packSig = renderSig(1, false, { ...baseAnim, equipped: { pack: 'leather_pack' } });
-    ok(bareSig !== stickSig, `${poseName}: walking_stick must visibly alter pixels`);
+    ok(bareSig !== stickSig, `${poseName}: staff must visibly alter pixels`);
     ok(bareSig !== packSig, `${poseName}: leather_pack must visibly alter pixels`);
   }
 
@@ -170,7 +156,7 @@ test('walking stick and sword have sleek silhouettes and no phantom gear appears
   const bareCtx = makeMockCtx();
   drawPawn(bareCtx, 50, 50, 1, false, { dir: 'side', equipped: {} });
   const stickCtx = makeMockCtx();
-  drawPawn(stickCtx, 50, 50, 1, false, { dir: 'side', equipped: { hand: 'walking_stick' } });
+  drawPawn(stickCtx, 50, 50, 1, false, { dir: 'side', equipped: { hand: 'staff' } });
   const stickDiffYs = new Map();
   for (const [k, c] of stickCtx.grid) {
     if (bareCtx.grid.get(k) === c) continue;
@@ -179,7 +165,7 @@ test('walking stick and sword have sleek silhouettes and no phantom gear appears
     stickDiffYs.get(yy).add(xx);
   }
   for (const [yy, xs] of stickDiffYs) {
-    ok(xs.size <= 2, `walking_stick row y=${yy - 50} too wide (${xs.size}px)`);
+    ok(xs.size <= 2, `staff row y=${yy - 50} too wide (${xs.size}px)`);
   }
 
   const swordCtx = makeMockCtx();

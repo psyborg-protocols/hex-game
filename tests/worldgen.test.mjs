@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { test, run, eq, ok } from './_harness.mjs';
+import { neighbor } from '../src/world/hexgrid.js';
+import { FACE, walkFrom } from '../src/world/rockface.js';
 import { generateWorld, DEFAULTS } from '../src/world/worldgen.js';
 import { WorldMap } from '../src/world/mapformat.js';
 import { makeResolvers, TERRAIN, SHEET_NAMES, FRAMES_PER_SHEET, isWater } from '../src/world/tileset.js';
@@ -142,29 +144,37 @@ test('spawn is on dry walkable ground', () => {
   }
 });
 
-test('the low country is all walkable: no accidental barriers', () => {
+/** Walled-off ground, in the patches it comes in. */
+function patches(cells) {
+  const left = new Map(cells.map(c => [`${c.q},${c.r}`, c])), out = [];
+  while (left.size) {
+    const [k, first] = left.entries().next().value;
+    left.delete(k);
+    const patch = [first];
+    for (let i = 0; i < patch.length; i++) for (const n of neighbors(patch[i].q, patch[i].r)) { const c = left.get(`${n.q},${n.r}`); if (c) { left.delete(`${n.q},${n.r}`); patch.push(c); } }
+    out.push(patch);
+  }
+  return out;
+}
+
+test('the low country is all walkable, but for the tables of rock the first ladders are for', () => {
   for (const [i, map] of worlds.entries()) {
     const seen = reachable(map, map.spawn, true);
-    const stranded = dryLand(map)
-      .filter(c => !seen.has(`${c.q},${c.r}`) && c.h <= DEFAULTS.rampCeiling);
-    eq(stranded.length, 0,
-      `${SEEDS[i]}: ${stranded.length} hexes of low ground are walled off`
-      + (stranded.length ? ` (e.g. ${stranded[0].q},${stranded[0].r} at height ${stranded[0].h})` : ''));
+    const stranded = patches(dryLand(map).filter(c => !seen.has(`${c.q},${c.r}`) && c.h <= DEFAULTS.rampCeiling));
+    ok(stranded.length <= 3, `${SEEDS[i]}: ${stranded.length} patches of low ground are walled off`);
+    for (const p of stranded) ok(p.length <= 8, `${SEEDS[i]}: ${p.length} hexes of low ground walled off together, near ${p[0].q},${p[0].r}`);
   }
 });
 
-test('the high ground is gated, not flattened', () => {
+test('the high ground is gated, not flattened, and there is a height for each length of ladder', () => {
   for (const [i, map] of worlds.entries()) {
     const seen = reachable(map, map.spawn, true);
     const gated = dryLand(map).filter(c => !seen.has(`${c.q},${c.r}`));
-
-    // There has to be somewhere a ladder is the only way up, or woodworking 4
-    // buys nothing and the massifs are just scenery you walk around.
-    ok(gated.length > 10,
-      `${SEEDS[i]}: only ${gated.length} hexes need a ladder — the ramps flattened the world`);
-    const lowest = Math.min(...gated.map(c => c.h));
-    ok(lowest > DEFAULTS.rampCeiling,
-      `${SEEDS[i]}: gated ground starts at height ${lowest}, which should have been ramped`);
+    ok(gated.length > 10, `${SEEDS[i]}: only ${gated.length} hexes need a ladder, the ramps flattened the world`);
+    // How long a ladder each patch wants, from the easiest side.
+    const wants = patches(gated).map(p => Math.min(...p.flatMap(c => neighbors(c.q, c.r).filter(n => seen.has(`${n.q},${n.r}`)).map(n => c.h - map.heightAt(n.q, n.r)))));
+    ok(wants.some(w => w <= 3), `${SEEDS[i]}: nothing for a first ladder (${wants})`);
+    ok(wants.some(w => w > 3), `${SEEDS[i]}: nothing for a longer one (${wants})`);
   }
 });
 
@@ -272,14 +282,31 @@ test('roads stay one tile wide instead of paving over whole areas', () => {
   }
 });
 
-test('ore is finite, hidden, and only in the high stone', () => {
+test('the mine and the cave are at the foot of a cliff that faces us, and nobody is shut in for it', () => {
+  let n = 0;
+  for (let i = 0; i < 12; i++) {
+    const map = generateWorld({ seed: `cliff${i}` });
+    const there = walkFrom(map, map.spawn);
+    for (const c of map) if (['old_mine', 'bear_cave'].includes(c.feature?.place)) {
+      n++;
+      const back = neighbor(c.q, c.r, 0);
+      ok(map.heightAt(back.q, back.r) - c.h >= FACE, `${c.feature.place} in cliff${i} has ${map.heightAt(back.q, back.r) - c.h} levels of rock behind it`);
+      eq(map.get(back.q, back.r).terrain, 'stony', 'and it is bare stone');
+      ok(there.has(`${c.q},${c.r}`), `${c.feature.place} in cliff${i} can be walked to`);
+    }
+  }
+  ok(n >= 12, `only ${n} of them in twelve worlds`);
+});
+
+test('ore is finite, hidden, and in the rock', () => {
   for (const [i, map] of worlds.entries()) {
     const veins = [...map].filter(c => c.feature?.type === 'ore');
     for (const v of veins) {
       eq(v.feature.known, false, `${SEEDS[i]}: ore starts revealed`);
       ok(v.feature.remaining > 0, `${SEEDS[i]}: empty vein`);
-      eq(v.terrain, 'stony', `${SEEDS[i]}: ore in ${v.terrain}`);
-      ok(v.h >= 3, `${SEEDS[i]}: ore at height ${v.h}`);
+      ok(!isWater(v.terrain) && v.terrain !== 'path', `${SEEDS[i]}: ore in ${v.terrain}`);
+      const face = neighbors(v.q, v.r).some(n => map.get(n.q, n.r) && v.h - map.heightAt(n.q, n.r) >= 2);
+      ok(v.terrain === 'stony' || v.terrain === 'steppes' || face, `${SEEDS[i]}: ore in flat ${v.terrain}`);
     }
   }
 });

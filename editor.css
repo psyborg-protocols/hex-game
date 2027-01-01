@@ -38,6 +38,7 @@ h2, h3 {
     display: flex;
     gap: 10px;
     margin-bottom: 20px;
+    flex-wrap: wrap;
 }
 
 button {
@@ -152,4 +153,4 @@ canvas {
 }
 .piece:hover { background: #555; }
 .piece.selected { border-color: #c9772f; background: #5a4a3a; }
-.piece canvas { width: 32px; height: 32px; image-rendering: pixelated; flex: none; background: #1d1f26; border-radius: 2px; }
+.piece canvas { width: 40px; height: 40px; image-rendering: pixelated; flex: none; background: #1d1f26; border-radius: 2px; }

@@ -18,7 +18,7 @@ import { xmur3, hash2 } from '../core/rng.js';
 import { neighbors, distance } from '../world/hexgrid.js';
 import { TERRAIN } from '../world/tileset.js';
 import { HARVESTS, regrowsAt } from './harvests.js';
-import { worldClock } from './shared.js';
+import { worldClock } from './state.js';
 import { resourcesAt, isKnown } from './discovery.js';
 
 /** Where on a top face a thing on the ground may lie, as offsets from its centre. */
@@ -48,11 +48,11 @@ const ROCKS = {
 
 /** Every hex this close to where you wake has a fair chance of a rock: an axe needs two. */
 const HOME_RADIUS = 4;
-const HOME_ROCKS = 0.35;
+const HOME_ROCKS = 0.3;
 
 /** How long an animal is in one place, in turns. */
-const GAME_STAYS = 5;
-const GAME_CHANCE = 0.13;
+const GAME_STAYS = 8;
+const GAME_CHANCE = 0.10;
 
 // ------------------------------------------------------------------ rolls
 
@@ -95,14 +95,9 @@ export function rocksOn(map, col) {
 /** Fallen branches a hex has, when none have been gathered lately. */
 function branchesOn(map, col) {
   if (isSpawn(map, col)) return 0;
-  const chance = WOODED.has(col.terrain) ? 0.35 : col.terrain === 'meadow' ? 0.12 : 0;
+  const chance = WOODED.has(col.terrain) ? 0.5 : col.terrain === 'meadow' ? 0.12 : 0;
   if (!chance || roll(map, col.q, col.r, 'branch') >= chance) return 0;
   return 1;
-}
-
-/** A meadow randomly hosts a buzzing bee that stings once and disappears. */
-function beeOn(map, col) {
-  return !isSpawn(map, col) && col.terrain === 'meadow' && roll(map, col.q, col.r, 'bee') < 0.24;
 }
 
 /** Is there game on this hex at this turn? It moves on every so often. */
@@ -115,7 +110,7 @@ function gameOn(map, col, turn) {
 
 /** Ground that is somebody's already: nothing lies about on it to be picked up. */
 export const takenGround = col => col.terrain === 'path' || col.terrain === 'farm'
-  || ['structure', 'village', 'camp', 'campfire', 'field'].includes(col.feature?.type);
+  || ['structure', 'village', 'camp', 'place', 'field'].includes(col.feature?.type);
 const taken = takenGround;
 
 /**
@@ -136,9 +131,11 @@ export function nodesAt(map, state, col) {
   if (col.feature?.type === 'trees' && col.feature.remaining > 0) {
     out.push({ ...base, kind: 'tree', harvest: 'fell_tree', dx: 0, dy: -6, ready: true, variant: 0 });
   }
-  if (col.feature?.type === 'field' && col.feature.ripe) {
-    out.push({ ...base, kind: 'field', harvest: 'harvest_field', dx: 0, dy: 0, ready: true, variant: 0 });
+  if (col.feature?.type === 'field' && (col.feature.ripe || !col.feature.crop)) {
+    out.push({ ...base, kind: 'field', harvest: 'work_field', dx: 0, dy: 0, ready: true, variant: 0 });
   }
+  const cracked = !!col.cracked && (col.cracked.stone || 0) + (col.cracked.ore || 0) > 0;
+  if (cracked && taken(col)) out.push({ ...base, kind: 'cracked', harvest: 'gather_cracked', dx: 9, dy: 5, ready: true, variant: col.cracked.ore ? 1 : 0 });
   if (taken(col)) return out;
 
   // Ground spots, dealt out in a per-hex order so neighbours do not match.
@@ -151,6 +148,7 @@ export function nodesAt(map, state, col) {
   };
 
   const rocks = rocksOn(map, col) - (state?.taken?.[`${k}:stone`] || 0);
+  if (cracked) place('cracked', 'gather_cracked', true, col.cracked.ore ? 1 : 0);
   for (let i = 0; i < rocks; i++) place('stone', 'gather_stone', true, Math.floor(roll(map, col.q, col.r, `rockv${i}`) * 4));
 
   // A cut bed is still there, as stubble, so you can see it will be back.
@@ -165,16 +163,25 @@ export function nodesAt(map, state, col) {
     for (let i = 0; i < n; i++) place('branch', 'gather_branch', true, i);
   }
 
-  // The hidden ones: only on ground you know, and only where they really are.
+  // A snare you left, whether or not anything has come to it.
+  const snare = state?.snares?.[k];
+  if (snare) place('snare', 'check_snare', true, snareCaught(state, snare) ? 1 : 0);
+
+  // The hidden ones: only on ground you know, and only what you have looked deep enough to see.
   if (isKnown(state, col.q, col.r)) {
-    const has = new Set(resourcesAt(map, col));
+    const has = new Set(resourcesAt(map, col, state));
+    const gone = id => !!state?.taken?.[`${k}:${id}`];
     if (has.has('forage')) place('berries', 'forage', !back('forage'), Math.floor(roll(map, col.q, col.r, 'bush') * 3));
     if (has.has('gather_grain')) {
       out.push({ ...base, kind: 'grain', harvest: 'gather_grain', dx: 0, dy: 0, ready: !back('gather_grain'), variant: Math.floor(roll(map, col.q, col.r, 'grainv') * 4) });
     }
+    if (has.has('gather_beans')) place('beans', 'gather_beans', !back('gather_beans'));
     if (has.has('find_herb') && !back('find_herb')) place('herb', 'find_herb', true);
-    if (has.has('gather_flint') && !back('gather_flint')) place('flint', 'gather_flint', true);
-    if (has.has('dig_clay') && !back('dig_clay')) place('clay', 'dig_clay', true);
+    if (has.has('gather_flint') && bedLeft(map, state, col, 'gather_flint') > 0) place('flint', 'gather_flint', true);
+    if (has.has('dig_clay') && bedLeft(map, state, col, 'dig_clay') > 0) place('clay', 'dig_clay', true);
+    if (has.has('take_log') && !gone('take_log')) place('fallen', 'take_log', true);
+    if (has.has('take_honey') && !gone('take_honey')) place('bees', 'take_honey', !back('take_honey'));
+    if (has.has('open_cache') && !gone('open_cache')) place('cache', 'open_cache', true);
     if (has.has('fish') && !back('fish')) {
       const waters = neighbors(col.q, col.r).map(n => map.get(n.q, n.r)).filter(isWaterCol);
       if (waters.length) {
@@ -182,8 +189,7 @@ export function nodesAt(map, state, col) {
         out.push({ ...base, kind: 'fish', harvest: 'fish', dx: 0, dy: 0, ready: true, variant: 0, on: { q: w.q, r: w.r } });
       }
     }
-    if (!back('hunt') && gameOn(map, col, turn)) place('game', 'hunt', true, Math.floor(roll(map, col.q, col.r, 'gamev') * 2));
-    if (beeOn(map, col) && !state?.taken?.[`${k}:bee`]) place('bee', null, true, Math.floor(roll(map, col.q, col.r, 'beev') * 8));
+    if (!snare && gameOn(map, col, turn) && !((state?.picked?.[`${k}:rabbit`] ?? -1) > turn)) place('game', 'hunt', true, Math.floor(roll(map, col.q, col.r, 'gamev') * 2));
   }
 
   return out;
@@ -191,25 +197,43 @@ export function nodesAt(map, state, col) {
 
 /** Is there a thing here, ready, that this harvest takes? */
 export function hasNode(map, state, col, harvestId) {
-  return nodesAt(map, state, col).some(n => n.harvest === harvestId && n.ready);
+  const id = harvestId === 'shoot_rabbit' ? 'hunt' : harvestId;
+  return nodesAt(map, state, col).some(n => n.harvest === id && n.ready);
 }
+
+// --------------------------------------------------------------- beds, snares
+
+/** A bed of clay or a scatter of flint holds so much and no more. */
+export function bedLeft(map, state, col, id) {
+  const bed = HARVESTS[id].bed;
+  const size = bed[0] + Math.floor(roll(map, col.q, col.r, `bed:${id}`) * (bed[1] - bed[0] + 1));
+  return Math.max(0, size - (state?.taken?.[`${col.q},${col.r}:${id}`] || 0));
+}
+
+/** How long a snare wants, at the least. */
+export const SNARE_TURNS = 7;
+/** Has something come to it? Decided when it was set, and seen when enough time has gone by. */
+export const snareCaught = (state, snare) => snare.lucky && worldClock(state) - snare.at >= SNARE_TURNS;
+export const snareSprung = (state, snare) => worldClock(state) - snare.at >= SNARE_TURNS;
 
 /** Harvests that take a thing off the ground, as against cutting into the land itself. */
 export const NODE_HARVESTS = new Set([
-  'gather_stone', 'gather_branch', 'cut_reeds', 'forage', 'gather_grain', 'find_herb',
-  'gather_flint', 'dig_clay', 'fish', 'hunt', 'fell_tree', 'harvest_field',
+  'gather_stone', 'gather_branch', 'cut_reeds', 'forage', 'gather_grain', 'gather_beans', 'find_herb',
+  'gather_flint', 'dig_clay', 'fish', 'hunt', 'shoot_rabbit', 'check_snare', 'fell_tree', 'gather_cracked',
+  'take_log', 'take_honey', 'open_cache',
 ]);
 
-/** A rock picked up does not come back. */
-export function takeNode(state, col, harvestId) {
-  if (harvestId !== 'gather_stone') return;
+/** What is taken and does not come back: a rock, a log, so much out of a bed. */
+export function takeNode(state, col, harvestId, n = 1) {
+  const spec = HARVESTS[harvestId];
+  if (harvestId !== 'gather_stone' && !spec?.once && !spec?.bed) return;
   state.taken ||= {};
-  const k = `${key(col.q, col.r)}:stone`;
-  state.taken[k] = (state.taken[k] || 0) + 1;
+  const k = harvestId === 'gather_stone' ? `${key(col.q, col.r)}:stone` : `${key(col.q, col.r)}:${harvestId}`;
+  state.taken[k] = (state.taken[k] || 0) + (spec.bed ? n : 1);
 }
 
 /** How near a pointer has to be to a thing to mean it, in world pixels. */
-const REACH = { tree: 13, field: 12, grain: 12, fish: 11, game: 9, bee: 9 };
+const REACH = { tree: 13, field: 12, grain: 12, fish: 11, game: 9, bees: 9, fallen: 9, cache: 8, cracked: 9, snare: 8 };
 
 /** Hover offset of a meadow bee relative to its node spot. */
 export function beeOffset(variant = 0, t = 0) {
@@ -308,9 +332,6 @@ export function nodeNear(map, state, col, px, py, t = performance.now() / 1000) 
       if (n.kind === 'game') {
         const m = rabbitMotion(col, n.variant, t);
         consider(n, m.dx, m.dy - 2);
-      } else if (n.kind === 'bee') {
-        const { ox, oy } = beeOffset(n.variant, t);
-        consider(n, n.dx + ox, n.dy + oy);
       } else if (n.kind === 'grain') {
         consider(n, 0, 0);
       } else {

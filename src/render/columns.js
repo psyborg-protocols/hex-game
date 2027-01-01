@@ -105,14 +105,36 @@ export function litImage(res, key, img, level, dim = false) {
   // that you have stood on, so that where you have been looks like somewhere.
   // Glow: a hovered tree, lit up on top of the outline under it, so it is plain
   // which wood a click would fell.
-  c.filter = mode === 'dim' ? `brightness(${(b * DIM * 100).toFixed(0)}%) saturate(45%)`
-    : mode === 'dormant' ? `brightness(${(b * DORMANT * 100).toFixed(0)}%) saturate(64%)`
-      : mode === 'glow' ? `brightness(${(b * GLOW * 100).toFixed(0)}%)`
-        : `brightness(${(b * 100).toFixed(0)}%)`;
   c.drawImage(img, 0, 0);
+  const k = mode === 'dim' ? b * DIM : mode === 'dormant' ? b * DORMANT : mode === 'glow' ? b * GLOW : b;
+  const sat = mode === 'dim' ? 0.45 : mode === 'dormant' ? 0.64 : 1;
+  expose(c, canvas.width, canvas.height, k, sat);
   cache.set(id, canvas);
   byLight.set(light, canvas);
   return canvas;
+}
+
+/**
+ * Brightness and saturation, done by hand on the pixels. `ctx.filter` says the
+ * same thing in a line, but Safari has never drawn it, so on an iPhone every
+ * hill was one flat shade. These are the numbers the CSS filters use.
+ */
+function expose(c, w, h, k, sat) {
+  let data;
+  try { data = c.getImageData(0, 0, w, h); } catch { return; }      // a picture from elsewhere: leave it as it is
+  const d = data.data;
+  const [r1, g1, b1] = [0.213 + 0.787 * sat, 0.715 - 0.715 * sat, 0.072 - 0.072 * sat];
+  const [r2, g2, b2] = [0.213 - 0.213 * sat, 0.715 + 0.285 * sat, 0.072 - 0.072 * sat];
+  const [r3, g3, b3] = [0.213 - 0.213 * sat, 0.715 - 0.715 * sat, 0.072 + 0.928 * sat];
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const r = Math.min(255, d[i] * k), g = Math.min(255, d[i + 1] * k), b = Math.min(255, d[i + 2] * k);
+    if (sat === 1) { d[i] = r; d[i + 1] = g; d[i + 2] = b; continue; }
+    d[i] = r * r1 + g * g1 + b * b1;
+    d[i + 1] = r * r2 + g * g2 + b * b2;
+    d[i + 2] = r * r3 + g * g3 + b * b3;
+  }
+  c.putImageData(data, 0, 0);
 }
 
 /** How dark unexplored ground goes in the eye view. */
@@ -158,7 +180,7 @@ export function drawColumn(ctx, res, col, dim = false, sway = 0) {
 }
 
 /** How many stacks to keep before starting again: far more than a world uses. */
-const STACK_LIMIT = 4000;
+const STACK_LIMIT = 1600;
 
 /**
  * A whole column, every level of it, lit and stacked into one small canvas:
