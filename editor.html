@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Across the River: map editor</title>
+    <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+    <div id="app">
+        <div id="toolbar">
+            <h2>Map editor</h2>
+            <div class="actions">
+                <button id="btn-save">Save</button>
+                <button id="btn-load">Open</button>
+                <button id="btn-grow">A new world</button>
+                <input type="file" id="file-load" accept=".json" style="display:none">
+            </div>
+
+            <h3>Play test</h3>
+            <div id="setup" class="setup">
+                <label>Start at <select id="setup-start"></select></label>
+                <label>Gold <input id="setup-gold" type="number" min="0" max="9999" value="10"></label>
+                <label>Every skill at <input id="setup-level" type="number" min="0" max="5" value="0"></label>
+                <label class="check"><input id="setup-free" type="checkbox"> Building and crafting cost nothing</label>
+                <button id="btn-play" class="play">Play test &#9654;</button>
+                <p class="hint">Opens the game in a new tab, on this map. Nothing you do there is saved.</p>
+            </div>
+
+            <h3>Put down</h3>
+            <div id="pieces"></div>
+
+            <h3>Terrain</h3>
+            <div id="palette">
+                <!-- Palette items injected by JS -->
+            </div>
+            <p class="instructions">
+                <strong>Left drag</strong> paint the selected terrain, or put the selected piece down<br>
+                <strong>Shift + left</strong> raise a level<br>
+                <strong>Right drag</strong> lower a level, and away at zero; with a piece selected, take pieces away<br>
+                <strong>Middle drag / Alt</strong> pan<br>
+                <strong>Wheel</strong> zoom, whole steps only
+            </p>
+            <p id="info" class="instructions"></p>
+        </div>
+        <div id="canvas-container">
+            <canvas id="view"></canvas>
+        </div>
+    </div>
+    <script type="module" src="editor.js"></script>
+</body>
+</html>

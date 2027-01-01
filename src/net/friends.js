@@ -160,7 +160,7 @@ export class Friends {
   async host({ mode = 'coop', name, color, code = null, move = 0, kept = null, seat = 0 }) {
     const { sim, state } = this.g;
     while (code && (sim.asleep || state.fight) && !this.g.over) await pause(400);
-    if (sim.asleep || state.fight) throw new Error('Not in the middle of this. Try again in a moment.');
+    if (sim.asleep || state.fight) throw new Error(state.fight ? 'Not in the middle of a fight. Try again when it\u2019s over.' : 'Not while I\u2019m asleep. Try again in the morning.');
     let peer = null;
     // The go-between can take a moment to notice that the page which had this address has gone.
     for (let k = 0; code && !peer && k < 5; k++) { if (k) await pause(900); try { peer = await openPeer(codeAt(code, move)); } catch { peer = null; } }

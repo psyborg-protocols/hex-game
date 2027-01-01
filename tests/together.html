@@ -6,6 +6,7 @@
     tests/together.html?n=2            how many
       &lag=150&drop=40                 a bad line: milliseconds, and about how often it breaks (seconds)
       &do=walk,fight,trade,night,raid,reload,pocket,leave   what to go through, in this order
+      &seed=abcd                       the same world again
       &line=tab                        through the browser itself, where it may not connect directly
 
   Every frame is the game as it ships. What is tested is what you would do: open
@@ -251,7 +252,9 @@ const fightAny = () => { for (const i of here()) { const p = mp(i).party; if (st
 
 try {
   say(`${N} players, ${LAG} ms each way, ${DROP ? `the line breaks about every ${DROP} s` : 'a steady line'}`);
-  open(0);
+  const seed = q.get('seed') || run;
+  say(`the world is ${seed}`);
+  open(0, `&seed=${seed}`);
   await till(() => game(0)?.mp && game(0).g, 'the game to start');
   await sleep(900);
   closePanels();

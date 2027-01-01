@@ -141,6 +141,9 @@ export function growCrops(world, state) {
   return changed;
 }
 
+/** Ready to reap, here and now (the map editor's ripe fields). */
+export function ripen(state, col) { const f = col.feature; f.plantedAt = worldClock(state) - CROP_KINDS[f.crop].days * TURNS_PER_DAY; f.ripe = true; f.ripeAt = worldClock(state); draw(col, 2); }
+
 /** Is anything keeping beasts off this hex? A fence beside it, a fire near, a dog, a wall, somebody home. */
 export function guarded(map, state, col) {
   if (neighbors(col.q, col.r).some(n => map.get(n.q, n.r)?.feature?.wall)) return 'fence';

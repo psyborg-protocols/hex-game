@@ -14,6 +14,7 @@ import { rockFace, cutFace, uncut, walkFrom } from '../world/rockface.js';
 import { distance } from '../world/hexgrid.js';
 import { isWater } from '../world/tileset.js';
 import { moonOf } from './state.js';
+import { PLAYTEST_KEY, buildPlaytest } from './playtest.js';
 
 export const SAVE_VERSION = 3;
 /** Not the released game's key: the two can sit side by side in one browser. */
@@ -146,16 +147,10 @@ export async function readSaveFile(file) {
 
 // --------------------------------------------------------------- the editor
 
-/** Where the map editor leaves a map to be walked about in. */
-export const PLAYTEST_KEY = 'hexquest.next.playtest';
+/** The map the editor left here to be walked about in. */
 export function loadPlaytest() {
   try {
     const d = JSON.parse(localStorage.getItem(PLAYTEST_KEY));
-    return d ? fromEditor(d) : null;
+    return d ? buildPlaytest(d) : null;
   } catch { return null; }
-}
-/** A map from the editor, with what was put on it, as a game about to begin. */
-export function fromEditor(d) {
-  const map = WorldMap.fromJSON(d);
-  return { map, state: null, player: d.spawn ? { ...d.spawn } : { ...map.spawn }, seed: d.seed || 'map', fresh: true };
 }
