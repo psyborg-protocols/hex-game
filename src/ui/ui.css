@@ -792,7 +792,8 @@ kbd {
 .tree-head .medal { position: relative; width: calc(100% - 12px); margin: 6px; height: 56px; }
 .tree.phone .node { width: 52px; height: 52px; }
 .tree.phone .node > img.px { width: 38px; height: 38px; }
-.node-name { position: absolute; width: 88px; text-align: center; font-size: 11px; line-height: 1.1; color: var(--ink); pointer-events: none; }
+.node-name { position: absolute; width: 88px; text-align: center; font-size: 11px; line-height: 1.15; color: var(--ink); pointer-events: none; }
+.node-name > i { font-style: normal; background: var(--panel); box-shadow: 0 0 0 2px var(--panel); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .node-name.dim { color: #7d705a; }
 @media (max-width: 759px) {
   .modal.frame-tree { width: 100vw; max-width: 100vw; max-height: calc(100dvh - 24px); }

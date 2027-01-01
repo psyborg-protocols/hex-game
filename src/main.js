@@ -1717,8 +1717,9 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
 
   sim.look && refreshContext();
   flush();
-  if (!reopen) sim.watch() && flush();
+  // In a friend's world first, and only then a look round: whatever is coming at me is theirs to know about too.
   if (room) { slot = 'left'; game.mp.enter(room); }
+  if (!reopen) sim.watch() && flush();
   if (reopen) game.mp.host({ ...reopen, name: reopen.name || 'Wanderer' }).then(() => { sim.watch(); flush(); dropAtDawn(); if (!reopen.quiet) game.ui.openPanel('friends'); }).catch(e => game.ui.notify(`The room wouldn't open again. ${e.message}`, 5200, 'bad'));
   // Let in at the very end of a day already spent: it ends the way it was ending.
   if (room) dropAtDawn();

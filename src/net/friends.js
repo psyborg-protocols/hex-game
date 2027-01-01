@@ -285,8 +285,9 @@ export class Friends {
     // world is opened again by whoever came in next, and the others look for it there.
     const from = closed ? this.move + 1 : this.move;
     const mineAt = Date.now() + (why === 'lost' ? 30000 : closed ? 0 : HOLD) + mine * TURN;
-    while (this.moving && Date.now() < mineAt) {
-      try { await this.follow(from); return; } catch { await pause(700); }
+    // Quick tries first: one that lands while their page is still loading is never answered.
+    for (let wait = 1800; this.moving && Date.now() < mineAt; wait = Math.min(5000, wait + 800)) {
+      try { await this.follow(from, from + 2, wait); return; } catch { await pause(400); }
     }
     if (this.moving && await this.takeOver(old)) return;
     // Somebody else has opened it in the meantime.
@@ -315,9 +316,9 @@ export class Friends {
     return true;
   }
   /** Go after the world to wherever it is now. */
-  async follow(from, moves = from + 2) {
+  async follow(from, moves = from + 2, timeout = 5000) {
     const { party } = this;
-    const found = await knock(this.code, party.card.name, { from, moves, instead: true, timeout: 5000 });
+    const found = await knock(this.code, party.card.name, { from, moves, instead: true, timeout });
     if (!this.moving) { found.session.close(); return; }
     await this.goTo(found);
   }

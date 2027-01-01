@@ -103,7 +103,7 @@ export const skillsPanel = {
     }).join('');
     const level = levelOf(state, shown[0]);
     const phoneHead = phone ? `<div class="tree-head"><button type="button" class="medal" data-medal="${shown[0]}">${pic(skillIcon(shown[0]))}<span><b>${escapeHtml(skillName(shown[0]))}</b><span class="xp-bar"><i style="width:${Math.round(progress(state, shown[0]) * 100)}%"></i></span></span><em>${level}</em></button></div>` : '';
-    const names = phone ? NODES.filter(n => n.skill === shown[0]).map(n => `<span class="node-name${hidden(state, n) ? ' dim' : ''}" style="left:${Math.round(L.at[n.id].x - 44)}px;top:${Math.round(L.at[n.id].y + size / 2 - 6)}px">${hidden(state, n) ? '?' : escapeHtml(n.name)}</span>`).join('') : '';
+    const names = phone ? NODES.filter(n => n.skill === shown[0]).map(n => `<span class="node-name${hidden(state, n) ? ' dim' : ''}" style="left:${Math.round(L.at[n.id].x - 44)}px;top:${Math.round(L.at[n.id].y + size / 2 - 6)}px"><i>${hidden(state, n) ? '?' : escapeHtml(n.name)}</i></span>`).join('') : '';
     const lift = phone ? 10 : 0;
     const nodes = L.columns.flatMap(c => NODES.filter(n => n.skill === c.skill).map(n => nodeButton(state, n, { x: L.at[n.id].x, y: L.at[n.id].y - lift }, size))).join('');
 

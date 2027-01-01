@@ -33,7 +33,7 @@ const HOW_RACE = `<h3>How a race works</h3>
   <ul class="rules">
     <li>Everybody plays their own day at their own pace. Morning comes when all of you have gone to sleep, or dropped where you stood. On the night of a raid you all reach nightfall together.</li>
     <li>A camp is worth a point to whoever burns it, and the Warlord's Hold two. When the last one burns, the most points win.</li>
-    <li>What you build is yours. Nobody else can open it or sleep in it, but they can break it down, and then what was inside is on the ground.</li>
+    <li>What you build is yours. Nobody else can open it or sleep in it, but they can break it down, and then what was inside is on the ground. Crops, eggs and honey go to whoever gets there first.</li>
     <li>Stand next to somebody to trade with them, or to fight them. In a fight you both choose in secret: a strike gets in before a lunge, a lunge goes through a guard, and a guard turns a strike. Step back to get away, unless they lunge.</li>
     <li>Whoever goes down drops half of what they carry and wakes up at home. In the morning that costs them eight hours, later on the rest of the day. Nobody can go for them again until the next day.</li>
   </ul>`;

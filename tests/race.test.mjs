@@ -148,8 +148,14 @@ test('their fight is not yours, and a village knows each of you for yourself', (
   r.sims[0].state.trust[k] = { done: true, favour: 0 };
   r.hear();
   ok(!r.sims[1].state.trust[k]?.done);
+  const s = r.sims[0], at = s.map.get(r.sims[1].player.q, r.sims[1].player.r);
+  delete at.feature;
+  place(r.sims[1].map, r.sims[1].state, r.sims[1].map.get(at.q, at.r), 'hut'); r.sims[1].state.built.at(-1).by ||= 'p1';
+  r.hear();
+  eq(homes(s.state).length, 0);
   r.parties[0].leave();
-  ok(!r.sims[0].state.race && r.sims[0].state.built.every(b => !b.by), 'and alone again, everything is as it always was');
+  ok(!s.state.race && homes(s.state).length === 1, 'alone again, everything out there is yours');
+  eq(s.state.built.at(-1).by, 'p1', 'but it is not forgotten whose it was');
 });
 
 

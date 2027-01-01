@@ -138,8 +138,8 @@ export class Party {
     delete state.busy;
     delete state.me;
     delete state.party;
+    // Whose each house is stays written down, in case the race goes on another day.
     delete state.race;
-    for (const b of state.built) delete b.by;
     delete world.party;
     for (const u of state.units) delete u.leader;
   }

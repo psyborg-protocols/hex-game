@@ -136,7 +136,7 @@ export function offersHere(sim) {
   }
   for (const c of cols) {
     const id = mendCost(c);
-    if (id && (isFree(state) || countItem(state, id) || (id === 'brick' && countItem(state, 'block')))) add('mend', `Mend the ${itemName(c.feature.item)}`, pic(id), { id: `mend:${c.q},${c.r}`, col: c });
+    if (id && !theirsAt(state, c) && (isFree(state) || countItem(state, id) || (id === 'brick' && countItem(state, 'block')))) add('mend', `Mend the ${itemName(c.feature.item)}`, pic(id), { id: `mend:${c.q},${c.r}`, col: c });
     if (countItem(state, 'lime') && !c.feature?.lime && ['stone_wall', 'stone_furnace', 'house', 'shrine'].includes(c.feature?.item)) add('lime', `Lime the ${itemName(c.feature.item)}`, pic('lime'), { id: `lime:${c.q},${c.r}`, col: c });
     if (c.feature?.item === 'tent_set' && !theirsAt(state, c) && !(c.feature.stash || []).some(Boolean)) add('packTent', 'Roll Up the Tent', pic('tent'), { col: c });
   }
