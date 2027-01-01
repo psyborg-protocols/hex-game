@@ -39,6 +39,10 @@ const till = async (fn, what, ms = 45000) => { const t = Date.now(); for (;;) { 
 let fails = 0;
 const ok = (cond, what) => { if (cond) say(`ok    ${what}`, 'good'); else { fails++; say(`FAIL  ${what}`, 'bad'); } return !!cond; };
 
+// Every run plays under names of its own. What earlier ones kept is only in the way, and there is not room for many.
+const tidy = () => { for (const s of [localStorage, sessionStorage]) for (const k of Object.keys(s)) if (/:(p-)?(Ada|Ben|Cleo|Dov)-[a-z0-9]{1,6}$/.test(k)) s.removeItem(k); };
+try { tidy(); addEventListener('pagehide', tidy); } catch { /* no storage here */ }
+
 const frames = [];
 function open(i, extra = '') {
   const f = document.createElement('iframe');
