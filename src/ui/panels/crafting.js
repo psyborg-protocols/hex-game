@@ -9,7 +9,7 @@ import { countItem } from '../../game/inventory.js';
 import { failChance, crackChance, gradeWords, WAYS } from '../../game/ways.js';
 import { kindOf } from '../../game/economy.js';
 import { icon, escapeHtml } from '../ui.js';
-import { itemWords } from '../../game/item_words.js';
+import { clearWords, asideWords } from '../../game/item_words.js';
 
 const percent = p => `${Math.round(p * 100)} in 100`;
 
@@ -49,7 +49,7 @@ export function recipeRow(game, recipe, check, { action = 'craft', extra = '' } 
   const needs = needGroups(recipe).map(g => g.map(describeRequirement).join(' or ')).join(', ');
   const on = recipe.on ? `<span class="dim">built out of a ${escapeHtml(itemName(recipe.on).toLowerCase())}</span>` : '';
   const why = check.ok ? '' : `<ul class="why">${check.reasons.map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul>`;
-  const words = item ? itemWords(state, item.id) : recipe.effect === 'feast' ? 'Every village that knows me would come. And would remember it.' : '';
+  const words = clearWords(out[0], recipe.id), aside = asideWords(out[0], recipe.id);
 
   return `<div class="recipe${check.ok ? ' ready' : ' locked'}">
     <div class="recipe-head">
@@ -57,6 +57,7 @@ export function recipeRow(game, recipe, check, { action = 'craft', extra = '' } 
       <div>
         <b>${escapeHtml(recipe.name)}${out[1] > 1 ? ` <span class="dim">&times;${out[1]}</span>` : ''}</b>
         <span class="desc">${escapeHtml(words)}</span>
+        ${aside ? `<span class="aside">${escapeHtml(aside)}</span>` : ''}
       </div>
       ${extra || `<button data-${action}="${recipe.id}" ${check.ok ? '' : 'disabled'}>${isBuilding(out[0]) ? 'Build' : 'Make'}</button>`}
     </div>

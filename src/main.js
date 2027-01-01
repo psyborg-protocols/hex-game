@@ -25,10 +25,11 @@ import { Sim } from './game/sim.js';
 import { offersHere, sleepLabel } from './game/offers.js';
 import { thoughtsAt, unreachable } from './game/thoughts.js';
 import { itemWords, counted } from './game/item_words.js';
+import { DISHES } from '../data/game_data.js';
 import { nextSaying, sayingLine } from './game/sayings.js';
 import { note, answer } from './game/journal.js';
 import { itemName, RECIPES, ITEMS, dayOf, moonOf, isNight, isFree, worldClock } from './game/state.js';
-import { recomputeEnergy, countItem, foodValue, ensurePackLayout, takeFromPack, takeFromWorn, isWorn, equipFromPack, keepDish } from './game/inventory.js';
+import { recomputeEnergy, countItem, foodValue, ensurePackLayout, takeFromPack, takeFromWorn, isWorn, equipFromPack } from './game/inventory.js';
 import { craft, recipeKnown, outputOf } from './game/crafting.js';
 import { ensureVillage, isTrusted, isRaided } from './game/economy.js';
 import { ensureJobs, jobOf, milestoneLine, masterLine, RANK_NAMES, aTool, dueText, teaches } from './game/jobs.js';
@@ -823,12 +824,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       return [player, ...neighbors(player.q, player.r)].map(c => map.get(c.q, c.r)).find(c => isFire(c?.feature)) || null;
     },
     fireWords: col => fireWords(fuelLeft(state, col)),
-    dishLine: id => ({ bread: 'Bread in the morning. I could walk all day on this.', cake: 'Cake for breakfast. The work will go quicker today.', stew: 'Stew. That has put some iron in me.', broth: 'Bitter. I will not want my bed tonight.', meal: '' }[ITEMS[id]?.dish || id] || ''),
-    doKeepDish(id) {
-      const k = keepDish(state, id);
-      game.ui.notify(k === 'none' ? 'I will save my cooking for another day.' : `${itemName(id)}, for the morning.`, 3200);
-      game.ui.refreshPack(true);
-    },
+    dishLine: id => DISHES[ITEMS[id]?.dish]?.line || '',
 
     // The pack's own menus.
     doDropFromPack(index, qty = null) {

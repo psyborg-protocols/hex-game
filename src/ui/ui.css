@@ -698,20 +698,91 @@ kbd {
 
 /* ---------------------------------------------------------------- skills */
 
-.skill-block { margin-bottom: 18px; }
-.skill-block header { display: flex; align-items: center; gap: 8px; padding: 0; border: none; }
-.skill-block h3 { margin: 0; flex: 1; text-transform: capitalize; color: var(--ink); }
-.skill-block header img { image-rendering: pixelated; }
-.skill-block header b { color: var(--accent); font-size: 18px; }
-
 .xp-bar { height: 4px; margin: 6px 0 10px; background: #3a3227; border-radius: 2px; overflow: hidden; }
 .xp-bar i { display: block; height: 100%; background: var(--accent); }
 
-.abilities { display: flex; flex-direction: column; gap: 6px; }
-.ability { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; }
-.ability img { image-rendering: pixelated; margin-top: 2px; }
-.ability.locked { opacity: 0.35; }
-.ability ul { margin: 2px 0 0; padding-left: 16px; }
+/* ----------------------------------------------------------- the skill tree */
+
+.modal.frame-tree { width: fit-content; max-width: 97vw; max-height: 92vh; }
+.tree-scroll { overflow-x: auto; }
+.tree { position: relative; margin: 0 auto; }
+.tree .wires { position: absolute; inset: 0; pointer-events: none; }
+.wire { fill: none; stroke: #4a4033; stroke-width: 2; shape-rendering: crispEdges; }
+.wire.lit { stroke: #b98a3e; }
+.cross path { fill: none; stroke: #ffe7a8; stroke-width: 2; stroke-dasharray: 2 5; opacity: 0.75; }
+/* A level is a band right across, and what you have reached of a skill is lit behind it. */
+.band { position: absolute; left: 0; right: 0; border-top: 1px dotted #4a4033; }
+.band b { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); font: 700 13px Georgia, serif; color: #7d705a; }
+.reached { position: absolute; background: linear-gradient(rgba(217, 180, 91, 0.13), rgba(217, 180, 91, 0.05)); border-bottom: 2px solid rgba(217, 180, 91, 0.45); }
+
+.medal {
+  position: absolute; top: 0; height: 64px; display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+  background: #2b2016; border: none; box-shadow: 0 0 0 2px #1a1c2c, 0 0 0 4px #7a5530, 0 0 0 6px #1a1c2c; margin: 6px 0 0;
+  color: var(--ink); font: 400 13px 'Cinzel', Georgia, serif; text-align: left; cursor: pointer;
+}
+.medal img.px { width: 36px; height: 36px; image-rendering: pixelated; }
+.medal > span { flex: 1; min-width: 0; }
+.medal b { font-weight: 400; }
+.medal .xp-bar { display: block; margin: 6px 0 0; }
+.medal em { font: 700 22px Georgia, serif; color: var(--accent); }
+
+.node {
+  position: absolute; width: 40px; height: 40px; padding: 0; display: grid; place-items: center;
+  background: #33271a; border: none; cursor: pointer;
+  box-shadow: 0 0 0 1px #1a1c2c, inset 0 0 0 2px #b98a3e, inset 3px 3px 0 rgba(255, 220, 160, 0.14);
+}
+.node img.px { width: 30px; height: 30px; image-rendering: pixelated; pointer-events: none; }
+.node.waiting { background: #2a231b; box-shadow: 0 0 0 1px #1a1c2c, inset 0 0 0 2px #6b5836; }
+.node.next { background: #221d17; box-shadow: 0 0 0 1px #1a1c2c, inset 0 0 0 1px #6b5836; }
+.node.next > img.px { opacity: 0.62; filter: saturate(0.55); }
+.node.far { background: #2b241c; box-shadow: 0 0 0 1px #1a1c2c, inset 0 0 0 1px #3a3227; }
+.node.far > img.px { opacity: 0.5; filter: saturate(0.35); }
+.node.dark > img.px, .jump.dark img.px { filter: brightness(0); opacity: 0.62; }
+.node.kin { box-shadow: 0 0 0 1px #1a1c2c, inset 0 0 0 2px #ffe7a8; }
+.node:hover, .node:focus-visible, .node.open { outline: none; box-shadow: 0 0 0 2px #ffcd75, inset 0 0 0 2px #1a1c2c; z-index: 2; }
+.medal:hover, .medal:focus-visible, .medal.open, .medal.kin { outline: none; box-shadow: 0 0 0 2px #1a1c2c, 0 0 0 4px #ffcd75, 0 0 0 6px #1a1c2c; }
+/* Another skill it waits on, in its corner. */
+.node .badge { position: absolute; right: -5px; bottom: -5px; width: 18px; height: 18px; display: grid; place-items: center; background: #1a1c2c; box-shadow: 0 0 0 1px #7a5530; }
+.node .badge img.px { width: 14px; height: 14px; }
+
+.tree-tip {
+  position: fixed; z-index: 60; width: min(330px, 92vw); max-height: 82vh; overflow-y: auto; padding: 11px 13px 12px;
+  background: #221a13; box-shadow: 0 0 0 2px #1a1c2c, 0 0 0 4px #7a5530, 0 0 0 6px #1a1c2c, 0 6px 18px rgba(0, 0, 0, 0.6);
+  font-size: 13px; line-height: 1.42; pointer-events: none;
+}
+.tree-tip[hidden] { display: none; }
+.tree-tip.pinned { pointer-events: auto; }
+.tree-tip h4 { margin: 0 0 4px; font: 400 15px 'Cinzel', Georgia, serif; color: #ffe7a8; }
+.tree-tip h4 .dim { font-size: 11px; margin-left: 4px; }
+.tree-tip p { margin: 6px 0 0; }
+.tree-tip .how { color: #d8cbb0; }
+.tree-tip .aside { font-family: Georgia, serif; font-style: italic; color: #d8cbb0; }
+.tree-tip .far { padding-top: 6px; border-top: 1px solid #4a4033; color: #b7cf8a; }
+.tree-tip .far.next, .tree-tip .far.far { color: #ffcd75; }
+.tree-tip .far.waiting { color: #f0a27e; }
+.tree-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; margin-top: 7px; font-size: 12px; }
+.tree-row > .dim { min-width: 66px; }
+.tree-row img.px { width: 18px; height: 18px; image-rendering: pixelated; vertical-align: middle; }
+.tree-row .short { color: #e88a8a; }
+.tree-row .tool { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.jump { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; background: #33271a; border: none; box-shadow: inset 0 0 0 1px #6b5836; cursor: pointer; }
+.jump img.px { width: 22px; height: 22px; }
+.jump:hover, .jump:focus-visible { outline: none; box-shadow: inset 0 0 0 2px #ffcd75; }
+
+/* A phone: one branch at a time, names under the pictures, and the words in a sheet at the foot. */
+.tree-tabs { position: sticky; top: -14px; z-index: 4; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 0 0 10px; padding: 6px 0; background: var(--panel); }
+.tree-tabs .tab { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 4px; }
+.tree-tabs img.px { width: 26px; height: 26px; image-rendering: pixelated; }
+.tree-head .medal { position: relative; width: calc(100% - 12px); margin: 6px; height: 56px; }
+.tree.phone .node { width: 52px; height: 52px; }
+.tree.phone .node > img.px { width: 38px; height: 38px; }
+.node-name { position: absolute; width: 88px; text-align: center; font-size: 11px; line-height: 1.1; color: var(--ink); pointer-events: none; }
+.node-name.dim { color: #7d705a; }
+@media (max-width: 759px) {
+  .modal.frame-tree { width: 100vw; max-width: 100vw; max-height: calc(100dvh - 24px); }
+  .modal.frame-tree .modal-body { padding: 14px 15px 46dvh; }
+  .tree-tip { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 44dvh; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); pointer-events: auto; font-size: 14px; }
+}
 
 /* ----------------------------------------------------------------- trade */
 
@@ -748,6 +819,7 @@ kbd {
 .modal.wide { width: min(820px, 94vw); }
 .recipe.ready { border-color: #5d7a3e; }
 .recipe-head .desc { font-size: 11px; color: var(--ink-dim); font-family: Georgia, serif; line-height: 1.3; }
+.recipe-head .aside { display: block; margin-top: 2px; font-size: 11px; color: #d8cbb0; font-family: Georgia, serif; font-style: italic; line-height: 1.3; }
 .ingredients .tools { font-size: 11px; }
 .ingredients .tool { color: var(--ink); }
 .ingredients .tool + .tool::before { content: ' + '; color: var(--ink-dim); }
@@ -1347,8 +1419,31 @@ input { -webkit-user-select: text; user-select: text; }
 .card-hint .coin { display: inline-flex; vertical-align: middle; gap: 3px; }
 .card-hint .coin img.px { width: 12px; height: 12px; }
 
-.well.saved { box-shadow: inset 0 0 0 2px #a7f070; }
-.tip-dish { color: #ffe7a8; }
+/* The numbered food slots: you eat from 1, and then 2, 3, 4. The one you would eat from now is ringed. */
+.well .num {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  font: bold 11px/1 Verdana, Tahoma, sans-serif;
+  color: #a7f070;
+  text-shadow: 1px 1px 0 #0b0d06, -1px 0 0 #0b0d06, 0 -1px 0 #0b0d06;
+  pointer-events: none;
+}
+.well.empty .num { opacity: 0.75; }
+.well.food.next { box-shadow: inset 2px 2px 0 #0b0d06, inset -2px -2px 0 #3d4a26, inset 0 0 0 2px #7fae5e; }
+.well.empty.food { cursor: help; }
+.well img.hint.kept { opacity: 0.38; filter: grayscale(0.6); }
+#pack-tip p.tip-note { font-style: normal; color: #b7cf8a; }
+#pack-tip p.tip-dish { font-style: normal; color: #ffe7a8; }
+
+/* Picking a thing up: it follows the pointer, and the wells that would take it are lit. */
+.well[data-item] { touch-action: none; }
+.well.lifted img.px { opacity: 0.3; }
+.well.takes { box-shadow: inset 2px 2px 0 #0d0a07, inset -2px -2px 0 #4d3a27, inset 0 0 0 2px rgba(255, 205, 117, 0.45); }
+.well.takes.over-me { box-shadow: inset 0 0 0 3px #ffcd75; background: #4a3820; }
+.pack-ghost { position: fixed; z-index: 70; width: 40px; height: 40px; margin: -20px 0 0 -20px; pointer-events: none; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.55)); }
+.pack-ghost img { width: 40px; height: 40px; image-rendering: pixelated; }
+.pack-moving { margin: 0; text-align: center; font-size: 12px; color: #ffe7a8; }
 
 @media (max-width: 620px) {
   .tabs .tab span { display: none; }

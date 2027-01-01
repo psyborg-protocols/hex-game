@@ -10,7 +10,7 @@ import { ITEMS, itemName, isNight, isFree } from '../game/state.js';
 import { stockOf, stockLeft, isRaided, villageKey, purseOf, kindOf, marketDay } from '../game/economy.js';
 import { sleepContext } from '../game/sleep.js';
 import { jobOf, staffPrice, freeBedTonight } from '../game/jobs.js';
-import { itemWords } from '../game/item_words.js';
+import { clearWords } from '../game/item_words.js';
 import { VILLAGE_HINTS, workBlock, errandBlock, servicesBlock, bindServices } from './panels/trade.js';
 import { escapeHtml } from './ui.js';
 
@@ -56,7 +56,7 @@ export const VILLAGE_CARDS = {
         const gone = left <= 0;
         const only = kindOf(col.feature).only === id;
         return `<button type="button" class="ware${afford ? '' : ' dear'}${gone ? ' gone' : ''}${only ? ' only' : ''}" data-buy="${id}" ${gone ? 'disabled' : ''}
-            title="${escapeHtml(`${itemName(id)}: ${gone ? 'none left' : itemWords(state, id)}${only ? ' Sold nowhere else.' : ''}`)}">
+            title="${escapeHtml(`${itemName(id)}: ${gone ? 'none left' : clearWords(id)}`)}">
           <span class="well">${img(ITEMS[id]?.icon)}${Number.isFinite(left) ? `<span class="qty">${left}</span>` : ''}</span>
           <span class="tag${price < listed ? ' staff' : ''}">${img('icons/gold.svg')}${price}</span>
         </button>`;

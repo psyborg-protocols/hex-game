@@ -100,16 +100,6 @@ export function progress(state, skill) {
   return Math.min(1, s.xp / xpToNext(s.level, skill));
 }
 
-export const abilitiesAt = (skill, level) => SKILL_INFO[skill]?.[level] || [];
-
-export function unlockedAbilities(state, skill) {
-  const out = [];
-  for (let l = 0; l <= levelOf(state, skill); l++) {
-    for (const line of abilitiesAt(skill, l)) out.push({ level: l, text: line });
-  }
-  return out;
-}
-
 /** Green-wood tongs: the carpenter who keeps a hearth gets into a forge by the back door. */
 export const knowsGreenWood = state => levelOf(state, 'woodcrafting') >= 3 && levelOf(state, 'homesteading') >= 2;
 
@@ -119,4 +109,3 @@ export const readsLand = state => levelOf(state, 'homesteading') >= 1;
 export const readsRock = state => levelOf(state, 'mind') >= 3;
 
 export const skillIcon = skill => `icons/skills/${skill}.svg`;
-export const abilityIcon = (skill, level) => `icons/abilities/${skill}_lvl${Math.max(1, level)}.svg`;

@@ -193,17 +193,17 @@ export function hidesFrom(state, whole) {
 /** How good a tool is, in the Wanderer's words. */
 export function gradeWords(g, id = '') {
   if (id === KNIFE) {
-    if (g <= 0) return 'The edge will not last long.';
-    if (g <= 2) return 'It holds an edge better than it did.';
-    if (g <= 4) return 'A decent edge.';
-    if (g <= 7) return 'A good edge. Nothing is wasted.';
-    return 'It could shave a peach.';
+    if (g <= 0) return "It doesn't stay sharp for long, though.";
+    if (g <= 2) return "I'm getting better at sharpening it, too.";
+    if (g <= 4) return 'It stays sharp for a good while now.';
+    if (g <= 7) return 'I hardly ever waste a hide any more.';
+    return 'I could shave a peach with it.';
   }
-  if (g <= 0) return 'It holds together, just about.';
-  if (g <= 2) return 'Better than my first.';
-  if (g <= 4) return 'A decent one.';
-  if (g <= 6) return 'A good one. It sits right.';
-  return 'The best I know how to make.';
+  if (g <= 0) return "I'm a bit surprised it's holding together.";
+  if (g <= 2) return "It's better than my first one, at least.";
+  if (g <= 4) return 'This is a pretty good one.';
+  if (g <= 6) return "I'm really happy with how this one came out.";
+  return "I don't think I could make a better one.";
 }
 
 /** The chance a pot or a batch of bricks spoils in a fire. */

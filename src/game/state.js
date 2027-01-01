@@ -122,7 +122,7 @@ export function createState({ gold = 6, free = false } = {}) {
     extraInsights: 0,       // the standing stones
     grades: {},             // tool id -> [{ g, used }] for each one you have, first in hand first
     dish: null,             // { id, day }: the dish that set today
-    keepDish: null,         // the dish you mean to have tomorrow
+    foodPlan: [null, null, null, null],     // what you have put in each numbered food slot yourself
     built: [],              // { item, q, r }
     stash: new Array(32).fill(null),
     prices: {},             // "q,r" of a village -> { itemId: price }

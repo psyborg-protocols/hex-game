@@ -1,44 +1,39 @@
 // item_words.js
-// What the Wanderer makes of a thing, when you point at it.
+// What a thing says about itself, for this player (data/words.js has the lines).
 //
-// One line of what it is, and at most the one use nearest to hand, in their
-// own voice ("I could probably..."). Never where it came from: you are holding
-// it. Never the numbers: the detail panel has those. Some lines change as you
-// learn: a branch is kindling until you have lit a fire, and a handle after.
-//
-// Items not named here say their plain description from the data.
+//   itemWords    the Wanderer's own thought, in the pack and out in the world
+//   clearWords   what it does, plainly, where you are choosing what to make or buy
+//   asideWords   a line of character to go under the clear one, where there is one
 
-import { ITEMS } from './state.js';
+import { ITEMS, homes } from './state.js';
+import { SAYS, CLEAR, AND } from '../../data/words.js';
 import { levelOf } from './skills.js';
 import { countItem } from './inventory.js';
 import { gradeWords, toolInHand, wears, isDull, KNIFE } from './ways.js';
 
-const done = (s, key) => (s?.stats?.[key] || 0) > 0;
-const made = (s, id) => (s?.stats?.made?.[id] || 0) > 0;
-const homely = s => levelOf(s, 'homesteading') >= 1;
+/** What the lines are allowed to know about you. */
+const facts = state => ({
+  home: homes(state).length > 0,
+  mind: levelOf(state, 'mind'), forging: levelOf(state, 'forging'),
+  litFire: (state.stats?.firesLit || 0) > 0, snares: (state.stats?.snares || 0) > 0,
+  smelted: (state.stats?.made?.ingot || 0) > 0,
+  dull: countItem(state, KNIFE) > 0 && isDull(state),
+  made: id => (state.stats?.made?.[id] || 0) > 0,
+  has: id => countItem(state, id) > 0,
+});
 
-const WORDS = {
-  branch: s => (done(s, 'firesLit')
-    ? 'A dry branch. I could probably make a handle out of this...'
-    : 'A dry branch. I could probably start a fire with this...'),
-  flint: s => (done(s, 'firesLit') ? 'A sharp flintstone. There is an edge in there somewhere.' : 'A sharp flintstone. I could start a fire with this.'),
-  reed: s => (made(s, 'cord')
-    ? 'Reeds. I could probably weave a basket out of these...'
-    : 'Reeds. I could probably twist these into cord...'),
-  cord: s => (done(s, 'snares') ? 'Good strong cord.' : 'Cord. I could probably set a snare with this...'),
-  grain: s => (homely(s) ? 'Grain. Bread, or next year\u2019s field. It cannot be both.' : 'Wild grain. If I had a home, I could sow this near it...'),
-  beans: s => (homely(s) ? 'Beans. They put back what grain takes out of the ground.' : 'Wild beans. They would sow, if I had somewhere to sow them...'),
-  clay: s => (levelOf(s, 'forging') >= 1 ? 'Good red clay. Pots, or bricks, if there is a fire.' : 'Clay. It might hold a shape, if I got it hot enough...'),
-};
-
-/** The line for an item, for this player. A tool you made says how good it is. */
+/** The Wanderer on a thing. A tool they made, they also judge. */
 export function itemWords(state, id) {
-  const say = WORDS[id];
-  const line = say ? say(state) : (ITEMS[id]?.desc || '');
-  const tool = state?.grades && wears(id) ? toolInHand(state, id) : null;
-  if (id === KNIFE && state?.inventory && countItem(state, KNIFE) && isDull(state)) return 'It has gone dull. It tears more than it cuts. Any stone will bring the edge back, and I keep the stone.';
+  const say = SAYS[id];
+  const k = state?.inventory && typeof say === 'function' ? facts(state) : null;
+  const line = typeof say === 'function' ? (k ? say(k) : '') : say || '';
+  const tool = state?.grades && wears(id) && !k?.dull ? toolInHand(state, id) : null;
   return tool ? `${line} ${gradeWords(tool.g, id)}` : line;
 }
+
+/** What it does for you. Two ways to one thing are two different choices, so the recipe speaks first. */
+export const clearWords = (id, recipeId = null) => CLEAR[recipeId] || CLEAR[id] || ITEMS[id]?.desc || '';
+export const asideWords = (id, recipeId = null) => AND[recipeId] || AND[id] || '';
 
 // What is spoken of by the lump and not by the piece.
 const BY_THE_LUMP = new Set(['berries', 'grain', 'cord', 'clay', 'meat', 'fish', 'honey', 'lime', 'beans', 'herb', 'ore', 'bread', 'eggs']);

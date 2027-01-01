@@ -23,7 +23,8 @@ import {
   SKILLS, MAX_LEVEL, DAY_TURNS, NIGHT_TURNS, 
   dayOf, moonOf, MOON_DAYS, isFree, ACTIONS_PER_TURN, fatigueOf, FATIGUE, ITEMS, itemName,
 } from '../game/state.js';
-import { levelOf, progress, skillIcon, skillName, abilitiesAt } from '../game/skills.js';
+import { levelOf, progress, skillIcon, skillName } from '../game/skills.js';
+import { opened } from '../game/tree.js';
 import { foodValue, maxEnergy, restedMaxEnergy, capacity, usedSlots, dishToday } from '../game/inventory.js';
 import { armourOf, weaponOf, maxHp } from '../game/gear.js';
 import { maxMoveDistance, ensureTurnState } from '../game/turns.js';
@@ -209,7 +210,7 @@ export class UI {
         break;
       case 'level':
         // What it opened, in the skill's own words. This is how you hear what you could do next.
-        this.murmur(`${skillName(m.skill)} ${m.level}. ${abilitiesAt(m.skill, m.level).join(' ')}`, { tone: 'level', ms: 8200 });
+        this.murmur(`${skillName(m.skill)} ${m.level}. You can now: ${opened(m.skill, m.level).join(', ')}.`, { tone: 'level', ms: 8200 });
         this.floatText(you, `${skillName(m.skill)} ${m.level}`, 'place', 2800);
         chime('achievement', 0.05);
         break;
@@ -733,6 +734,7 @@ export class UI {
     this.packOpen = open;
     this.packDock.hidden = !open;
     this.packTip.hidden = true;
+    this.movingFrom = null;
     const button = this.taskbar.querySelector('[data-panel="inventory"]');
     button?.classList.toggle('on', open);
     if (open) {
@@ -745,7 +747,7 @@ export class UI {
 
   /** Draw the pack again, but only when what is in it has changed (or `force`). */
   refreshPack(force = false) {
-    if (!this.packOpen) return;
+    if (!this.packOpen || this.dragging) return;
     const dock = this.game.packDock;
     if (!dock) return;
     const sig = dock.signature(this.game.state, this.game);
