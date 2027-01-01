@@ -154,25 +154,25 @@ export function siteNotes(world, state, recipeId, col, crop = null) {
     case 'campfire':
     case 'hearth': {
       const rock = item === 'campfire' && rockBeside(map, col);
-      return rock ? (knowsFireSetting(state) ? 'Against the rock. It will crack by morning' : 'Against bare rock') : '';
+      return rock ? (knowsFireSetting(state) ? 'Against bare rock, so the rock will crack by morning' : 'Against bare rock') : '';
     }
-    case 'watchtower': return col.h >= 5 ? 'High. I will see a long way from here' : col.h >= 3 ? 'A fair height' : 'Low ground. It will not see far';
-    case 'shrine': return `It would keep watch over ${shrineSight(col)} hexes round`;
+    case 'watchtower': return col.h >= 5 ? "High up, so you'll see a long way" : col.h >= 3 ? 'A fair height' : "Low ground, so you won't see far";
+    case 'shrine': return `It would watch over the land for ${shrineSight(col)} hexes around`;
     case 'hive': {
       const f = near(1, c => c.terrain === 'farm').length;
       const m = near(1, c => c.terrain === 'meadow').length;
-      return f ? `Beside ${f} field${f > 1 ? 's' : ''}` : m ? 'Meadow round it' : 'Not much in flower here';
+      return f ? `Beside ${f} field${f > 1 ? 's' : ''}` : m ? 'Beside a meadow, so you get more honey' : 'No fields or flowers beside it';
     }
     case 'coop': {
       const f = near(1, c => c.terrain === 'farm').length;
-      return f ? `Dung for ${f} field${f > 1 ? 's' : ''}` : 'No field beside it';
+      return f ? `Manure for ${f} field${f > 1 ? 's' : ''}` : 'No field beside it';
     }
     case 'hut':
     case 'tent_set':
     case 'house': {
       const good = near(FIELD_REACH, c => DIRT.has(c.terrain) && !c.feature && soilOf(map, c) >= 2).length;
       const wet = near(FIELD_REACH, c => isWater(c.terrain)).length;
-      return `${good ? `${good} good field${good > 1 ? 's' : ''} in reach` : 'No good soil in reach'}${wet ? ', water near' : ''}`;
+      return `${good ? `Room for ${good} good field${good > 1 ? 's' : ''} close by` : 'No good soil close by'}${wet ? ', and water nearby' : ''}`;
     }
     default: return '';
   }
@@ -194,7 +194,7 @@ export const shrineSight = col => 2 + Math.floor((col?.h || 0) / 3);
 export function checkBuild(world, state, at, recipeId, target, ctx = {}, opts = {}) {
   const spot = placementSpots(world, state, at, recipeId, opts).find(c => c.q === target.q && c.r === target.r);
   if (!spot) return { ok: false, reasons: [whyNot(world, state, target, recipeId, opts)] };
-  if (spot.rise > ladderReach(state)) return { ok: false, spot, reasons: [`That is ${spot.rise} high. I would need to be a better carpenter.`] };
+  if (spot.rise > ladderReach(state)) return { ok: false, spot, reasons: [`That's ${spot.rise} steps up. You can't make a ladder that long yet.`] };
   const extra = extraFor(recipeId, spot);
   const seed = RECIPES[recipeId].seed && opts.crop ? { [opts.crop]: RECIPES[recipeId].seed } : null;
   const need = { ...(extra || {}), ...(seed || {}) };
@@ -204,7 +204,7 @@ export function checkBuild(world, state, at, recipeId, target, ctx = {}, opts = 
     const wants = campfireWants(state, 1);
     if (!wants) return { ...check, ok: true, reasons: [], spot, need, old: true };
   }
-  if (RECIPES[recipeId].seed && !opts.crop) return { ok: false, spot, reasons: ['I need something to sow.'] };
+  if (RECIPES[recipeId].seed && !opts.crop) return { ok: false, spot, reasons: ['You need something to sow.'] };
   return { ...check, spot, need };
 }
 
@@ -213,12 +213,12 @@ function whyNot(world, state, target, recipeId, opts) {
   switch (outputOf(RECIPES[recipeId])) {
     case 'ladder': return 'A ladder has to lean against a cliff you cannot climb.';
     case 'bridge': return 'A bridge has to start at the water\u2019s edge and reach the other side.';
-    case 'net_set': return 'A net wants narrow water, with a bank on both sides.';
-    case 'house': return 'A house is raised where a hut stands.';
-    case 'brick_furnace': return 'A brick furnace is built out of a hearth.';
+    case 'net_set': return 'A net goes across narrow water, with a bank on both sides.';
+    case 'house': return 'You can only build a house where your hut already stands.';
+    case 'brick_furnace': return 'You can only build a brick furnace where a hearth already stands.';
     case 'field':
-      if (col && DIRT.has(col.terrain) && !homeFor(world.map, state, col)) return 'Too far from home. Nobody would keep it.';
-      if (opts.crop === 'herb') return 'Herbs want shade: beside trees, or water.';
+      if (col && DIRT.has(col.terrain) && !homeFor(world.map, state, col)) return "That's too far from your home to look after.";
+      if (opts.crop === 'herb') return 'Herbs only grow in the shade, beside trees or water.';
       return 'Nothing would grow there.';
     default: return 'Too far, or the ground is wrong.';
   }
@@ -251,7 +251,7 @@ export function build(world, state, at, recipeId, target, ctx = {}, opts = {}) {
   if (item === 'ladder') {
     map.addStructure({ type: 'ladder', from: { q: at.q, r: at.r }, to: { q: col.q, r: col.r } });
     recordBuilt(state, item, at.q, at.r);
-    return done('You lean the ladder against the cliff.', map.get(at.q, at.r));
+    return done("The ladder's up, and it reaches the top.", map.get(at.q, at.r));
   }
   if (item === 'bridge') {
     const tiles = spot.span.tiles.map(t => ({ q: t.q, r: t.r }));
@@ -263,7 +263,7 @@ export function build(world, state, at, recipeId, target, ctx = {}, opts = {}) {
     newField(map, state, col, opts.crop);
     firstTime(state, `crop:${opts.crop}`, `The first ${opts.crop}`);
     recordBuilt(state, 'field', col.q, col.r);
-    return done('You turn the earth and sow it.');
+    return done("That's the field dug over and sown.");
   }
 
   if (RECIPES[recipeId].on) {
@@ -274,18 +274,18 @@ export function build(world, state, at, recipeId, target, ctx = {}, opts = {}) {
     col.feature = { type: 'structure', item, name: itemName(item), hp, maxHp: hp, ...(stash ? { stash } : {}),
       ...(item === 'brick_furnace' ? { fuelUntil: Math.max(old.fuelUntil || 0, worldClock(state) + T.logTurns), litAt: worldClock(state) } : {}) };
     recordBuilt(state, item, col.q, col.r);
-    return done(item === 'house' ? 'You raise the walls in stone and the roof in timber. It is a house.' : 'You close the hearth in, and draw it up. It roars.');
+    return done(item === 'house' ? "It's taken me half the day, but now I've got a house." : "I've closed the hearth in with brick and built the chimney up. It burns so much hotter like this.");
   }
 
   if (item === 'campfire' || item === 'hearth') {
     col.feature = fireFeature(state, item, item === 'campfire' ? T.campfireTurns : T.logTurns * 2);
     state.stats.firesLit = (state.stats.firesLit || 0) + 1;
     recordBuilt(state, item, col.q, col.r);
-    return done(item === 'campfire' ? 'The spark takes, and there is a fire.' : 'You build the hearth, and light it.');
+    return done(item === 'campfire' ? "That's caught. I've got a fire going." : "The hearth's built, and I've lit it.");
   }
 
   place(map, state, col, item, { ...opts, wild: recipeId === 'hive_wild' });
-  return done(`You put up the ${itemName(item).toLowerCase()}.`);
+  return done(`That's the ${itemName(item).toLowerCase()} finished.`);
 }
 
 /** Stand a structure on a column. */
@@ -310,11 +310,11 @@ export function place(map, state, col, item, { lime = false, ends, wild = false 
 export function limeWall(state, col) {
   const f = col?.feature;
   if (!['stone_wall', 'stone_furnace', 'house', 'shrine'].includes(f?.item) || f.lime) return { ok: false, message: '' };
-  if (!isFree(state) && !removeItem(state, 'lime', 1)) return { ok: false, message: 'I would need lime for that.' };
+  if (!isFree(state) && !removeItem(state, 'lime', 1)) return { ok: false, message: 'You need lime for that.' };
   f.lime = true;
   f.maxHp *= 2;
   f.hp = f.maxHp;
-  return { ok: true, message: 'Pointed with lime. It will stand twice what it did.' };
+  return { ok: true, message: "I've filled the joints with lime. It's twice as strong now." };
 }
 
 /** Where the tent in your pack could go. */
@@ -327,20 +327,20 @@ export const tentSpots = (world, at) => {
 
 export function pitchTent(world, state, at, target) {
   const col = tentSpots(world, at).find(c => c.q === target.q && c.r === target.r);
-  if (!col) return { ok: false, message: 'There is no room for a tent there.' };
-  if (!removeItem(state, 'tent', 1)) return { ok: false, message: 'You have no tent.' };
+  if (!col) return { ok: false, message: "There's no room for a tent there." };
+  if (!removeItem(state, 'tent', 1)) return { ok: false, message: "You don't have a tent." };
   place(world.map, state, col, 'tent_set');
-  return { ok: true, message: 'You pitch the tent. Home, for now.', column: col };
+  return { ok: true, message: "The tent's up. This is home for now.", column: col };
 }
 
 /** Roll it up again: what is in it has to fit your pack. */
 export function packTent(world, state, col) {
   if (col?.feature?.item !== 'tent_set') return { ok: false, message: '' };
-  if ((col.feature.stash || []).some(Boolean)) return { ok: false, message: 'Empty it first.' };
+  if ((col.feature.stash || []).some(Boolean)) return { ok: false, message: 'Take everything out of it first.' };
   if (!addItem(state, 'tent', 1)) return { ok: false, message: 'Your pack is full.' };
   forgetBuilt(state, col.q, col.r);
   delete col.feature;
-  return { ok: true, message: 'You roll up the tent.', column: col };
+  return { ok: true, message: "I've rolled the tent up.", column: col };
 }
 
 /** Mend what the raiders knocked about, with what it is made of. */
@@ -351,11 +351,11 @@ const MEND_WITH = {
 export const mendCost = col => (col?.feature?.type === 'structure' && col.feature.hp < col.feature.maxHp ? MEND_WITH[col.feature.item] || null : null);
 export function mend(state, col) {
   const id = mendCost(col);
-  if (!id) return { ok: false, message: 'It is sound.' };
+  if (!id) return { ok: false, message: "There's nothing wrong with it." };
   const alt = id === 'brick' && countItem(state, 'brick') < 1 ? 'block' : id;
-  if (!isFree(state) && !removeItem(state, alt, 1)) return { ok: false, message: `I need a ${itemName(id).toLowerCase()} to mend it.` };
+  if (!isFree(state) && !removeItem(state, alt, 1)) return { ok: false, message: `You need a ${itemName(id).toLowerCase()} to mend it.` };
   col.feature.hp = Math.min(col.feature.maxHp, col.feature.hp + Math.ceil(col.feature.maxHp / 2));
-  return { ok: true, message: 'You mend it.', column: col };
+  return { ok: true, message: "That's mended.", column: col };
 }
 
 /** A structure falls. A field goes back to grass; what a home held is theirs now. */

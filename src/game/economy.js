@@ -88,7 +88,7 @@ export function giveFavour(state, col) {
   }
   if (!isFree(state)) removeItem(state, item, qty);
   t.done = true;
-  return { ok: true, message: `${col.feature.name} trusts you now. Their market is open to you, and ${kindOf(col.feature).spot}.` };
+  return { ok: true, message: `${col.feature.name} trusts you now. You can trade there and use ${kindOf(col.feature).spot}.` };
 }
 
 export const stockOf = (state, q, r) => state.prices[villageKey(q, r)] || {};
@@ -175,12 +175,12 @@ export function sell(state, col, itemId) {
   if (!isTrusted(state, q, r)) return { ok: false, message: 'They will not trade with a stranger.' };
   if (isRaided(state, q, r)) return { ok: false, message: 'The stalls are wrecked. Come back tomorrow.' };
   if (!hasItem(state, itemId, 1)) return { ok: false, message: `You have no ${itemName(itemId)}.` };
-  if (!ITEM_BASE_PRICES[itemId]) return { ok: false, message: 'They would not know what to do with that.' };
+  if (!ITEM_BASE_PRICES[itemId]) return { ok: false, message: "They don't buy that here." };
   if (isBuilding(itemId) || !ITEMS[itemId]) return { ok: false, message: 'That is not yours to sell.' };
   if (!canPart(state, itemId, 1)) return { ok: false, message: `That ${itemName(itemId).toLowerCase()} isn't yours to sell. It belongs to ${lenderOf(state, itemId)}.` };
   const price = sellPrice(col.feature, itemId);
   const purse = purseOf(state, col);
-  if (!isFree(state) && purse.left < price) return { ok: false, message: `Their purse is empty until market day, ${marketDay(state)}.` };
+  if (!isFree(state) && purse.left < price) return { ok: false, message: `They've run out of money until market day, ${marketDay(state)}.` };
   removeItem(state, itemId, 1);
   state.gold += price;
   purse.left -= price;
@@ -212,7 +212,7 @@ export function hireOffers(state, col) {
   return Object.entries(kind.hires || {}).map(([id, price]) => {
     const barred = (state.hireBarred || {})[villageKey(col.q, col.r)] > worldClock(state);
     const have = (state.hired || []).some(h => h.id === id);
-    const reason = barred ? 'You brought the last one back late.' : have ? 'You have one already.' : !isFree(state) && state.gold < price ? "You can't afford that." : '';
+    const reason = barred ? "You brought the last one back late, so they won't hire you another yet." : have ? "You've already got one." : !isFree(state) && state.gold < price ? "You can't afford that." : '';
     return { id, price, ok: !reason, reason };
   });
 }
@@ -221,7 +221,7 @@ export function hireOffers(state, col) {
 export function hire(state, col, id) {
   if (!isTrusted(state, col.q, col.r) || isRaided(state, col.q, col.r)) return { ok: false, message: 'Not today.' };
   const offer = hireOffers(state, col).find(o => o.id === id);
-  if (!offer?.ok) return { ok: false, message: offer?.reason || 'They do not hire that out.' };
+  if (!offer?.ok) return { ok: false, message: offer?.reason || "They don't hire that out." };
   if (!hasRoomFor(state, id, 1)) return { ok: false, message: 'No room to carry it.' };
   if (!isFree(state)) state.gold -= offer.price;
   addItem(state, id, 1);
@@ -242,7 +242,7 @@ export function returnHired(state, col) {
     if (worldClock(state) > h.due) late += Math.min(state.gold, h.price);
   }
   state.gold -= late;
-  return { ok: true, returned: mine.filter(h => !h.left).map(h => h.id), late, message: late ? `A day late: that is ${late} coin.` : 'You hand it back in good order.' };
+  return { ok: true, returned: mine.filter(h => !h.left).map(h => h.id), late, message: late ? `It's a day late, so that's another ${late} coin.` : 'They look it over and take it back.' };
 }
 export const hiredFrom = (state, col) => (state.hired || []).filter(h => h.village === villageKey(col.q, col.r));
 
@@ -279,7 +279,7 @@ export function takeLesson(state, col) {
   if (!o.ok) return { ok: false, message: "You can't afford that." };
   if (!isFree(state)) state.gold -= o.price;
   beTaught(state, o.id);
-  return { ok: true, way: o.way, message: `They show you the way of ${o.way.name.replace('the ', '')}. ${o.way.line}` };
+  return { ok: true, way: o.way, message: `They've shown me how to make ${o.way.name}. ${o.way.line}` };
 }
 
 export function healOffer(state, col) {
@@ -292,7 +292,7 @@ export function beHealed(state, col) {
   if (!o.ok) return { ok: false, message: "You can't afford that." };
   if (!isFree(state)) state.gold -= o.price;
   state.hp = maxHp(state);
-  return { ok: true, message: 'They clean it, and bind it. You feel whole again.' };
+  return { ok: true, message: 'They cleaned me up and bandaged me. I feel so much better.' };
 }
 
 /** Coin for the crossing, where the fishers have a boat out. */

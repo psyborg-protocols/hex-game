@@ -114,8 +114,8 @@ export function notice(world, state, at) {
     }
     if (f.type === 'camp' && !f.burned && (d <= NOTICE + 2 || (here >= 5 && d <= 14))) {
       const e = note(state, `camp:${col.q},${col.r}`, f.boss
-        ? 'More smoke, and thicker, a long way back from the river. That will be where they answer to somebody.'
-        : 'Smoke, across the river. Nobody keeps a fire that size for cooking.', { q: col.q, r: col.r });
+        ? "There's a lot more smoke a long way back from the river. I think that's where their leader is."
+        : "There's smoke on the other side of the river, and that's a much bigger fire than you'd need for cooking.", { q: col.q, r: col.r });
       if (e) out.push(e);
     }
   }

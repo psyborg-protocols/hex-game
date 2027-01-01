@@ -29,7 +29,7 @@ export const menuPanel = {
       </div>
       <p class="dim">${game.state.cloak
         ? `Your cloak is dyed <b>${escapeHtml(cloakColor(game.state.playerColor).name)}</b>.`
-        : 'Dyes your cloak, once you have one. Some villages sell them.'}</p>
+        : 'This is the colour of your cloak, once you have one. Some villages sell them.'}</p>
 
       <h3>Controls</h3>
       <button class="line" data-controls="wheel" aria-pressed="${controls === 'wheel'}"><span></span><span>Action wheel</span>
@@ -37,11 +37,11 @@ export const menuPanel = {
       <button class="line" data-controls="rightclick" aria-pressed="${controls === 'rightclick'}"><span></span><span>${game.ui.touch ? 'Press-and-hold menus' : 'Right-click menus'}</span>
         <span class="dim">${controls === 'rightclick' ? 'on' : ''}</span></button>
       <p class="dim">${controls === 'wheel'
-        ? 'What you can do where you stand turns along the bottom of the screen' + (game.ui.touch ? '. Slide it, and tap.' : '; Space does the one in the middle.')
+        ? 'The things you can do where you stand are in a row along the bottom of the screen' + (game.ui.touch ? '. Slide the row, and tap one.' : '. Space does the one in the middle.')
         : `${game.ui.touch ? 'Press and hold' : 'Right-click'} yourself, or any hex, for everything you can do there.`}</p>
 
       <h3>Save</h3>
-      <p class="dim">${game.canKeep() ? `The game keeps itself ${game.keepsOnline() ? 'in this browser and beside this page on your Claude account' : 'in this browser'} as you go, and picks up where you left off.` : 'This browser will not let the page keep anything, so the game ends when you close it.'}</p>
+      <p class="dim">${game.canKeep() ? `The game saves itself ${game.keepsOnline() ? 'in this browser and beside this page on your Claude account' : 'in this browser'} as you play, and carries on from where you left off.` : "This browser won't let the game save, so it ends when you close the page."}</p>
       <button class="line" data-act="save" ${game.canKeep() ? '' : 'disabled'}><span></span><span>Save now</span></button>
       <button class="line" data-act="load" ${kept ? '' : 'disabled'}>
         <span></span><span>Go back to the last save</span>
@@ -49,7 +49,7 @@ export const menuPanel = {
       </button>
 
       <h3>New world</h3>
-      <p class="dim">The next save will be of the new world, over the old one.</p>
+      <p class="dim">This replaces the world you have now, and the old save is lost.</p>
       <div class="trade-row">
         <span>Seed</span>
         <input id="seed-input" value="" placeholder="any word, or leave it empty">
@@ -58,7 +58,7 @@ export const menuPanel = {
 
       <h3>Testing</h3>
       <button class="line" data-act="free"><span></span><span>Free resources</span><span class="dim">${game.state.free ? 'on' : 'off'}</span></button>
-      <p class="dim">Making, building and trade cost nothing, and every level is open. Terrain, cliffs, the river and raiders still work as they do.</p>`;
+      <p class="dim">Crafting, building and trading are free, and every level is unlocked. Everything else works as usual.</p>`;
   },
 
   bind(game, body) {

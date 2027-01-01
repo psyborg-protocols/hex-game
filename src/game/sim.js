@@ -108,9 +108,9 @@ export class Sim {
     const { state } = this;
     if (e.type === 'fell') this.felled(e);
     if (e.type === 'gotAway') this.gotAway(e);
-    if (e.type === 'omen') note(state, `moon:${state.raid.moon}`, 'Fires, all along the far bank. They are coming tonight.');
-    if (e.type === 'held') answer(state, `moon:${e.moon}`, e.lost ? 'They came. I am still here.' : 'They came, and took nothing.');
-    if (e.type === 'dawn') answer(state, `moon:${e.moon}`, e.lost ? 'They burned what they could, and went home with the dawn.' : 'They went home with nothing.');
+    if (e.type === 'omen') note(state, `moon:${state.raid.moon}`, "There are fires all along the far bank. They're coming tonight.");
+    if (e.type === 'held') answer(state, `moon:${e.moon}`, e.lost ? "They came, and they did some damage, but I'm still here." : 'They came, and they got nothing.');
+    if (e.type === 'dawn') answer(state, `moon:${e.moon}`, e.lost ? 'They burned what they could, and they left when it got light.' : 'They went home with nothing.');
     if (e.type === 'smokedOut') this.emit({ type: 'place', ...e.place });
     this.emit(e);
   }
@@ -180,7 +180,7 @@ export class Sim {
   walkTo(to, { limit = 6000, near = 0 } = {}) {
     if (distance(this.player.q, this.player.r, to.q, to.r) <= near) return { ok: true };
     const p = this.path(to, limit);
-    if (!p) return no('I see no way there.');
+    if (!p) return no("I can't find a way there.");
     for (const c of p.slice(1, near ? p.length - near : undefined)) {
       if (this.state.fight) return { ok: false, stopped: true };
       if (!this.canStep(c)) return { ok: false, stopped: true };
@@ -249,11 +249,11 @@ export class Sim {
   sharpen() {
     if (this.state.fight) return no('Not now.');
     const on = grindstone(this.state);
-    if (!countItem(this.state, KNIFE) || !on) return no('I need a stone to put an edge on it.');
+    if (!countItem(this.state, KNIFE) || !on) return no('You need a stone to sharpen it with.');
     spend(this.state, TUNING.sharpenCost);
     ways.sharpen(this.state);
     this.passAction(0.5);
-    return { ok: true, message: on === 'whetstone' ? 'A few strokes on the whetstone, and it bites again.' : 'I work the edge back on a stone.' };
+    return { ok: true, message: on === 'whetstone' ? "That's much better. It's properly sharp again." : "It takes longer with just a stone, but it's sharp again." };
   }
   shake() {
     const res = actions.shakeTree(this.world, this.state, this.player);
@@ -364,7 +364,7 @@ export class Sim {
   canSow(crop) { return crop !== 'herb' || actions.isShady(this.map, this.col()); }
   sowHere(crop) {
     const col = this.col();
-    if (!this.canSow(crop)) return no('Herbs want shade: beside trees, or water.');
+    if (!this.canSow(crop)) return no('Herbs only grow in the shade, beside trees or water.');
     const res = farm.resow(this.state, col, crop);
     if (!res.ok) return res;
     firstTime(this.state, `crop:${crop}`, `The first ${crop}`);
@@ -417,13 +417,13 @@ export class Sim {
     const m = mind.onTrust(this.world, this.state, col);
     this.emit({ type: 'mind', ...m });
     const only = eco.kindOf(col.feature).only;
-    note(this.state, `only:${only}`, ONLY_WORDS[only] || `${itemName(only)}, at ${col.feature.name}. I have seen it nowhere else.`, { q: col.q, r: col.r });
+    note(this.state, `only:${only}`, ONLY_WORDS[only] || `They sell ${itemName(only).toLowerCase()} at ${col.feature.name}. I haven't seen that anywhere else.`, { q: col.q, r: col.r });
     this.passAction(1);
     return res;
   }
   buy(col, id) {
     const res = eco.buy(this.state, col, id);
-    if (res.ok && ITEMS[id]?.only) answer(this.state, `only:${id}`, 'I have one of my own now.');
+    if (res.ok && ITEMS[id]?.only) answer(this.state, `only:${id}`, "I've got my own now.");
     return res;
   }
   sell(col, id) { return eco.sell(this.state, col, id); }
@@ -482,7 +482,7 @@ export class Sim {
     this.emit({ type: 'ferried', q: f.to.q, r: f.to.r });
     firstTime(this.state, 'crossed', 'On the water');
     this.settle(addTurnProgress(this.world, this.state, this.player, 1, this.turnCtx()));
-    return { ok: true, message: f.back ? 'They pole you home.' : 'They pole you over, and say they will watch for you.' };
+    return { ok: true, message: f.back ? 'They took me back across.' : "They took me across, and they said they'd keep an eye out for me." };
   }
 
   // --------------------------------------------------------------- stranded
@@ -536,7 +536,7 @@ export class Sim {
     this.player.q = w.to.q; this.player.r = w.to.r;
     this.emit({ type: 'ferried', q: w.to.q, r: w.to.r, how: w.how });
     this.settle(addTurnProgress(this.world, this.state, this.player, 2, this.turnCtx()));
-    return { ok: true, message: w.how === 'swim' ? 'The current does most of it. I come out on my own bank, blue with cold.' : 'Fingers and toes. I am out, and I would not do it twice.' };
+    return { ok: true, message: w.how === 'swim' ? "I made it back across, mostly because the current was going my way. I'm freezing." : "I climbed out, but I've scraped my hands to pieces. I don't want to do that again." };
   }
 
   // ---------------------------------------------------------------- hunting
@@ -551,7 +551,7 @@ export class Sim {
   hunt(id) {
     const d = this.quarry().find(x => x.id === id);
     const deer = d && this.state.animals.find(a => a.id === id);
-    if (!deer) return no('It is gone.');
+    if (!deer) return no("It's gone.");
     spend(this.state, 0.5);
     deer.hp -= weaponOf(this.state).open ?? weaponOf(this.state).dmg + 1;
     const killed = deer.hp <= 0;
@@ -560,7 +560,7 @@ export class Sim {
     this.state.animals = this.state.animals.filter(raiders.alive);
     this.learned('homesteading', learnGather(this.state, 'homesteading', 3));
     this.passAction(1);
-    return { ok: true, killed, message: killed ? 'A clean end.' : 'Only wounded it. It is off.' };
+    return { ok: true, killed, message: killed ? 'A clean end.' : 'I hit it, but it ran off.' };
   }
   /** Hold out something to a wild dog. */
   feedDog(id) {
@@ -575,9 +575,9 @@ export class Sim {
       addItem(this.state, 'dog', 1);
       firstTime(this.state, 'dog', 'A dog of my own');
       this.emit({ type: 'tamed' });
-      note(this.state, 'dog', `It took the ${itemName(food).toLowerCase()} out of my hand, and then it did not go away.`, { done: true });
+      note(this.state, 'dog', `It took the ${itemName(food).toLowerCase()} right out of my hand, and it's been following me ever since.`, { done: true });
     } else if (this.state.fight) { const r = fight.beat(this.world, this.state, this.player, { do: 'wait' }, this.rng); this.fought(r); }
-    return { ok: true, won, message: won ? 'It eats, and looks at me, and stays.' : 'It takes it, and backs off with its teeth showing.' };
+    return { ok: true, won, message: won ? "It ate out of my hand, and now it won't leave. I think I've got a dog." : 'It grabbed the food and backed away growling. I could try again.' };
   }
 
   // ------------------------------------------------------------------ fights
@@ -667,7 +667,7 @@ export class Sim {
   burn(col = this.campHere()) {
     if (!col || this.state.fight) return no('');
     const { gold } = raiders.burnCamp(this.state, col);
-    answer(this.state, `camp:${col.q},${col.r}`, col.feature.boss ? 'I burned it to the ground, and nobody came to stop me.' : 'Burned. One fire less over there.');
+    answer(this.state, `camp:${col.q},${col.r}`, col.feature.boss ? 'I burned the whole place down, and there was nobody left to stop me.' : 'I burned it down.');
     const back = bandit.recover(this.map, this.state, col);
     if (back) { addDrop(this.state, this.player.q, this.player.r, back); this.emit({ type: 'recovered', ...back }); this.pickUpHere(); }
     this.emit({ type: 'campBurned', q: col.q, r: col.r, name: col.feature.name, boss: col.feature.boss, gold });
@@ -736,7 +736,7 @@ export class Sim {
     state.sleptNight = dayOf(state).day - 1;
     state.hp = Math.max(state.hp, Math.ceil(maxHp(state) / 2));
     state.energy = Math.max(state.energy, Math.round(maxEnergy(state) * 0.6));
-    if (dry && lost.length) note(state, `pack:${worldClock(state)}`, 'I left half my pack where I fell.', { q: from.q, r: from.r });
+    if (dry && lost.length) note(state, `pack:${worldClock(state)}`, 'I dropped half of what I was carrying when I fell. It should still be there.', { q: from.q, r: from.r });
     this.emit({ type: 'fellDown', why, from, to: spot, lost, gold });
     this.fallen = false;
   }
@@ -750,12 +750,12 @@ export class Sim {
 }
 
 const ONLY_WORDS = {
-  hen: 'Hens! I had not seen one since I came. They will not be anywhere else.',
-  yew_bow: 'A bow of yew, seasoned for years. Only the woodcutters have the patience.',
-  lime: 'The masons burn a white powder that sets like rock. They would not say how.',
-  net: 'A net that fishes by itself. The fishers knot them all winter.',
-  skep: 'A basket full of bees, and nobody stung. The herbalists have a way with them.',
-  bellows: 'A great leather lung, and the iron ran like water. Only the smiths make them.',
+  hen: "They keep hens here. I haven't seen one since I got to this valley, and I really miss eggs.",
+  yew_bow: "One of the woodcutters let me try a yew bow. I've never used anything like it.",
+  lime: 'The masons have a white powder that sets as hard as rock. I asked how they make it, and they just smiled.',
+  net: "The fishers have a net that they just leave in the water overnight. I've been standing there with a rod like an idiot.",
+  skep: 'The herbalists keep bees in baskets, and they never seem to get stung.',
+  bellows: "The smiths have a huge leather bellows. I've never seen a fire get that hot.",
 };
 
 import { RECIPES } from '../../data/game_data.js';

@@ -90,7 +90,7 @@ test('a hired cart can wait for you too, but they want it back, and come for it 
 });
 
 test('left in the open it may be robbed, from the third night; by your door, or with you beside it, it is safe', () => {
-  const robbed = (fn = () => {}, night = 4) => { let n = 0; for (let i = 0; i < 40; i++) { const sim = game({ log: 60, stone: 80, branch: 60, hide: 20, clay: 60, ore: 60, plank: 60, flint: 30 }); sim.leaveCart(); const col = cartNear(sim.map, sim.player); sim.state.turn = (night - 1) * TURNS_PER_DAY + MIDNIGHT; const far = [...sim.map.columns.values()].find(c => dry(c) && distance(c.q, c.r, col.q, col.r) > 12); stand(sim, far); fn(sim, col); cartsAtNight(sim.world, sim.state, sim.player, new Rng(`n${i}`)); if (col.feature.robbed) { n++; eq(sim.state.stolen.length, 1); ok(!sim.state.journal.some(e => /Robbed/.test(e.text)), 'you do not know of it until you are back'); } } return n; };
+  const robbed = (fn = () => {}, night = 4) => { let n = 0; for (let i = 0; i < 40; i++) { const sim = game({ log: 60, stone: 80, branch: 60, hide: 20, clay: 60, ore: 60, plank: 60, flint: 30 }); sim.leaveCart(); const col = cartNear(sim.map, sim.player); sim.state.turn = (night - 1) * TURNS_PER_DAY + MIDNIGHT; const far = [...sim.map.columns.values()].find(c => dry(c) && distance(c.q, c.r, col.q, col.r) > 12); stand(sim, far); fn(sim, col); cartsAtNight(sim.world, sim.state, sim.player, new Rng(`n${i}`)); if (col.feature.robbed) { n++; eq(sim.state.stolen.length, 1); ok(!sim.state.journal.some(e => /robbed/i.test(e.text)), 'you do not know of it until you are back'); } } return n; };
   const open = robbed();
   ok(open > 4 && open < 30, `${open} of 40`);
   eq(robbed(() => {}, 1), 0);

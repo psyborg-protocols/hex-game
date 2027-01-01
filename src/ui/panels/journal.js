@@ -31,13 +31,13 @@ export function showOnMap(game, at) {
 }
 
 export const journalPanel = {
-  title: () => 'What I have seen',
+  title: () => "What I've seen",
 
   render(game) {
     const { open, done } = pages(game.state);
     const entry = e => `<li><p>${escapeHtml(e.text)}</p><span class="dim">Day ${e.day}. ${escapeHtml(whereabouts(game.player, e))}</span>${e.q != null ? ` <button class="link-btn" data-show="${e.q},${e.r}">Show me</button>` : ''}</li>`;
     const past = e => `<li class="past"><p>${escapeHtml(e.after || e.text)}</p><span class="dim">Day ${e.doneDay || e.day}.</span></li>`;
-    if (!open.length && !done.length) return '<p class="dim">Nothing yet but a cold campfire. I should look about me.</p>';
+    if (!open.length && !done.length) return '<p class="dim">Nothing yet, except an old campfire. I want to have a look around.</p>';
     return `<ul class="journal">${open.map(entry).join('')}</ul>${done.length ? `<h3>And since</h3><ul class="journal">${done.map(past).join('')}</ul>` : ''}`;
   },
 

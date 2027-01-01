@@ -218,9 +218,9 @@ export function cliffTarget(map, col) {
 const REGROW_TEXT = {
   forage: ['The bush has been picked clean.', 'Picked clean. It will grow back eventually...'],
   gather_grain: ['The grass has been stripped of seed.', 'Stripped of seed. It will grow back eventually...'],
-  gather_beans: ['The vines have been picked over.', 'Picked over. They will bear again eventually...'],
+  gather_beans: ['The vines have been picked over.', 'Picked over. They will grow back eventually...'],
   find_herb: ['The herbs here have been picked clean.', 'Picked clean. They will grow back eventually...'],
-  take_honey: ['The comb is empty.', 'Empty. The bees are at work on it...'],
+  take_honey: ['The honeycomb is empty.', 'Empty. The bees are still making more...'],
   fish: ['The fish have gone quiet.', 'The fish have gone quiet. They will come back eventually...'],
   gather_branch: ['Nothing is left lying here.', 'Nothing left. More will fall eventually...'],
   cut_reeds: ['The reeds are cut to the stubble.', 'Cut to the stubble. They will grow back eventually...'],

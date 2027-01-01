@@ -28,24 +28,24 @@ export function fireWords(turns) {
 export function fieldWords(map, state, col) {
   const f = col.feature;
   const soil = SOIL[Math.min(4, f.soil || 0)];
-  if (!f.crop) return `A bare field, ${soil}. It could be sown again.`;
+  if (!f.crop) return `An empty field with ${soil}. You can sow it again.`;
   const crop = CROP_KINDS[f.crop];
-  if (f.ripe) return `${crop.name}, ripe. About ${yieldOf(map, state, col)} of it.`;
-  return `${crop.name}, ${soil}. Ripe ${dueText(state, ripensAt(f))}, and about ${yieldOf(map, state, col)} of it${f.weededOn !== dayOf(state).day && (f.weeded || 0) < 2 ? ', more if it is weeded' : ''}.`;
+  if (f.ripe) return `${crop.name}, ready to pick. You'll get about ${yieldOf(map, state, col)}.`;
+  return `${crop.name}, in ${soil}. Ready ${dueText(state, ripensAt(f))}. You'll get about ${yieldOf(map, state, col)}${f.weededOn !== dayOf(state).day && (f.weeded || 0) < 2 ? ', or more if you weed it' : ''}.`;
 }
 
 export function structureWords(map, state, col) {
   const f = col.feature;
-  const hurt = f.hp < f.maxHp ? ` Knocked about: ${f.hp} of ${f.maxHp}.` : '';
+  const hurt = f.hp < f.maxHp ? ` Damaged: ${f.hp} of ${f.maxHp}.` : '';
   switch (f.item) {
     case 'campfire':
     case 'hearth':
     case 'brick_furnace': return `${itemName(f.item)}. ${f.cold ? 'Cold.' : fireWords(fuelLeft(state, col))}${hurt}`;
-    case 'coop': return `Coop. ${f.eggs ? `${f.eggs} egg${f.eggs > 1 ? 's' : ''}. ` : ''}${f.feed ? `Grain for ${f.feed} day${f.feed > 1 ? 's' : ''}.` : 'They want grain.'}${hurt}`;
+    case 'coop': return `Coop. ${f.eggs ? `${f.eggs} egg${f.eggs > 1 ? 's' : ''}. ` : ''}${f.feed ? `Grain for ${f.feed} day${f.feed > 1 ? 's' : ''}.` : 'The hens need grain.'}${hurt}`;
     case 'hive':
     case 'net_set': { const w = waitingIn(col); return `${itemName(f.item)}. ${w ? `${w.qty} ${itemName(w.id).toLowerCase()}.` : 'Nothing in it yet.'}${hurt}`; }
     case 'cart_set': { const n = f.stash.filter(Boolean).length; return `My cart. ${n ? `There ${n === 1 ? 'is one thing' : `are ${n} things`} in it.` : 'It\'s empty.'}${hurt}`; }
-    default: return `${itemName(f.item)}.${hurt || (f.stash ? ` ${f.stash.filter(Boolean).length} things put by.` : '')}`;
+    default: return `${itemName(f.item)}.${hurt || (f.stash ? ` ${f.stash.filter(Boolean).length} things inside.` : '')}`;
   }
 }
 
@@ -57,22 +57,22 @@ export function labelFor(g, col) {
   const n = fx.hover;
   if (n?.kind === 'snare') return 'My snare';
   if (n?.kind === 'cracked') return 'Cracked rock, ready to lift';
-  if (n?.kind === 'cache') return 'Dug here, and filled in again';
+  if (n?.kind === 'cache') return 'Someone dug here and filled it in';
   if (n?.kind === 'ore') return 'A vein of ore';
   const f = col.feature;
-  if (f?.type === 'village') return `${f.name}, ${kindOf(f).name.toLowerCase()}${isRaided(state, col.q, col.r) ? '. Smashed; open again tomorrow' : isTrusted(state, col.q, col.r) ? '' : '. Strangers'}`;
+  if (f?.type === 'village') return `${f.name}, ${kindOf(f).name.toLowerCase()}${isRaided(state, col.q, col.r) ? '. Raided, open again tomorrow' : isTrusted(state, col.q, col.r) ? '' : '. Strangers'}`;
   if (f?.type === 'camp') { const k = guardsAt(state, col); return `${f.name}${f.burned ? ', burned' : k ? `. ${k} on guard` : '. Nobody left'}`; }
   if (f?.type === 'place') return `${PLACES[f.place].name}${f.done ? '' : f.place === 'bear_cave' ? '. Something lives here' : ''}`;
   if (f?.type === 'field') return fieldWords(map, state, col);
   if (f?.type === 'structure' && f.item !== 'ladder') return structureWords(map, state, col);
-  if (f?.type === 'crossing') return 'Where their rafts come over';
+  if (f?.type === 'crossing') return 'Where the raiders land their rafts';
   if (g.hoverCliff) return `A cliff face, ${g.hoverCliff.face.h - g.hoverCliff.foot.h} high`;
   if (map.spawn && col.q === map.spawn.q && col.r === map.spawn.r && !f) return 'A cold campfire';
   return '';
 }
 
 /** A wild thing or a raider, a good look at it, for a tap on a phone. */
-export const toolWanted = (state, what) => `I would need ${what} for that.`;
+export const toolWanted = (state, what) => `You need ${what} for that.`;
 export const has = (state, id, n = 1) => countItem(state, id) >= n;
 export const nearWater = (map, c) => neighbors(c.q, c.r).some(n => map.get(n.q, n.r)?.terrain === 'river');
 export const iconOf = id => ITEMS[id]?.icon;

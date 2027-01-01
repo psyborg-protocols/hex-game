@@ -326,9 +326,9 @@ export class UI {
         ${stat(itemIcon('basket'), `${usedSlots(s)}/${capacity(s)}`, 'Pack slots')}
         ${stat(itemIcon('boots'), moveMax, 'Hexes walked in a turn')}
         ${stat(hudIcon('hand'), ACTIONS_PER_TURN, 'Things done in a turn')}
-        ${stat(itemIcon('sword'), `${weaponOf(s).dmg}<small>/${weaponOf(s).open}</small>`, `What a blow of yours does with ${weaponOf(s).id ? `the ${itemName(weaponOf(s).id).toLowerCase()}` : 'your fists'}, and on one who is open`)}
-        ${armourOf(s) ? stat(itemIcon('hide_armor'), `\u2212${armourOf(s)}`, 'Taken off every blow') : ''}
-        ${dishToday(s) ? stat(itemIcon('stew'), escapeHtml(dishToday(s).name), 'What you ate has set the day') : ''}
+        ${stat(itemIcon('sword'), `${weaponOf(s).dmg}<small>/${weaponOf(s).open}</small>`, `The damage you do with ${weaponOf(s).id ? `the ${itemName(weaponOf(s).id).toLowerCase()}` : 'your fists'}, and against an enemy who has just missed`)}
+        ${armourOf(s) ? stat(itemIcon('hide_armor'), `\u2212${armourOf(s)}`, 'Taken off every hit you take') : ''}
+        ${dishToday(s) ? stat(itemIcon('stew'), escapeHtml(dishToday(s).name), "Today's first dish") : ''}
         ${stat(hudIcon('moon'), moon.moon, `Moon ${moon.moon}, day ${moon.day} of ${MOON_DAYS}${phase ? `: ${phase}` : ''}`)}
       </div>
       <div class="skills">${SKILLS.map(skill => {
@@ -819,7 +819,7 @@ const TASKS = [
   ['crafting', 'Craft', 'C'],
   ['build', 'Build', 'B'],
   ['skills', 'Skills', 'K'],
-  ['journal', 'What I have seen', 'J'],
+  ['journal', "What I've seen", 'J'],
   ['menu', 'Game', 'Esc'],
 ];
 

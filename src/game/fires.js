@@ -88,7 +88,7 @@ export function feedFire(world, state, col) {
   const most = camp ? T.campfireTurns + 6 : T.hearthMost;
   const have = isFree(state) ? { log: 99, branch: 99 } : woodOf(state);
   let left = f.cold ? 0 : Math.max(0, f.fuelUntil - turn);
-  if (left + T.branchTurns > most) return { ok: false, message: 'It will take no more wood.' };
+  if (left + T.branchTurns > most) return { ok: false, message: "There's no room for any more wood on it." };
   if (have.log < 1 && have.branch < 1) return { ok: false, message: 'I need some wood...' };
   let added = 0;
   const put = (id, turns, atMost) => {
@@ -101,12 +101,12 @@ export function feedFire(world, state, col) {
     put('log', T.logTurns, 5);
     if (!added) put('branch', T.branchTurns, 8);
   }
-  if (!added) return { ok: false, message: 'It will take no more wood.' };
+  if (!added) return { ok: false, message: "There's no room for any more wood on it." };
   const wasCold = !!f.cold;
   f.cold = false;
   f.fuelUntil = turn + left;
   if (wasCold) recordBuilt(state, f.item, col.q, col.r);
-  return { ok: true, turns: added, column: col, message: wasCold ? 'It catches, and burns again.' : 'You put wood on the fire.' };
+  return { ok: true, turns: added, column: col, message: wasCold ? "It's burning again." : 'That should keep it going for a while.' };
 }
 
 // ------------------------------------------------------- cracking the rock

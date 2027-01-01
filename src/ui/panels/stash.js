@@ -19,13 +19,13 @@ export const stashPanel = {
   render(game, { col }) {
     const s = game.state;
     const put = col.feature.stash || [];
-    const helper = col.feature.item === 'house' ? '<p class="dim">Whoever lives here reaps, weeds and sows the fields nearby, and feeds the hens. They eat from this, so leave them something.</p>' : '';
+    const helper = col.feature.item === 'house' ? '<p class="dim">Your helper lives here. They work the fields nearby and feed the hens, and they eat from what\'s in here, so leave them some food.</p>' : '';
     const safe = col.feature.item === 'cart_set' ? 'Tap a stack to move it. The cart stays here until you come back for it. From the third night after a raid, thieves may go through a cart left in the open.'
       : 'Tap a stack to move it. You keep what is in here if you fall, but if raiders burn the building it is lost.';
     return `<p class="dim">${safe}</p>${helper}
       <div class="trade-cols">
         <div><h3>My pack <span class="dim">${usedSlots(s)}/${capacity(s)}</span></h3><div class="slots">${grid(s.inventory.slice(0, capacity(s)), 'pack')}</div></div>
-        <div><h3>Put by <span class="dim">${put.filter(Boolean).length}/${put.length}</span></h3><div class="slots">${grid(put, 'stash')}</div></div>
+        <div><h3>In here <span class="dim">${put.filter(Boolean).length}/${put.length}</span></h3><div class="slots">${grid(put, 'stash')}</div></div>
       </div>`;
   },
 
@@ -38,10 +38,10 @@ export const stashPanel = {
         const slot = s.inventory[+b.dataset.pack];
         if (!slot) return;
         const qty = Math.min(slot.qty, countItem(s, slot.id) - lentCount(s, slot.id));
-        if (qty <= 0) return game.ui.notify(`That was lent to me by ${lentBy(s, slot.id)}. It stays with me.`, 3600, 'bad');
+        if (qty <= 0) return game.ui.notify(`That belongs to ${lentBy(s, slot.id)}. You have to give it back, so keep it with you.`, 3600, 'bad');
         const { id } = slot;
         const moved = stashAdd(col, id, qty);
-        if (!moved) return game.ui.notify('There is no more room in here.', 3000, 'bad');
+        if (!moved) return game.ui.notify("There's no more room in here.", 3000, 'bad');
         slot.qty -= Math.min(moved, slot.qty);
         if (slot.qty <= 0) s.inventory[+b.dataset.pack] = null;
         return done();
@@ -55,7 +55,7 @@ export const stashPanel = {
         const got = addItem(s, slot.id, slot.qty);
         slot.qty -= got;
         if (slot.qty <= 0) put[i] = null;
-        if (!got) game.ui.notify('My pack is full.', 3000, 'bad');
+        if (!got) game.ui.notify('Your pack is full.', 3000, 'bad');
         done();
       });
     }

@@ -24,7 +24,7 @@ function fieldRow(game, check) {
   const can = new Set(cropsToSow(state));
   const buttons = crops.map(c => `<button data-crop="${c.id}" title="${escapeHtml(c.desc)}" ${check.ok && can.has(c.id) ? '' : 'disabled'}>${icon(ITEMS[c.item], 18)}</button>`).join('');
   const lines = crops.map(c => `<li>${icon(ITEMS[c.item], 14)} <b>${escapeHtml(c.name)}</b> <span class="dim">${c.days} days. ${escapeHtml(c.desc)}</span></li>`).join('');
-  const why = { ...check, reasons: [...check.reasons, ...(homes(state).length ? [] : ['A home. A field wants somebody near it.']), ...(can.size ? [] : ['Two of something to sow'])] };
+  const why = { ...check, reasons: [...check.reasons, ...(homes(state).length ? [] : ['A home within two hexes']), ...(can.size ? [] : ['Two of something to sow'])] };
   why.ok = check.ok && can.size > 0 && homes(state).length > 0;
   return recipeRow(game, RECIPES.field, why, { extra: `<span class="crop-pick">${buttons}</span>` })
     .replace(/<\/div>\s*$/, `<ul class="crops">${lines}</ul></div>`);
@@ -43,8 +43,8 @@ export const buildPanel = {
         .map(({ r, check }) => (r.id === 'field' ? fieldRow(game, check) : recipeRow(game, r, check, { action: 'site' }))).join('');
       return rows ? `<h3>${name}</h3><div class="recipes">${rows}</div>` : '';
     }).join('');
-    const tent = countItem(state, 'tent') ? `<div class="recipe ready"><div class="recipe-head">${icon(ITEMS.tent, 30)}<div><b>${itemName('tent')}</b><span class="desc">It is in my pack. Anywhere flat will do.</span></div><button data-pitch>Pitch it</button></div></div>` : '';
-    return `${tent}${groups || '<p class="dim">Nothing yet. Stone, wood and clay will give me ideas.</p>'}`;
+    const tent = countItem(state, 'tent') ? `<div class="recipe ready"><div class="recipe-head">${icon(ITEMS.tent, 30)}<div><b>${itemName('tent')}</b><span class="desc">It's in your pack. You can pitch it anywhere flat.</span></div><button data-pitch>Pitch it</button></div></div>` : '';
+    return `${tent}${groups || '<p class="dim">Nothing yet. Pick up some stone, wood and clay, and you\'ll see what you can build.</p>'}`;
   },
 
   bind(game, body) {

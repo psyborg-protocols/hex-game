@@ -1030,7 +1030,9 @@ export class Bot {
   }
   wearBest() {
     const { s } = this;
-    for (const [slot, order] of [['body', ['iron_mail', 'hide_armor']], ['feet', ['boots']], ['pack', ['cart', 'basket']], ['offhand', ['shield']]]) {
+    // It has ladders to climb and a river to cross, and no head for where it left things: a cart is no use to it.
+    if (countItem(s, 'cart') && !s.fight) this.sim.leaveCart();
+    for (const [slot, order] of [['body', ['iron_mail', 'hide_armor']], ['feet', ['boots']], ['pack', ['basket']], ['offhand', ['shield']]]) {
       const best = order.find(id => countItem(s, id));
       if (best && s.worn[slot] !== best) { const i = s.inventory.findIndex(x => x?.id === best); if (i >= 0) equipFromPack(s, i); }
     }

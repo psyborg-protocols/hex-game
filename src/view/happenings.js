@@ -20,9 +20,9 @@ import { answer } from '../game/journal.js';
 import { SAID } from '../../data/words.js';
 
 const BEDTIME = {
-  midnight: ['Midnight is close. If I do not sleep now, I will feel it all tomorrow.', ''],
-  small_hours: ['My eyes are heavy. Any later, and tomorrow is lost.', 'bad'],
-  pass_out: ['I can barely stand. I will drop where I am.', 'bad'],
+  midnight: ["It's nearly midnight. If I don't sleep now I'll be tired all day tomorrow.", ''],
+  small_hours: ["I can hardly keep my eyes open. If I stay up any longer I won't be good for anything tomorrow.", 'bad'],
+  pass_out: ["I can barely stand. I'm going to fall asleep right here.", 'bad'],
 };
 const THEIR_BEAT = 210;     // ms after you act that they do
 
@@ -53,15 +53,15 @@ export function happenings(g) {
         case 'turn': {
           if (e.changed?.length) rebuilt = true;
           if (quiet) break;
-          if (e.becameNight) say(state.stats.firesLit ? 'Night falls over the valley.' : 'Night falls over the valley. I want a fire.', { ms: 4600 });
+          if (e.becameNight) say(state.stats.firesLit ? 'Night falls over the valley.' : "Night falls over the valley, and I don't have a fire.", { ms: 4600 });
           else if (e.becameDawn) say('Dawn breaks across the valley.', { tone: 'good', ms: 4200 });
-          if (e.fatigued === 1) say(e.brokenSleep ? 'My sleep was broken, and I never went back to it. Tomorrow I will feel it.' : 'Midnight passes, and I am still awake. Tomorrow I will feel it.', { tone: 'bad', ms: 5600 });
-          else if (e.fatigued === 2) say('The small hours. Tomorrow I will be worn to the bone.', { tone: 'bad', ms: 5600 });
+          if (e.fatigued === 1) say(e.brokenSleep ? "I never got back to sleep after that. I'm going to be tired tomorrow." : "It's past midnight and I'm still up. I'm going to be tired tomorrow.", { tone: 'bad', ms: 5600 });
+          else if (e.fatigued === 2) say("I've been up most of the night. I'm going to be exhausted tomorrow.", { tone: 'bad', ms: 5600 });
           else if (e.warn && BEDTIME[e.warn]) say(BEDTIME[e.warn][0], { tone: BEDTIME[e.warn][1], ms: 5200 });
           break;
         }
         case 'passOut': g.passOut = true; break;
-        case 'exhausted': say('My legs are like stone. I need to eat, or stop.', { tone: 'bad', ms: 4600 }); break;
+        case 'exhausted': say('My legs are so heavy. I need to eat something, or stop for a while.', { tone: 'bad', ms: 4600 }); break;
 
         // --------------------------------------------- mind, and the land
         case 'mind':
@@ -78,12 +78,12 @@ export function happenings(g) {
         case 'art': rebuilt = true; break;
         case 'built': rebuilt = true; break;
         case 'levels': levels(e.skill, e.levels); break;
-        case 'shrine': levels('mind', e.levels); if (e.finds && !quiet) say('The shrine kept watch. There is more in the ground round it than I had seen.', { ms: 5200 }); break;
+        case 'shrine': levels('mind', e.levels); if (e.finds && !quiet) say('I noticed a few more things in the ground around the shrine this morning.', { ms: 5200 }); break;
 
         // ------------------------------------------------------ your things
-        case 'broke': later(wait, () => { say(e.left === 'head' ? 'The binding gives way. I still have the head, and the handle.' : e.left === 'handle' ? 'The head flies off, and I do not see where. I still have the handle.' : `The ${itemName(e.item).toLowerCase()} comes apart in my hands.`, { tone: 'bad', ms: 5200 }); chime('tick', 0.06); }); break;
-        case 'dulled': later(wait, () => say(countItem(state, 'stone') || countItem(state, 'whetstone') ? 'The knife has gone dull. I should put an edge on it.' : 'The knife has gone dull. Any stone would put the edge back.', { ms: 5200 })); break;
-        case 'stung': float(me, `\u2212${e.dmg} stung!`, 'bad'); say('No smoke, and they knew it. Next time, a fire first.', { ms: 5200 }); break;
+        case 'broke': later(wait, () => { say(e.left === 'head' ? "The cord came apart, but I've still got the head and the handle." : e.left === 'handle' ? "The head flew off and I can't find it. At least I've got the handle." : `The ${itemName(e.item).toLowerCase()} just came apart in my hands.`, { tone: 'bad', ms: 5200 }); chime('tick', 0.06); }); break;
+        case 'dulled': later(wait, () => say(countItem(state, 'stone') || countItem(state, 'whetstone') ? "My knife's gone blunt. I've got a stone I can sharpen it on." : "My knife's gone blunt. I need a stone to sharpen it on.", { ms: 5200 })); break;
+        case 'stung': float(me, `\u2212${e.dmg} stung!`, 'bad'); say("They stung me all over. Next time I'm lighting a fire first.", { ms: 5200 }); break;
         case 'loot': {
           const text = lootText(e);
           if (text) { float(me, `+ ${text}`, 'gain', 2200); chime(e.gold ? 'gold' : 'copper', 0.05); g.thinkOf((e.got || []).map(x => x.id)); }
@@ -93,7 +93,7 @@ export function happenings(g) {
         case 'tamed': chime('gold'); float(me, '+ Dog', 'gain', 2400); break;
         case 'taken': {
           const job = jobOf(g.sim.villageHere()?.feature);
-          say(`They take back the ${itemName(e.item).toLowerCase()} they lent. ${job ? milestoneLine(job, 'taken', { items: [e.item] }) : ''}`, { tone: 'bad', ms: 7000 });
+          say(`They've taken back the ${itemName(e.item).toLowerCase()} they lent me. ${job ? milestoneLine(job, 'taken', { items: [e.item] }) : ''}`, { tone: 'bad', ms: 7000 });
           break;
         }
         case 'errandLapsed': {
@@ -101,22 +101,22 @@ export function happenings(g) {
           say(`I let ${job ? `the ${job.master} of ` : ''}${e.errand.name} down. ${job ? milestoneLine(job, 'fired') : ''}`, { tone: 'bad', ms: 7000 });
           break;
         }
-        case 'hireLapsed': say(`Somebody came from ${e.hired.name} for the ${itemName(e.hired.id).toLowerCase()}. They will not hire to me for a while.`, { tone: 'bad', ms: 6600 }); break;
+        case 'hireLapsed': say(`Someone came from ${e.hired.name} to take the ${itemName(e.hired.id).toLowerCase()} back. They won't hire anything to me for a while.`, { tone: 'bad', ms: 6600 }); break;
         case 'feast': chime('gold'); say(`They all came. ${e.n} of them are staying for two days. They can come with me, or I can ask them to hold a place.`, { tone: 'good', ms: 9000 }); break;
         case 'signal': say(`${e.n === 1 ? 'One of the villagers' : `${e.n} villagers`} saw the smoke and came to help. They'll stay until this time tomorrow.`, { tone: 'good', ms: 7000 }); chime('village'); break;
         case 'place': placeDone(e); rebuilt = true; break;
         case 'ferried': movers.settle(); g.follow = true; player.leg = null; break;
 
         // ------------------------------------------------------- the farm
-        case 'crows': if (!quiet || e === events.find(x => x.type === 'crows')) say('Crows, in the field. They had some of it.', { tone: 'bad', ms: 4600 }); rebuilt = true; break;
-        case 'rooted': say('Something has been in the field, with a snout.', { tone: 'bad', ms: 5000 }); rebuilt = true; break;
-        case 'keptOff': say({ dogs: 'The dogs came for the hens, and thought better of it.', wild_dog: 'The dogs came for the hens, and thought better of it.', boar: 'A boar came for the field, and thought better of it.' }[e.kind] || 'Something came in the night, and thought better of it.', { tone: 'good', ms: 5000 }); break;
-        case 'handHungry': say('There was nothing in the house to give them for their dinner. They did no work today.', { tone: 'bad', ms: 5600 }); break;
-        case 'handBrought': say('They have been round the farm already. It is all in the house.', { tone: 'good', ms: 4600 }); rebuilt = true; break;
+        case 'crows': if (!quiet || e === events.find(x => x.type === 'crows')) say('Crows got into the field and ate some of it.', { tone: 'bad', ms: 4600 }); rebuilt = true; break;
+        case 'rooted': say("Something's been digging in the field. I think it was a boar.", { tone: 'bad', ms: 5000 }); rebuilt = true; break;
+        case 'keptOff': say({ dogs: 'Wild dogs came for the hens last night, but something scared them off.', wild_dog: 'Wild dogs came for the hens last night, but something scared them off.', boar: 'A boar came for the field last night, but something scared it off.' }[e.kind] || 'Something came sniffing around last night, but it got scared off.', { tone: 'good', ms: 5000 }); break;
+        case 'handHungry': say('There was no food in the house for my helper, so nothing got done on the farm today.', { tone: 'bad', ms: 5600 }); break;
+        case 'handBrought': say("My helper's already been around the farm. Everything's in the house.", { tone: 'good', ms: 4600 }); rebuilt = true; break;
 
         // -------------------------------------------------- the wild things
-        case 'howl': say('Dogs, somewhere in the dark. They will not come to a fire.', { tone: 'bad', ms: 5200 }); chime('raid', 0.05); break;
-        case 'bolted': if (!g.toldBolt) { g.toldBolt = 1; say('It saw me, and it is gone. Trees between us, next time.', { ms: 5000 }); } break;
+        case 'howl': say("I can hear dogs out there somewhere. They won't come near a fire.", { tone: 'bad', ms: 5200 }); chime('raid', 0.05); break;
+        case 'bolted': if (!g.toldBolt) { g.toldBolt = 1; say("It saw me and ran. I'll try to keep some trees between us next time.", { ms: 5000 }); } break;
         case 'moved': {
           const u = unitOf(e.id);
           if (!u || quiet) break;
@@ -173,7 +173,7 @@ export function happenings(g) {
         case 'call': { theirs = true; const u = unitOf(e.id); if (u) later(THEIR_BEAT, () => { float(overUnit(u), 'He calls', 'bad', 1600); chime('raid', 0.05); }); break; }
         case 'salve': later(260, () => { float(me, '+5 salve', 'heal', 1500); }); break;
         case 'fell': fell(e, later, wait); break;
-        case 'fightOver': later(320, () => { if (state.hp > 0 && !events.some(x => x.type === 'gotAway')) say(g.fought?.beasts ? 'It is quiet again.' : 'That is the last of them.', { tone: 'good', ms: 3800 }); }); break;
+        case 'fightOver': later(320, () => { if (state.hp > 0 && !events.some(x => x.type === 'gotAway')) say(g.fought?.beasts ? "It's quiet again." : "That's the last of them.", { tone: 'good', ms: 3800 }); }); break;
         case 'down': break;
         // Those who came to help, when it is not my fight.
         case 'clash': { const u = unitOf(e.id); if (u && !quiet) { u.hitAt = performance.now(); float(overUnit(u), `\u2212${e.dmg}`, u.faction === 'ally' ? 'bad' : 'blow', 900); } break; }
@@ -183,44 +183,44 @@ export function happenings(g) {
 
         // ---------------------------------------------------- moon and river
         case 'omen': {
-          const what = !e.target ? '' : e.target.kind === 'village' ? 'They are looking at a village.' : 'They are looking at what I built.';
+          const what = !e.target ? '' : e.target.kind === 'village' ? "I think they're going for one of the villages." : "I think they're coming for something I built.";
           game.ui.ping({ kind: 'raid', title: `Fires at ${e.from.name}` });
-          say(`${e.tower ? 'From the tower: fires at' : 'Smoke over'} ${e.from.name}. ${e.size === 1 ? 'One' : e.size} of them, by the look of it. ${what}`, { tone: 'bad', ms: 9000 });
+          say(`${e.tower ? 'From the tower I can see fires at' : "There's smoke over"} ${e.from.name}. It looks like ${e.size === 1 ? 'just one' : e.size} of them. ${what}`, { tone: 'bad', ms: 9000 });
           game.ui.nudge('journal');
           break;
         }
         case 'prowl':
-          say(e.first ? 'Footprints, and they are not mine. Somebody has come over the river ahead of the raid. I would sooner sleep behind a door tonight.'
-            : e.night >= 4 ? 'Two lights, on my side of the river. They are getting bolder. Tonight I want a door.' : 'A light, on my side of the river, and it moves. There are thieves about tonight.', { tone: 'bad', ms: 8000 });
+          say(e.first ? "There are footprints here, and they aren't mine. Someone's come over the river ahead of the raid. I'd feel a lot better sleeping behind a door tonight."
+            : e.night >= 4 ? "I can see two lights on my side of the river now. They're getting bolder. I really don't want to sleep outside tonight." : "There's a light moving around on my side of the river. I think there are thieves about tonight.", { tone: 'bad', ms: 8000 });
           break;
-        case 'chill': say(e.high ? 'The wind has nothing to stop it up here. A night in the open would go right through me. I want a fire, or lower ground.' : 'The cold comes up out of the ground on this side of the river. I would want a fire tonight.', { tone: 'bad', ms: 8000 }); break;
-        case 'robbed': chime('copper', 0.05); game.ui.nudge('journal'); g.think('robbed', 'Tracks, going down to the river. I know whose camp has my things. A clearer head would have woken.', 9000); break;
-        case 'cartRobbed': chime('copper', 0.05); game.ui.nudge('journal'); say(`Somebody's been through the cart. There's ${lootWords(e)} missing, and the tracks go down to the river.`, { tone: 'bad', ms: 8000 }); break;
-        case 'letGo': later(160, () => { float(over(e.q, e.r), 'drops it, and runs', 'gain', 2200); }); break;
+        case 'chill': say(e.high ? "It's so windy up here. I'd freeze if I slept out in the open. I need a fire, or I need to get lower down." : "It gets colder on this side of the river. I'll want a fire tonight.", { tone: 'bad', ms: 8000 }); break;
+        case 'robbed': chime('copper', 0.05); game.ui.nudge('journal'); g.think('robbed', "The tracks go down to the river, so I know whose camp my things are in. I think I'd have woken up if my head were clearer.", 9000); break;
+        case 'cartRobbed': chime('copper', 0.05); game.ui.nudge('journal'); say(`Someone's been through the cart. They took ${lootWords(e)}, and the tracks go down to the river.`, { tone: 'bad', ms: 8000 }); break;
+        case 'letGo': later(160, () => { float(over(e.q, e.r), 'drops it and runs', 'gain', 2200); }); break;
         case 'gotAway':
-          if (e.loot?.gold || e.loot?.items?.length) { later(200, () => say(`He is away into the dark with ${lootWords(e.loot)}. I know whose camp that is.`, { tone: 'bad', ms: 7000 })); game.ui.nudge('journal'); }
-          else if (!quiet) later(200, () => say('He is away into the dark, with nothing.', { tone: 'good', ms: 4600 }));
+          if (e.loot?.gold || e.loot?.items?.length) { later(200, () => say(`He got away with ${lootWords(e.loot)}, but I know which camp he came from.`, { tone: 'bad', ms: 7000 })); game.ui.nudge('journal'); }
+          else if (!quiet) later(200, () => say('He ran off, and he got nothing.', { tone: 'good', ms: 4600 }));
           break;
-        case 'recovered': say(`Mine, in among the rest of it: ${lootWords(e)}.`, { tone: 'good', ms: 7000 }); break;
-        case 'raid': chime('raid'); say(`They are over the river. ${e.size} of them.`, { tone: 'bad', ms: 6000 }); break;
+        case 'recovered': say(`I found my things in there: ${lootWords(e)}.`, { tone: 'good', ms: 7000 }); break;
+        case 'raid': chime('raid'); say(`They're across the river, ${e.size === 1 ? 'just the one' : `${e.size} of them`}.`, { tone: 'bad', ms: 6000 }); break;
         case 'held':
         case 'dawn': {
-          const felled = e.felled ? ` ${e.felled} of them will not be going home.` : '';
-          game.ui.ping({ kind: e.lost ? 'raid' : 'victory', title: e.lost ? 'They have gone, and it cost me' : `They have gone, with nothing.${felled}` });
-          if (e.lost) say(`They have gone.${felled} What they burned, I can build again.`, { tone: 'bad', ms: 7000 });
+          const felled = e.felled ? ` ${e.felled} of them didn't make it home.` : '';
+          game.ui.ping({ kind: e.lost ? 'raid' : 'victory', title: e.lost ? "They've gone, but they did some damage" : `They've gone, and they got nothing.${felled}` });
+          if (e.lost) say(`They've gone.${felled} I can build what they burned again.`, { tone: 'bad', ms: 7000 });
           break;
         }
         case 'destroyed': {
           rebuilt = true;
           const mine = `The ${itemName(e.item).toLowerCase()} is down`;
-          say(e.by === 'dogs' ? 'The dogs got into the coop. There is nothing left but feathers.' : `${mine}${e.loot?.length ? ', and what was in it is on their backs' : ''}.`, { tone: 'bad', ms: 6000 });
+          say(e.by === 'dogs' ? 'The dogs got into the coop, and all the hens are gone.' : `${mine}${e.loot?.length ? ", and they've taken everything that was in it" : ''}.`, { tone: 'bad', ms: 6000 });
           break;
         }
         case 'ransack': g.shaken.set(`${e.q},${e.r}`, performance.now()); break;
-        case 'villageRaided': say(`${e.name} has been raided. It will be a day before they open again.`, { tone: 'bad', ms: 6000 }); break;
+        case 'villageRaided': say(`${e.name} has been raided. They'll be closed for a day.`, { tone: 'bad', ms: 6000 }); break;
         case 'fireOut': rebuilt = true; if (!quiet) say(e.camp ? 'The campfire has burned down to ashes.' : 'The hearth has gone cold.', { ms: 4600 }); break;
-        case 'cracked': rebuilt = true; say(e.ore ? 'The rock has split in the night. There is iron in the crack.' : 'The rock has split in the night. The stone will lift straight out.', { tone: 'good', ms: 6000 }); break;
-        case 'smokedOut': say('The smoke has reached the cave, and something is coming out of it.', { tone: 'good', ms: 5600 }); break;
+        case 'cracked': rebuilt = true; say(e.ore ? "The rock split in the night, and there's iron in it." : 'The rock split in the night. I can just lift the stone out.', { tone: 'good', ms: 6000 }); break;
+        case 'smokedOut': say("The smoke's got into the cave, and something's coming out.", { tone: 'good', ms: 5600 }); break;
         case 'campBurned': rebuilt = true; chime('gold'); float(me, `+${e.gold} gold`, 'gain', 2400); say(`${e.name} burns.`, { tone: 'good', ms: 6400 }); break;
         case 'won': g.won = true; break;
         case 'fellDown': g.down = e; break;
@@ -251,11 +251,11 @@ export function happenings(g) {
     // On a second look, only what you had not seen.
     const ids = found.first ? found.resources : (found.fresh || []).map(f => f.id || f);
     const finds = (ids || []).map(id => FIND_WORDS[id]).filter(Boolean);
-    if (finds.length) say(`${found.first ? '' : 'I missed this, the first time. '}${finds.join(' ')}`, { ms: 4600 });
-    if (found.oreSign) say('The rock is rusty round here. There is iron somewhere close.', { ms: 5200 });
+    if (finds.length) say(`${found.first ? '' : 'I missed this the first time. '}${finds.join(' ')}`, { ms: 4600 });
+    if (found.oreSign) say("The rock's a rusty colour around here. There must be iron close by.", { ms: 5200 });
     const n = found.revealed?.length || 0;
-    if (n >= 6) { state.thoughts.high_ground = 1; g.think('vista', 'From up here the land opens out below me.'); }
-    if (found.tier > 0 && found.first) { if (!g.think('sit', 'A beautiful place. I could sit here a while, and let my thoughts settle. (Tap yourself to sit.)')) say('This looks like a good place to sit down.', { ms: 4600 }); }
+    if (n >= 6) { state.thoughts.high_ground = 1; g.think('vista', 'I can see such a long way from up here.'); }
+    if (found.tier > 0 && found.first) { if (!g.think('sit', "It's beautiful here. I could sit down and think for a while. (Tap yourself to sit.)")) say('This looks like a good place to sit down.', { ms: 4600 }); }
     for (const m of e.moments || []) game.ui.ping(m);
     levels('mind', e.levels);
   }
@@ -279,7 +279,7 @@ export function happenings(g) {
       const what = e.loot && (e.loot.gold || e.loot.items.length) ? 'dropped what it had' : '';
       if (what && u.faction === 'raider') float(over(u.q, u.r), what, 'dim', 1600);
       if (u.kind === 'warlord') { game.ui.ping({ kind: 'victory', title: 'The Warlord is down' }); answer(state, 'warlord', 'He is down.'); }
-      else if (e.by === 'tower') say(`The watchtower felled a ${u.kind}.`, { tone: 'good', ms: 4200 });
+      else if (e.by === 'tower') say(`The watchtower got a ${u.kind}.`, { tone: 'good', ms: 4200 });
     });
   }
 

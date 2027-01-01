@@ -32,44 +32,44 @@ const lv = levelOf;
 /** [id, when, what]. `w` is { state, map, player, near(n, test) }. */
 const THOUGHTS = [
   // --- the first evening
-  ['ready_to_light', w => !lit(w.state) && has(w.state, 'branch') && has(w.state, 'flint'), 'Wood, and a flint. I could get that old campfire going again...'],
-  ['cold_campfire', w => !lit(w.state) && w.nearCamp(2) && !has(w.state, 'branch'), 'A dead campfire. A dry branch and a flint, and it would burn...'],
+  ['ready_to_light', w => !lit(w.state) && has(w.state, 'branch') && has(w.state, 'flint'), "I've got some wood and a flint. I could get that old campfire going again..."],
+  ['cold_campfire', w => !lit(w.state) && w.nearCamp(2) && !has(w.state, 'branch'), "There's an old campfire here. I could light it again if I had a dry branch and a flint..."],
   ['need_flint', w => !lit(w.state) && has(w.state, 'branch') && !has(w.state, 'flint'), 'If only I had a flint, I could start a fire...'],
   ['need_branch', w => !lit(w.state) && has(w.state, 'flint') && !has(w.state, 'branch'), 'If only I had some wood, I could start a fire with this...'],
-  ['dusk', w => w.day.day === 1 && w.day.turnInDay >= DAY_TURNS - 3 && !w.day.isNight, 'The light is going. I want to be beside a fire before dark.'],
-  ['fire_anywhere', w => lit(w.state) && has(w.state, 'branch', 3) && has(w.state, 'flint') && !w.fireNear(3), 'Three branches and a flint. I can have a fire anywhere I like.'],
-  ['roast', w => lit(w.state) && (has(w.state, 'meat') || has(w.state, 'fish')) && w.fireNear(1), 'Raw, it will do. Roasted, it would do twice as much.'],
+  ['dusk', w => w.day.day === 1 && w.day.turnInDay >= DAY_TURNS - 3 && !w.day.isNight, "It'll be dark soon, and I don't want to be out here without a fire."],
+  ['fire_anywhere', w => lit(w.state) && has(w.state, 'branch', 3) && has(w.state, 'flint') && !w.fireNear(3), "I've got three branches and a flint, so I can make a fire wherever I like."],
+  ['roast', w => lit(w.state) && (has(w.state, 'meat') || has(w.state, 'fish')) && w.fireNear(1), "I could eat this raw, but I'd get twice as much out of it if I roasted it."],
 
   // --- the first tool, and the thing it opens
-  ['insight', w => insightsFree(w.state) > 0, 'Something has come clear, sitting out here. I think I could work out how to make a tool.'],
-  ['cord_first', w => has(w.state, 'reed', 2) && !has(w.state, 'cord'), 'Reeds. Twisted, they would make a cord, and most things begin with cord...'],
-  ['axe_parts', w => w.state.ways?.axe && !hasSeenItem(w.state, 'stone_axe') && has(w.state, 'stone') && has(w.state, 'cord') && has(w.state, 'branch'), 'Stone, branch, cord. That is an axe, if my hands are up to it.'],
-  ['planks', w => has(w.state, 'log', 2) && lv(w.state, 'woodcrafting') >= 2 && !hasSeenItem(w.state, 'plank'), 'Split along the grain, these logs would make planks.'],
-  ['tent', w => has(w.state, 'hide', 2) && !homes(w.state).length, 'Hides. Stitched together over a few branches, that is a roof...'],
-  ['no_home', w => w.day.day >= 3 && !homes(w.state).length && isNight(w.state), 'Another night on the ground. I should have a roof. Anything with a roof.'],
+  ['insight', w => insightsFree(w.state) > 0, "I've been thinking about it while I sat here, and I'm pretty sure I can work out how to make a tool."],
+  ['cord_first', w => has(w.state, 'reed', 2) && !has(w.state, 'cord'), "If I twist these reeds together I'll have some cord. I need cord for almost everything..."],
+  ['axe_parts', w => w.state.ways?.axe && !hasSeenItem(w.state, 'stone_axe') && has(w.state, 'stone') && has(w.state, 'cord') && has(w.state, 'branch'), "I've got a stone, a branch and some cord. I think that's all I need for an axe."],
+  ['planks', w => has(w.state, 'log', 2) && lv(w.state, 'woodcrafting') >= 2 && !hasSeenItem(w.state, 'plank'), 'I think I know how to split these logs into planks now.'],
+  ['tent', w => has(w.state, 'hide', 2) && !homes(w.state).length, "If I sew these hides together and hang them over some branches, I'll have a tent..."],
+  ['no_home', w => w.day.day >= 3 && !homes(w.state).length && isNight(w.state), "I'm sleeping on the ground again. I really want a roof over my head."],
 
   // --- home, and what gathers round it
-  ['sow', w => homes(w.state).length > 0 && lv(w.state, 'homesteading') >= 1 && !hasBuilt(w.state, 'field') && cropsToSow(w.state).length > 0, 'I have seed, and I have a home. The ground beside it wants turning.'],
-  ['weeds', w => w.near(2, c => c.feature?.type === 'field' && c.feature.crop && !c.feature.ripe), 'A field looked after gives more than one left alone.'],
-  ['hens', w => has(w.state, 'hen') && !hasBuilt(w.state, 'coop'), 'They will want a coop, and a fire or a dog between them and the night.'],
+  ['sow', w => homes(w.state).length > 0 && lv(w.state, 'homesteading') >= 1 && !hasBuilt(w.state, 'field') && cropsToSow(w.state).length > 0, "I've got seeds now, and a home to plant them next to. I could dig a field."],
+  ['weeds', w => w.near(2, c => c.feature?.type === 'field' && c.feature.crop && !c.feature.ripe), "I'll get more out of that field if I keep the weeds down."],
+  ['hens', w => has(w.state, 'hen') && !hasBuilt(w.state, 'coop'), "I have to build them a coop, and I don't want wild dogs getting in. A fire close by would keep them off."],
   ['swarm_wait', w => has(w.state, 'skep_empty') && !beesHome(w.state) && nestHere(w.map, w.state, w.player), "Half the bees are out looking for flowers. If I wait until evening, they'll all be at home."],
   ['swarm_smoke', w => has(w.state, 'skep_empty') && beesHome(w.state) && nestHere(w.map, w.state, w.player) && !w.fireNear(1), "They're all in there now. I want a campfire going right beside them before I try anything."],
-  ['bees', w => (has(w.state, 'skep') || has(w.state, 'wild_skep')) && !hasBuilt(w.state, 'hive'), 'I should set this down among flowers. Or beside a field.'],
-  ['bricks', w => has(w.state, 'brick', 4) && !hasBuilt(w.state, 'hearth') && !hasBuilt(w.state, 'brick_furnace'), 'Bricks enough for a hearth. A fire that is there in the morning.'],
-  ['iron', w => has(w.state, 'ore') && !hasBuilt(w.state, 'stone_furnace') && !hasBuilt(w.state, 'brick_furnace'), 'Iron, asleep in a rock. It would take more fire than I have ever made.'],
-  ['tongs', w => has(w.state, 'ingot') && !has(w.state, 'iron_tongs') && !has(w.state, 'wood_tongs'), 'It takes tongs to make tongs. Green wood might stand it, for a heat or two.'],
+  ['bees', w => (has(w.state, 'skep') || has(w.state, 'wild_skep')) && !hasBuilt(w.state, 'hive'), 'I want to put these down somewhere with flowers, or right next to a field.'],
+  ['bricks', w => has(w.state, 'brick', 4) && !hasBuilt(w.state, 'hearth') && !hasBuilt(w.state, 'brick_furnace'), "I've got enough bricks for a hearth. Then I wouldn't have to light a new fire every night."],
+  ['iron', w => has(w.state, 'ore') && !hasBuilt(w.state, 'stone_furnace') && !hasBuilt(w.state, 'brick_furnace'), "There's iron in this rock, but I'd need a much hotter fire than I've ever made to get it out."],
+  ['tongs', w => has(w.state, 'ingot') && !has(w.state, 'iron_tongs') && !has(w.state, 'wood_tongs'), "I need tongs to make iron tongs, which isn't very helpful. Maybe I could make some out of green wood to start with."],
 
   // --- high ground, and the river
   ['look_up', w => w.here && w.here.h <= 1 && Object.keys(w.state.mind.explored).length >= 6, 'If I could get higher, I could see all around.'],
   ['look_up_2', w => w.here && w.here.h <= 2 && Object.keys(w.state.mind.explored).length >= 14 && !w.state.thoughts.high_ground, 'I should find some high ground, and get a look at the land.'],
-  ['ladder_ready', w => has(w.state, 'plank', 4) && lv(w.state, 'woodcrafting') >= 3 && !hasBuilt(w.state, 'ladder'), 'I could make a ladder. There were places I could not get up to...'],
-  ['river', w => w.here && w.near(1, c => c.terrain === 'river') && w.day.day >= 2, 'The river. Too deep to wade, and somebody keeps fires on the other side.'],
-  ['boat_ready', w => has(w.state, 'boat') && !w.state.stats.crossed, 'It floats. There is nothing keeping me on this side but sense.'],
+  ['ladder_ready', w => has(w.state, 'plank', 4) && lv(w.state, 'woodcrafting') >= 3 && !hasBuilt(w.state, 'ladder'), "I can make a ladder now. There were a few places I couldn't get up to before..."],
+  ['river', w => w.here && w.near(1, c => c.terrain === 'river') && w.day.day >= 2, 'The river is too deep to wade, and there are people with fires on the other side.'],
+  ['boat_ready', w => has(w.state, 'boat') && !w.state.stats.crossed, 'It floats. I could cross the river in this, if I can get up the nerve.'],
 
   // --- wear and tear
-  ['hungry', w => w.state.energy <= maxEnergy(w.state) * 0.35 && foodValue(w.state) === 0, 'I am hungry, and there is nothing in my pack. Berries, if I look for them.'],
-  ['hurt', w => w.state.hp <= 4 && !w.state.fight, 'That hurts. A while beside a fire would do me good.'],
-  ['pack_full', w => usedSlots(w.state) >= capacity(w.state) - 1 && !w.state.worn.pack, 'My pack is nearly full. A basket of woven reeds would carry more.'],
+  ['hungry', w => w.state.energy <= maxEnergy(w.state) * 0.35 && foodValue(w.state) === 0, "I'm hungry, and I've got nothing left to eat. There have to be some berries around here."],
+  ['hurt', w => w.state.hp <= 4 && !w.state.fight, 'That really hurts. I need to go and sit by a fire for a while.'],
+  ['pack_full', w => usedSlots(w.state) >= capacity(w.state) - 1 && !w.state.worn.pack, "My pack's almost full. I could carry more if I wove a basket out of reeds."],
 ];
 
 /**
@@ -133,26 +133,26 @@ export function unreachable(state, map, player, col) {
     return { text: has(state, 'boat') && !findPath(map, player, col, {}) ? "The cart won't fit in the boat. I'd have to leave it on the bank and come back for it." : "I can't get the cart up a ladder. I'd have to leave it at the bottom and come back for it.", cart: true };
   }
   if (col && isWater(col.terrain)) {
-    return { note: 'river', text: has(state, 'plank', 4) ? 'Too deep to wade. With enough planks I could lay a bridge where it narrows.' : 'Too deep to wade. A boat would carry me over. Or a friend with one.' };
+    return { note: 'river', text: has(state, 'plank', 4) ? "It's too deep to wade. If I had enough planks I could build a bridge where it gets narrow." : "It's too deep to wade. I need a boat, or a friend with a boat." };
   }
   const drop = col ? col.h - map.surfaceAt(player.q, player.r) : 0;
-  if (drop <= 1) return { note: 'river', text: 'I see no way there on foot. The river, or a cliff, is in between.' };
+  if (drop <= 1) return { note: 'river', text: "I can't walk there. There's a river or a cliff in the way." };
   const l = lv(state, 'woodcrafting');
   if (l >= 3) return { note: 'heights', text: 'Too high to climb. Standing at its foot, I could raise a ladder against it.' };
-  if (hasSeenItem(state, 'plank')) return { note: 'heights', text: 'Too high to climb. I have the planks for a ladder, but not yet the hands to make one that would hold me.' };
-  return { note: 'heights', text: 'Too high to climb. A ladder would do it, one day.' };
+  if (hasSeenItem(state, 'plank')) return { note: 'heights', text: "It's too high to climb. I've got planks, but I don't know how to make a ladder that would hold me yet." };
+  return { note: 'heights', text: "It's too high to climb. I need a ladder." };
 }
 
 /** What finding a thing looks like, as you would see it. */
 export const FIND_WORDS = {
   forage: 'There\u2019s a berry bush here.',
   gather_grain: 'Wild grain grows here.',
-  gather_beans: 'Wild beans, climbing up whatever they can.',
+  gather_beans: 'There are wild beans growing here.',
   find_herb: 'Herbs grow here.',
   gather_flint: 'There\u2019s flint on the ground here.',
   dig_clay: 'The bank here is good clay.',
   fish: 'Fish are rising here.',
-  take_honey: 'Bees, going in and out of a hollow tree.',
-  take_log: 'A fallen trunk, still sound. No axe needed for that.',
-  open_cache: 'The ground has been dug here, and filled in again.',
+  take_honey: 'There are bees living in that hollow tree.',
+  take_log: "There's a fallen tree here. I don't even need an axe for it.",
+  open_cache: "Someone's dug a hole here and filled it in again.",
 };

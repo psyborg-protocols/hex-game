@@ -9,29 +9,29 @@ import { JOB_XP_PER_SHIFT } from '../../../data/game_data.js';
 import { escapeHtml } from '../ui.js';
 
 export const VILLAGE_HINTS = [
-  'An axe will bring a tree down. Bare hands will only shake a branch loose.',
-  'Your first axe will break. So will your second. Mine did.',
-  'You can be shown a thing in an afternoon. Work it out for yourself and it takes a month, and then you make a better one than the man who would have shown you.',
-  'Reeds grow where the shore is low. Twist them into cord, and half the work of the valley is open to you.',
-  'Look at the same ground twice. You will not see the same things.',
-  'Raw meat fills a belly for an hour. Cook it, and it does till evening.',
-  'Eat bread in the morning if you mean to walk, cake if you mean to work, and stew if you mean trouble.',
-  'Do not chase a rabbit. Set a snare of cord where it runs, and come back after dinner.',
-  'Deer will let you come close, if there are trees round you when they look up.',
-  'Grain tires the ground. Beans put it right again. My grandmother said it better.',
-  'Put your field beside water, and your bees beside your field.',
-  'Boar will come a long way for a pumpkin.',
-  'A fire laid against bare rock will crack it by morning. You want to know what you are about, though.',
-  'No one lifts hot iron by hand. Green wood stands it for a heat or two, if you know your wood and your fire.',
-  'There is an old mine somewhere about, with the props gone. Good iron in it, they used to say.',
-  'When smoke rises over the far bank, trouble is coming. Whatever is lit at night, they see first.',
-  'Never stand where they are swinging. It sounds simple, said indoors.',
-  'Hit them from above. A step up is worth a better axe.',
-  'A brute is slow. Let him swing, and then it is your turn.',
-  'Dogs will not come beside a fire. Nor will a boar.',
-  'Hens? You will not find those anywhere but with the farmers. They do not like to say why.',
-  'When a place takes your breath away, sit a while. Nothing clears the mind like it.',
-  'Make a smoke near one of their camps, and those of us who know you will come.',
+  "You won't get a tree down without an axe. You can shake one, I suppose, and get a branch.",
+  'Your first axe is going to break, and probably the second one too. Mine did.',
+  'We can show you how to make one in an afternoon. My cousin worked it out all by himself, and it took him ages, but his are better than ours now.',
+  "If you're after reeds, try where the shore's low. You can twist them into cord, and you're going to need a lot of cord.",
+  "Go back and look at a place again in a week or two. I'm always finding things I walked straight past.",
+  "Please tell me you're not eating that meat raw. You'd get twice as much out of it if you cooked it.",
+  "I have bread in the morning if I'm walking anywhere. Cake's better if there's a lot of work to do, and if I thought there'd be a fight I'd want stew.",
+  "You'll never catch a rabbit by running after it. Put a snare where you've seen one and go and have your dinner.",
+  "You can get right up close to a deer if there are trees around you. They don't see you until you're nearly on top of them.",
+  "We always grow beans after grain. I couldn't tell you why it works, but the next grain's terrible if we don't.",
+  "My best field's the one by the water. I've got bees next to it, too, and I think they help.",
+  'Boar love pumpkins. I lost nine in one night once.',
+  "You can light a fire right up against a rock and it'll crack by morning. You do have to know what you're doing, though.",
+  "Don't ever pick up hot iron with your hands. You can make tongs out of green wood if you have to, but they won't last.",
+  "There's an old mine around here somewhere. My grandfather said there was still plenty of iron in it when the roof came down.",
+  "If you see smoke over the far bank, they're coming. They always go for whatever's lit up at night.",
+  "I got hit because I just stood there. Watch where they're going to swing, and make sure you're not there.",
+  'Get up on something if you have to fight them. It makes a huge difference.',
+  'The big ones are slow. I always let them swing first, and then I hit them.',
+  'Sleep next to a fire and the dogs will leave you alone. So will the boar.',
+  "If you want hens you'll have to ask the farmers. Nobody else has any, and they won't tell us why.",
+  "There's a spot up the hill where I go and sit when I can't think straight. You must have found one of your own by now.",
+  "If you're ever over by one of their camps, light a fire. We'll see the smoke, and some of us will come and help.",
 ];
 
 /** The village's job: what it pays, your rank, and whether you can start now. */
@@ -117,7 +117,7 @@ export function servicesBlock(game, col) {
   const row = (icon, text, button) => rows.push(`<div class="service">${icon}<span>${text}</span>${button}</div>`);
   const learn = lessonOffer(state, col);
   if (learn) {
-    row(thing(learn.way.makes), `Be shown ${escapeHtml(learn.way.name)}. <span class="dim">A shown tool never fails in the making, but never gets as good as one you worked out.</span>`,
+    row(thing(learn.way.makes), `Learn how to make ${escapeHtml(learn.way.name)}. <span class="dim">It never breaks while you make it, but it never gets as good as one you worked out for yourself.</span>`,
       `<button type="button" class="retro-btn" data-lesson ${learn.ok ? '' : 'disabled'}>Learn ${coin(learn.price)}</button>`);
   }
   for (const h of hireOffers(state, col)) {
@@ -130,12 +130,12 @@ export function servicesBlock(game, col) {
       '<button type="button" class="retro-btn" data-give-back>Give it back</button>');
   }
   const heal = healOffer(state, col);
-  if (heal) row('<img class="px" src="icons/hud/heart.svg" alt="">', 'They could see to those cuts.', `<button type="button" class="retro-btn" data-heal ${heal.ok ? '' : 'disabled'}>Be bandaged ${coin(heal.price)}</button>`);
+  if (heal) row('<img class="px" src="icons/hud/heart.svg" alt="">', 'They can clean those cuts up for you.', `<button type="button" class="retro-btn" data-heal ${heal.ok ? '' : 'disabled'}>Be bandaged ${coin(heal.price)}</button>`);
   const ferry = sim.ferry();
-  if (ferry && !ferry.back) row(thing('boat'), 'They will pole you over the river, and watch for you to come back.', `<button type="button" class="retro-btn" data-ferry ${state.gold >= ferry.price || isFree(state) ? '' : 'disabled'}>Cross ${coin(isFree(state) ? 0 : ferry.price)}</button>`);
+  if (ferry && !ferry.back) row(thing('boat'), "They'll take you across the river, and come back for you when you signal.", `<button type="button" class="retro-btn" data-ferry ${state.gold >= ferry.price || isFree(state) ? '' : 'disabled'}>Cross ${coin(isFree(state) ? 0 : ferry.price)}</button>`);
   const use = kind.amenities.map(id => itemName(id).toLowerCase());
   const words = use.length > 1 ? `${use.slice(0, -1).join(', ')} and ${use.at(-1)}` : use[0];
-  rows.push(`<p class="dim card-note">Their ${escapeHtml(words)} ${use.length > 1 ? 'are' : 'is'} yours to use while you stand here${kind.fee ? `, for ${kind.fee} coin a heat` : ''}. Open Craft.</p>`);
+  rows.push(`<p class="dim card-note">You can use their ${escapeHtml(words)} while you're standing here${kind.fee ? `, for ${kind.fee} coin each time` : ''}. Open Craft.</p>`);
   return `<div class="services">${rows.join('')}</div>`;
 }
 export function bindServices(game, el, col) {

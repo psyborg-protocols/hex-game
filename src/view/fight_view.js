@@ -138,8 +138,8 @@ export function drawForecast(ctx, cam, g) {
 // --------------------------------------------------------------- the bar
 
 const WEAPON_WORDS = {
-  bone_knife: 'Kills what is open', stone_axe: 'Hits hard. May break', stone_hammer: 'Staggers', iron_hammer: 'Staggers, hard', iron_axe: 'Hits hardest',
-  pickaxe: 'Through armour', staff: 'Pushes', spear: 'Reaches two', bow: 'From two to four', yew_bow: 'From two to six', sword: 'Answers a blow you guard',
+  bone_knife: 'Deadly right after a miss', stone_axe: 'Hits hard, but it can break', stone_hammer: 'Staggers them', iron_hammer: 'Staggers them, and hits hard', iron_axe: 'Hits hardest',
+  pickaxe: 'Goes through armour', staff: 'Pushes them back', spear: 'Reaches 2 hexes', bow: 'Shoots 2 to 4 hexes', yew_bow: 'Shoots 2 to 6 hexes', sword: 'Hits back when you guard',
 };
 
 /** The row along the bottom in a fight: your weapons, then what you can do that is not a tap on the ground. */
@@ -149,17 +149,17 @@ export function fightBar(sim, options, aim) {
   const hand = weaponOf(state);
   const all = weaponsCarried(state);
   if (all.length > 1 || (all.length && !hand.id)) {
-    for (const id of all) out.push({ id: `w:${id}`, group: 'weapon', weapon: id, icon: ITEMS[id].icon, title: `${itemName(id)}. ${id === KNIFE && isDull(state) ? 'Dull. It wants a stone' : WEAPON_WORDS[id] || ''}`, dull: id === KNIFE && isDull(state), label: itemName(id), on: id === hand.id });
+    for (const id of all) out.push({ id: `w:${id}`, group: 'weapon', weapon: id, icon: ITEMS[id].icon, title: `${itemName(id)}. ${id === KNIFE && isDull(state) ? 'Blunt. Sharpen it with a stone' : WEAPON_WORDS[id] || ''}`, dull: id === KNIFE && isDull(state), label: itemName(id), on: id === hand.id });
   }
   const guard = options.find(o => o.do === 'guard');
   const wait = options.find(o => o.do === 'wait');
   const risk = o => (o?.risk < 0 ? '?' : o?.risk ? `\u2212${o.risk}` : '');
-  out.push({ id: 'guard', act: 'guard', icon: 'icons/shield.svg', label: 'Guard', risk: risk(guard), title: 'Brace: a blow lands one softer. Behind a shield, the first does not land at all.' });
+  out.push({ id: 'guard', act: 'guard', icon: 'icons/shield.svg', label: 'Guard', risk: risk(guard), title: 'Guard: every hit on you does 1 less. With a shield, the first hit does nothing.' });
   if (countItem(state, 'stone')) {
     const can = options.some(o => o.do === 'throw');
-    out.push({ id: 'throw', act: 'throw', icon: 'icons/stone.svg', label: 'Throw', count: countItem(state, 'stone'), on: aim === 'throw', disabled: !can, title: 'A stone, at something two or three hexes off.' });
+    out.push({ id: 'throw', act: 'throw', icon: 'icons/stone.svg', label: 'Throw', count: countItem(state, 'stone'), on: aim === 'throw', disabled: !can, title: 'Throw a stone at something 2 or 3 hexes away.' });
   }
-  out.push({ id: 'wait', act: 'wait', icon: 'icons/hud/hourglass.svg', label: 'Wait', risk: risk(wait), title: 'Do nothing, and let it happen.' });
+  out.push({ id: 'wait', act: 'wait', icon: 'icons/hud/hourglass.svg', label: 'Wait', risk: risk(wait), title: 'Stay where you are and do nothing.' });
   return out;
 }
 
@@ -174,14 +174,14 @@ export function tapInFight(g, hex) {
     const pick = (aim === 'throw' && mine.find(o => o.do === 'throw')) || mine.find(o => o.do === 'strike' || o.do === 'shoot') || mine.find(o => o.do === 'throw');
     if (pick) return { do: pick.do, id: foe.id };
     const w = weaponOf(state);
-    if (w.reload && state.fight?.reload > 0) return { say: 'Not nocked yet.' };
+    if (w.reload && state.fight?.reload > 0) return { say: "I haven't got the next arrow ready yet." };
     // Out of reach: towards it, one step.
-    return stepToward(g, hex) || { say: 'I cannot reach it from here.' };
+    return stepToward(g, hex) || { say: "I can't reach it from here." };
   }
   const step = options.find(o => o.do === 'step' && at(o));
   if (step) return { do: 'step', q: hex.q, r: hex.r };
-  if (distance(hex.q, hex.r, player.q, player.r) === 1) return { say: 'I cannot step there.' };
-  return map.get(hex.q, hex.r) ? stepToward(g, hex) || { say: 'I cannot get there from here.' } : null;
+  if (distance(hex.q, hex.r, player.q, player.r) === 1) return { say: "I can't step there." };
+  return map.get(hex.q, hex.r) ? stepToward(g, hex) || { say: "I can't get there from here." } : null;
 }
 
 /** One step the way of a hex further off: of those that get you nearer, the one that costs least. */

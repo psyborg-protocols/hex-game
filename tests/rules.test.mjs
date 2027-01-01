@@ -366,7 +366,7 @@ test('a door keeps him out, a tent half does, a fire draws him and trees hide yo
 });
 
 test('the clearer your Mind, the likelier you wake; asleep, you are robbed, and never of a tool', () => {
-  const nights = mind => { const out = { woke: 0, robbed: 0 }; for (let i = 0; i < 60; i++) { const sim = abed({ hide: 6, stone_axe: 1 }, { mind }, 4, i); const r = sim.sleepThrough(); if (['bandit', 'thief'].includes(r.woken)) out.woke++; if (r.stolen) { out.robbed++; eq(countItem(sim.state, 'stone_axe'), 1); ok(countItem(sim.state, 'hide') >= 3, 'he leaves you half'); ok(sim.state.stolen.length === 1 && sim.state.journal.some(e => /Robbed/.test(e.text))); } } return out; };
+  const nights = mind => { const out = { woke: 0, robbed: 0 }; for (let i = 0; i < 60; i++) { const sim = abed({ hide: 6, stone_axe: 1 }, { mind }, 4, i); const r = sim.sleepThrough(); if (['bandit', 'thief'].includes(r.woken)) out.woke++; if (r.stolen) { out.robbed++; eq(countItem(sim.state, 'stone_axe'), 1); ok(countItem(sim.state, 'hide') >= 3, 'he leaves you half'); ok(sim.state.stolen.length === 1 && sim.state.journal.some(e => /robbed/i.test(e.text))); } } return out; };
   const [dull, clear] = [nights(0), nights(5)];
   ok(dull.robbed > dull.woke * 2, `Mind 0: woke ${dull.woke}, robbed ${dull.robbed}`);
   ok(clear.woke > clear.robbed * 5, `Mind 5: woke ${clear.woke}, robbed ${clear.robbed}`);

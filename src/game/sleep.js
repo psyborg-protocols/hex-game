@@ -63,9 +63,9 @@ export function sleepContext(map, state, at) {
 
 export function canSleep(map, state, at) {
   const ctx = sleepContext(map, state, at);
-  if (!isNight(state)) return { ok: false, reason: 'It is still light.', ctx };
+  if (!isNight(state)) return { ok: false, reason: "It's too early to sleep.", ctx };
   if (state.fight) return { ok: false, reason: 'Not now.', ctx };
-  if (ctx.raiders) return { ok: false, reason: 'I can hear them. I will not sleep with them this close.', ctx };
+  if (ctx.raiders) return { ok: false, reason: "I can hear them out there. I can't sleep with them this close.", ctx };
   // Cannot pay? Then you sleep outside the wall like anybody else.
   if (ctx.inVillage && !ctx.canAfford) {
     const out = { ...ctx, inVillage: false, village: null, cost: 0, warm: ctx.nearFire || ctx.cloaked, safe: ctx.nearFire, outside: true };
@@ -141,12 +141,12 @@ function restUntilDawn(world, state, player, ctx, rng, goldSpent, passedOut = fa
 
   function morning(dogs) {
     const out = { ok: true, ctx, slept, cold, woken, dogs, stolen, goldSpent, changed, events, passedOut, died: state.hp <= 0, dish: null };
-    if (out.died) { out.message = 'The cold got into my bones, and I did not wake.'; return out; }
+    if (out.died) { out.message = 'I got so cold in the night that I passed out.'; return out; }
     const eMax = maxEnergy(state);
     state.turnProgress = 0;
     if (woken) {
       state.energy = Math.min(eMax, state.energy + Math.round(Math.max(0, eMax - state.energy) * (slept / remaining)));
-      out.message = woken === 'dogs' ? 'Teeth, in the dark!' : woken === 'bandit' ? 'A hand in my pack, and a face over me. He has a knife.' : woken === 'thief' ? `Somebody is running, with my things: ${lootWords({ gold: dogs[0].purse, items: dogs[0].carry })}.` : woken === 'raiders' ? 'Voices, outside. They are here.' : 'Something is at the farm.';
+      out.message = woken === 'dogs' ? 'There are dogs all around me.' : woken === 'bandit' ? "There's a man leaning over me with his hand in my pack, and he's got a knife." : woken === 'thief' ? `There's a man running off with my things. He's got ${lootWords({ gold: dogs[0].purse, items: dogs[0].carry })}.` : woken === 'raiders' ? "I can hear voices outside. They're here." : "There's something moving around out in the field.";
       return out;
     }
     state.eatenThisTurn = 0;
@@ -155,13 +155,13 @@ function restUntilDawn(world, state, player, ctx, rng, goldSpent, passedOut = fa
     state.hp = Math.min(maxHp(state), state.hp + heal);
     out.dish = breakfast(state);
     state.hp = Math.min(maxHp(state), state.hp);
-    out.message = passedOut ? 'I must have dropped where I stood.'
-      : ctx.inVillage ? (goldSpent ? `A bed at ${ctx.village.feature.name}, and I slept warm.` : 'A bed at the inn, for the evening\u2019s work.')
-        : ctx.outside ? 'No coin for a bed. I slept against their wall.'
-          : ctx.roof === 'house' ? 'I slept in my own house.' : ctx.roof ? 'I slept under my own roof.'
-            : ctx.nearFire ? 'I slept by the fire.' : 'Morning. A rough night, but it is behind me.';
-    if (cold) out.message += ' The cold got into my bones.';
-    if (stolen) out.message = `Somebody has been through my pack. ${lootWords(stolen.stolen).replace(/^./, c => c.toUpperCase())}, gone, and I never woke.`;
+    out.message = passedOut ? 'I must have fallen asleep standing up.'
+      : ctx.inVillage ? (goldSpent ? `I slept in a warm bed at ${ctx.village.feature.name}.` : 'They gave me a bed at the inn in return for the evening\u2019s work.')
+        : ctx.outside ? "I couldn't pay for a bed, so I slept outside against their wall."
+          : ctx.roof === 'house' ? 'I slept really well in my own bed.' : ctx.roof ? 'I slept well. It makes such a difference, having a roof.'
+            : ctx.nearFire ? 'I slept by the fire, and it kept me warm.' : "I hardly slept at all, but it's morning now.";
+    if (cold) out.message += ' I got very cold in the night.';
+    if (stolen) out.message = `Someone's been through my pack while I was asleep. They took ${lootWords(stolen.stolen)}, and I never even woke up.`;
     return out;
   }
 

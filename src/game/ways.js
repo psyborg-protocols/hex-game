@@ -199,7 +199,7 @@ export function gradeWords(g, id = '') {
     if (g <= 7) return 'I hardly ever waste a hide any more.';
     return 'I could shave a peach with it.';
   }
-  if (g <= 0) return "I'm a bit surprised it's holding together.";
+  if (g <= 0) return "I'm surprised it's holding together.";
   if (g <= 2) return "It's better than my first one, at least.";
   if (g <= 4) return 'This is a pretty good one.';
   if (g <= 6) return "I'm really happy with how this one came out.";

@@ -42,7 +42,7 @@ function statsOf(item) {
   const w = item.weapon;
   if (item.food) s.push(stat('icons/hud/energy.svg', `+${item.food}`));
   if (item.heal) s.push(stat('icons/hud/heart.svg', `+${item.heal}`));
-  if (w) s.push(stat('icons/sword.svg', `${w.dmg}${w.open ? `, ${w.open} when open` : ''}${w.ranged ? `, ${w.ranged[0]} to ${w.ranged[1]} hexes` : w.reach ? `, reaches ${w.reach}` : ''}`));
+  if (w) s.push(stat('icons/sword.svg', `${w.dmg}${w.open ? `, ${w.open} after a miss` : ''}${w.ranged ? `, ${w.ranged[0]} to ${w.ranged[1]} hexes` : w.reach ? `, reaches ${w.reach}` : ''}`));
   if (item.armor) s.push(stat('icons/hide_armor.svg', `\u2212${item.armor}`));
   if (item.moveBonus) s.push(stat('icons/boots.svg', `+${item.moveBonus}`));
   if (item.slots) s.push(stat('icons/basket.svg', `+${item.slots}`));

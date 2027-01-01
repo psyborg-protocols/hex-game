@@ -119,7 +119,7 @@ export function gone(state, loot, camp, { quiet = false } = {}) {
   if (!loot.gold && !loot.items.length) return;
   if (!quiet) state.stats.robbed = (state.stats.robbed || 0) + 1;
   (state.stolen ||= []).push({ gold: loot.gold, items: loot.items.map(s => ({ ...s })), q: camp.q, r: camp.r, day: dayOf(state).day });
-  if (!quiet) note(state, `stolen:${dayOf(state).day}`, `Robbed in the night: ${lootWords(loot)}. The tracks go down to the river, towards ${camp.name || 'their camp'}.`, { q: camp.q, r: camp.r });
+  if (!quiet) note(state, `stolen:${dayOf(state).day}`, `I was robbed in the night. They took ${lootWords(loot)}, and the tracks go down to the river, towards ${camp.name || 'their camp'}.`, { q: camp.q, r: camp.r });
 }
 
 /** What a camp had of yours, when it has burned. The last of them has the rest. */
@@ -132,7 +132,7 @@ export function recover(map, state, camp) {
   for (const s of mine) {
     out.gold += s.gold;
     for (const i of s.items) { const have = out.items.find(x => x.id === i.id); if (have) have.qty += i.qty; else out.items.push({ ...i }); }
-    answer(state, `stolen:${s.day}`, 'I have it back. It was with the rest of what they took.');
+    answer(state, `stolen:${s.day}`, 'I got it all back when I burned their camp.');
   }
   return out;
 }

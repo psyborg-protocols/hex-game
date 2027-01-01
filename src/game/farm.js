@@ -88,7 +88,7 @@ export function fieldWork(map, state, col) {
 /** Reap it: the crop, and what it did to the ground. */
 export function reap(map, state, col, into = null) {
   const f = field(col);
-  if (!f?.ripe) return { ok: false, message: 'It is not ready.' };
+  if (!f?.ripe) return { ok: false, message: "It isn't ready yet." };
   const crop = CROP_KINDS[f.crop];
   const n = yieldOf(map, state, col);
   const got = into ? into(crop.item, n) : addItem(state, crop.item, n);
@@ -106,7 +106,7 @@ export function weed(state, col) {
   if (!f?.crop || f.ripe) return { ok: false, message: '' };
   f.weeded = Math.min(2, (f.weeded || 0) + 1);
   f.weededOn = dayOf(state).day;
-  return { ok: true, message: 'You clear the weeds. It will do better for it.' };
+  return { ok: true, message: "That's the weeds out. I'll get more from it now." };
 }
 
 /** Sow a bare field again. Seeds come from `take`, your pack unless said. */
@@ -115,7 +115,7 @@ export function resow(state, col, crop, take = null) {
   if (!f || f.crop) return { ok: false, message: '' };
   const seed = 2;
   const ok = take ? take(crop, seed) : (isFree(state) || (countItem(state, crop) - lentCount(state, crop) >= seed && removeItem(state, crop, seed)));
-  if (!ok) return { ok: false, message: `I need ${seed} ${itemName(crop)} to sow.` };
+  if (!ok) return { ok: false, message: `You need ${seed} ${itemName(crop).toLowerCase()} to sow.` };
   sow(state, col, crop);
   return { ok: true, message: `You sow ${CROP_KINDS[crop].name.toLowerCase()}.` };
 }
@@ -301,9 +301,9 @@ export function feedHens(state, col, n = 4) {
   const room = 7 - (f.feed || 0);
   const have = countItem(state, 'grain') - lentCount(state, 'grain');
   const put = Math.min(room, have, n);
-  if (room <= 0) return { ok: false, message: 'They have plenty.' };
-  if (put <= 0) return { ok: false, message: 'They want grain.' };
+  if (room <= 0) return { ok: false, message: "They've got plenty already." };
+  if (put <= 0) return { ok: false, message: 'You need grain to feed them.' };
   removeItem(state, 'grain', put);
   f.feed = (f.feed || 0) + put;
-  return { ok: true, message: put === 1 ? 'A handful of grain for the hens.' : `Grain for the hens: ${put} days of it.` };
+  return { ok: true, message: put === 1 ? "That's the hens fed." : `That's the hens fed for ${put} day${put > 1 ? 's' : ''}.` };
 }

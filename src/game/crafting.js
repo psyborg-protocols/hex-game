@@ -126,7 +126,7 @@ export function checkRecipe(state, recipeId, ctx = {}, extraCost = null) {
 
   const reasons = [];
   if (levelOf(state, recipe.skill) < recipe.level) reasons.push(`${skillName(recipe.skill)} ${recipe.level}`);
-  if (recipe.way && !knowsWay(state, recipe.way)) reasons.push(`You do not know the way of ${WAYS[recipe.way].name}.`);
+  if (recipe.way && !knowsWay(state, recipe.way)) reasons.push(`You don't know how to make ${WAYS[recipe.way].name} yet.`);
 
   const inputs = inputsFor(state, recipe);
   for (const [id, n] of Object.entries(extraCost || {})) inputs[id] = (inputs[id] || 0) + n;
@@ -144,7 +144,7 @@ export function checkRecipe(state, recipeId, ctx = {}, extraCost = null) {
     const fill = fillToolSlot(state, slot, ctx);
     if (fill) toolPlan.push(fill);
     else reasons.push(`Needs ${slot.map(itemName).join(' or ')}${slot.some(isBuilding) ? ' nearby' : ''}.`);
-    if (fill?.id === KNIFE && fill.via === 'carried' && isDull(state) && !grindstone(state)) reasons.push('The knife is dull. It wants a stone.');
+    if (fill?.id === KNIFE && fill.via === 'carried' && isDull(state) && !grindstone(state)) reasons.push('Your knife is blunt. Sharpen it with a stone.');
   }
   for (const group of needGroups(recipe)) {
     if (!group.some(req => meetsRequirement(state, req))) reasons.push(`Needs ${group.map(describeRequirement).join(' or ')}.`);
@@ -153,7 +153,7 @@ export function checkRecipe(state, recipeId, ctx = {}, extraCost = null) {
   const fuel = fuelFor(recipe, toolPlan);
   if (fuel && woodOnHand(state) < fuel) reasons.push(fuel > 1 ? `Wood for the furnace: ${fuel} logs, or ${fuel * 4} branches` : 'Wood for the furnace: a log, or 4 branches');
   const fee = feeFor(state, toolPlan, ctx);
-  if (fee && (state.gold || 0) < fee) reasons.push(`${fee} coin for the use of the forge`);
+  if (fee && (state.gold || 0) < fee) reasons.push(`${fee} coin to use the forge`);
 
   const energyNeeded = energyCost(recipe);
   if (!canSpend(state, energyNeeded)) reasons.push('Too tired. Eat something first.');

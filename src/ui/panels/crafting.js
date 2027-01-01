@@ -18,12 +18,12 @@ function gamble(state, recipe, check) {
   if (recipe.way) {
     const f = failChance(state, recipe.way);
     const g = state.ways?.[recipe.way]?.grade || 0;
-    return f > 0 ? `<span class="gamble">It may break in the making: ${percent(f)}. Each try, I get better.</span>` : `<span class="dim">${escapeHtml(gradeWords(g, recipe.id))}</span>`;
+    return f > 0 ? `<span class="gamble">${percent(f)} chance it breaks while you make it. You get better every time you try.</span>` : `<span class="dim">${escapeHtml(gradeWords(g, recipe.id))}</span>`;
   }
   if (recipe.cracks) {
     const at = check.toolPlan?.[0];
     const f = at ? crackChance(state, at.via === 'village' ? 'village' : at.id) : 0;
-    if (f > 0) return `<span class="gamble">It may crack in the fire: ${percent(f)}.</span>`;
+    if (f > 0) return `<span class="gamble">${percent(f)} chance it cracks in the fire.</span>`;
   }
   return '';
 }
@@ -47,7 +47,7 @@ export function recipeRow(game, recipe, check, { action = 'craft', extra = '' } 
   ].join('');
   const tools = toolSlots(recipe).map(slot => `<span class="tool">${slot.map(t => escapeHtml(itemName(t))).join(' or ')}</span>`).join(', ');
   const needs = needGroups(recipe).map(g => g.map(describeRequirement).join(' or ')).join(', ');
-  const on = recipe.on ? `<span class="dim">built out of a ${escapeHtml(itemName(recipe.on).toLowerCase())}</span>` : '';
+  const on = recipe.on ? `<span class="dim">built where you have a ${escapeHtml(itemName(recipe.on).toLowerCase())}</span>` : '';
   const why = check.ok ? '' : `<ul class="why">${check.reasons.map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul>`;
   const words = clearWords(out[0], recipe.id), aside = asideWords(out[0], recipe.id);
 
@@ -91,14 +91,14 @@ export const craftingPanel = {
 
     const v = ctx.village && game.sim.villageHere();
     const use = v ? kindOf(v.feature).amenities.map(id => itemName(id).toLowerCase()).join(' and ') : '';
-    const where = v ? `<p class="where">${ctx.village.trusted ? `${escapeHtml(v.feature.name)} lets you use their ${escapeHtml(use)}.` : `${escapeHtml(v.feature.name)} keeps its tools for those it knows.`}</p>` : '';
+    const where = v ? `<p class="where">${ctx.village.trusted ? `${escapeHtml(v.feature.name)} lets you use their ${escapeHtml(use)}.` : `${escapeHtml(v.feature.name)} only lets people it trusts use its tools.`}</p>` : '';
 
     const fire = game.fireNear();
     const burning = fire ? `<p class="where fire">${escapeHtml(game.fireWords(fire))} <button data-feed>${fire.feature.cold ? 'Light it' : 'Add wood'}</button></p>` : '';
 
     const ways = tab === 'ready' || tab === 'mind' ? unknownWays(state) : '';
-    const empty = tab === 'ready' ? '<p class="dim">Nothing I could make just now. Each skill shows what a thing is waiting on.</p>'
-      : '<p class="dim">Nothing yet. What I pick up will give me ideas.</p>';
+    const empty = tab === 'ready' ? '<p class="dim">There\'s nothing you can make right now. Open a skill to see what each thing needs.</p>'
+      : '<p class="dim">Nothing yet. Pick a few things up and you\'ll get some ideas.</p>';
     return `<div class="tabs">${tabs}</div>${where}${burning}<div class="recipes">${rows || empty}</div>${ways}`;
   },
 
@@ -116,5 +116,5 @@ export const craftingPanel = {
 function unknownWays(state) {
   const no = Object.values(WAYS).filter(w => !state.ways?.[w.id]);
   if (!no.length) return '';
-  return `<p class="dim ways-note">I do not know how to make ${no.map(w => w.name).join(', or ')} yet. Sitting quiet somewhere high might bring it to me. Or somebody could show me.</p>`;
+  return `<p class="dim ways-note">You don't know how to make ${no.map(w => w.name).join(' or ')} yet. Sit for a while somewhere high and beautiful and you may work it out, or a village can show you.</p>`;
 }

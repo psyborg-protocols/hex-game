@@ -258,7 +258,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     switch (o.kind) {
       case 'wayBack': return game.ui.openPanel('message', {
         title: o.how === 'swim' ? 'Swim for it' : 'Scramble out',
-        html: `<p>${o.how === 'swim' ? 'The current sets towards my own bank. It is a long way, and it is cold. I would come out of it hurt, and worn out.' : 'There are handholds, if I do not look down. It would cost some skin.'}</p>`,
+        html: `<p>${o.how === 'swim' ? "The current runs back towards your side of the river, so you'd make it. It's a long, cold swim, and you'd come out of it hurt and worn out." : "There are places to hold on to, so you can climb out. You'd get hurt doing it."}</p>`,
         buttons: [{ label: 'Do it', run: () => did(sim.takeWayBack(), { tone: 'bad' }) }, { label: 'Not yet' }],
       });
       case 'surprise': return strikeFirst(unit, o.how);
@@ -333,11 +333,11 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
   function lessons() {
     if (!state.fight) return;
     const foes = [...state.units, ...state.animals].filter(u => u.engaged && u.hp > 0);
-    if (g.think('fight_1', 'Nothing moves until I do. Red ground is where the blow will land.', 9000)) return;
-    if (foes.some(u => u.open) && g.think('fight_open', 'It swung at nothing, and it is wide open. Now.', 6000)) return;
-    if (foes.some(u => !u.open && u.intent?.dmg && !g.options.some(o => o.do === 'wait' && o.risk === 0)) && g.think('fight_step', 'If I am not standing there when it lands, it hits nothing. A number is what a hex would cost me.', 9000)) return;
-    if (foes.some(u => map.surfaceAt(u.q, u.r) < map.surfaceAt(player.q, player.r)) && g.think('fight_high', 'I have the higher ground. I hit harder from here, and they hit softer.', 7000)) return;
-    if (foes.some(u => u.intent && KINDS[u.kind].reads > levelOf(state, 'mind')) && g.think('fight_unread', 'I cannot read what that one is about to do. A clearer head might.', 7000)) return;
+    if (g.think('fight_1', "They only move when I do. The red ground is where they're about to hit.", 9000)) return;
+    if (foes.some(u => u.open) && g.think('fight_open', "It swung and missed. Now's the time to hit it.", 6000)) return;
+    if (foes.some(u => !u.open && u.intent?.dmg && !g.options.some(o => o.do === 'wait' && o.risk === 0)) && g.think('fight_step', "If I move off the red ground they'll hit nothing. The number on a hex is how badly I'd get hurt there.", 9000)) return;
+    if (foes.some(u => map.surfaceAt(u.q, u.r) < map.surfaceAt(player.q, player.r)) && g.think('fight_high', "I'm higher up than they are, so I hit harder, and they can't hit me as hard.", 7000)) return;
+    if (foes.some(u => u.intent && KINDS[u.kind].reads > levelOf(state, 'mind')) && g.think('fight_unread', "I can't tell what that one's about to do. I'd need a higher Mind for that.", 7000)) return;
   }
 
   function strikeFirst(u, how) {
@@ -371,7 +371,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       const at = g.options.filter(o => o.do === 'throw');
       if (at.length === 1) return tapBeat({ do: 'throw', id: at[0].id });
       g.aim = g.aim === 'throw' ? null : 'throw';
-      if (g.aim) game.ui.murmur('At which of them?', { ms: 2600 });
+      if (g.aim) game.ui.murmur('Which one?', { ms: 2600 });
       refreshContext();
       return;
     }
@@ -418,9 +418,9 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     chime('copper', 0.06);
     const what = p.item;
     if (what === 'ladder') answer(state, 'heights', 'Up I went.');
-    if (what === 'bridge') answer(state, 'river', 'I have a bridge over it.');
+    if (what === 'bridge') answer(state, 'river', 'I built a bridge over it.');
     did(r, { tone: 'good' });
-    g.think(`built:${what}`, { campfire: 'Warm. I can roast on this, and sleep beside it, and nothing on four legs will come near.', hut: 'A door that shuts. What I keep in here stays kept, so long as nobody burns it down.', tent_set: 'It is not much. It is mine, though, and I can take it with me.', field: 'Two days, if it is looked after.', coop: 'They will want grain. A fire near them at night would not hurt.', watchtower: 'They will not surprise me now. And it can shoot.', shrine: 'Quiet, up here. I think even they would leave it be.', palisade: 'They will have to go round, or through.', hearth: 'Bread. And a pot on it. And somewhere to wake up.' }[what], 6400);
+    g.think(`built:${what}`, { campfire: "That's better. I can roast things on this and sleep next to it, and the animals won't come near.", hut: "I've got a door I can shut. Anything I leave in here is safe, unless they burn the place down.", tent_set: "It isn't much, but it's mine, and I can take it with me.", field: "I'll come back and weed it. It should be ready in a few days.", coop: "They'll need grain to eat, and I'd like to have a fire near them at night.", watchtower: "I'll see them coming a day early from up there, and it can shoot at them, too.", shrine: "It's so quiet here. I don't think the raiders will touch anything near it.", palisade: "They'll have to go around it, or break through.", hearth: 'Now I can bake bread and put a pot on, and I can wake up somewhere warm.' }[what], 6400);
   }
 
   /** Lit where the old fire was: one branch, a flint, no choosing. */
@@ -467,7 +467,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       const w = fieldWork(map, state, map.get(node.q, node.r));
       if (w?.do === 'sow') {
         const crops = cropsToSow(state).filter(c => sim.canSow(c));
-        if (!crops.length) return game.ui.notify('Bare earth. I need two of something to sow.');
+        if (!crops.length) return game.ui.notify("There's nothing growing here. You need two of something to sow it.");
         if (crops.length === 1) return take({ kind: 'sow', crop: crops[0] });
         const p = screenOf(player.pos);
         return game.ui.showMenu(p.x, p.y, crops.map(c => ({ label: `Sow ${CROP_KINDS[c].name}`, title: CROP_KINDS[c].desc, run: () => take({ kind: 'sow', crop: c }) })));
@@ -479,8 +479,8 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       player.triggerAction('chop', SHAKE_MS / 1000);
       chime('tick', 0.04);
       const r = sim.shake();
-      if (r.gained?.length) { game.ui.floatText(me, '+ 1 Branch', 'gain'); g.thinkOf(['branch']); game.ui.notify('A branch shakes loose. To bring the tree down I would need an axe.'); }
-      else game.ui.notify('Nothing more shakes loose. Only an axe would bring this down.');
+      if (r.gained?.length) { game.ui.floatText(me, '+ 1 Branch', 'gain'); g.thinkOf(['branch']); game.ui.notify("I shook a branch loose, but I'd need an axe to cut the tree down."); }
+      else game.ui.notify('Nothing else is coming loose. I need an axe for this.');
       return flush();
     }
     const found = harvestsHere(map, state, player);
@@ -509,7 +509,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     g.preview = null;
     if (sim.scenicHere() && isExplored(state, player.q, player.r)) {
       explorer.startMeditation(player.q, player.r);
-      game.ui.murmur('I sit down, and let my thoughts go quiet.', { ms: 3400 });
+      game.ui.murmur("I'll just sit here for a while.", { ms: 3400 });
     }
     refreshContext();
   }
@@ -581,9 +581,9 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     const where = d.to.home ? `the ${itemName(d.to.home).toLowerCase()}` : 'the old campfire';
     game.ui.openPanel('message', {
       sticky: true,
-      title: d.why === 'cold' ? 'The cold got in' : 'I fell',
-      html: `<p class="lede">I woke beside ${where}, and could not say how I got there.</p>
-        <p>${lost ? `Half of what I was carrying is lying where I went down: ${lost}. My tools are still on me.` : 'Everything I had is still on me.'}</p>`,
+      title: d.why === 'cold' ? 'I got too cold' : 'I fell',
+      html: `<p class="lede">I woke up beside ${where}, and I don't remember how I got there.</p>
+        <p>${lost ? `I dropped half of what I was carrying where I fell: ${lost}. I've still got my tools.` : "I've still got everything I was carrying."}</p>`,
       buttons: [{ label: 'Get up', run: () => { player.seated = false; refreshContext(); } }],
     });
   }
@@ -592,7 +592,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     const trusted = Object.values(state.trust).filter(t => t.done).length;
     game.ui.openPanel('message', {
       title: 'The valley is quiet',
-      html: `<p class="lede">The last of their camps is ash. Nobody will be coming over the river tonight.</p>
+      html: `<p class="lede">I've burned the last of their camps. There's nobody left to come over the river tonight.</p>
         <div class="stats">
           <div><b>${dayOf(state).day}</b><span>days</span></div>
           <div><b>${state.stats.kills}</b><span>raiders felled</span></div>
@@ -601,7 +601,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
           <div><b>${Object.values(state.mind.places).filter(p => p === 'done').length}</b><span>old places opened</span></div>
           <div><b>${state.stats.deaths}</b><span>falls</span></div>
         </div>
-        <p class="dim">The land is yours to keep building in.</p>`,
+        <p class="dim">You can stay and keep building for as long as you like.</p>`,
       buttons: [{ label: 'Stay a while' }, { label: 'A new valley', run: () => game.doNewWorld() }],
     });
   }
@@ -676,7 +676,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     const r = sim.endShift();
     chime('gold', 0.05);
     [`+${r.gold} gold`, ...(r.goods || []).map(x => `+${x.qty} ${itemName(x.id)}`)].forEach((t, i) => g.after(i * 420, () => game.ui.floatText(me, t, 'gain')));
-    game.ui.murmur(`The work is done, and the ${job.master} pays me${r.goods?.length ? ', with something from the oven besides' : ''}.`, { tone: 'good', ms: 5200 });
+    game.ui.murmur(`That's the work done, and the ${job.master} paid me${r.goods?.length ? ' and gave me something from the oven, too' : ''}.`, { tone: 'good', ms: 5200 });
     if (job.skill && !teaches(state, job)) g.think(`jobcap:${job.id}`, milestoneLine(job, 'capped'));
     jobRank(job, r);
     if (r.errand) game.ui.murmur(`An errand for ${col.feature.name}. ${milestoneLine(job, 'errand', { ...r.errand, when: dueText(state, r.errand.due) })}`, { ms: 9000 });
@@ -715,8 +715,8 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       const r = sim.craft(id);
       if (!r.ok) return game.ui.notify(r.message || r.reasons[0], 3600, 'bad');
       chime('tick', 0.05);
-      if (r.failed === 'broke') game.ui.notify('It came apart as I tied it off. I think I see why, though.', 5200, 'bad');
-      else if (r.failed === 'cracked') game.ui.notify('It cracked in the fire. More patience, next time, or a better fire.', 5200, 'bad');
+      if (r.failed === 'broke') game.ui.notify('It fell apart as I was tying it, but I think I can see what I did wrong.', 5200, 'bad');
+      else if (r.failed === 'cracked') game.ui.notify('It cracked in the fire. I need to get better at this, or find a better fire.', 5200, 'bad');
       else {
         const made = r.produced.map(p => `${p.qty} ${itemName(p.id)}`).join(', ');
         if (made) { game.ui.notify(`+ ${made}`, 3200, 'gain'); player.triggerAction('build', 0.5); }
@@ -732,9 +732,9 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       const spots = sim.sites(id, opts);
       if (!spots.length) {
         return game.ui.notify({
-          ladder: 'A ladder wants a cliff beside me, too high to climb.', bridge: 'A bridge wants the water\u2019s edge, and a far bank within nine hexes.',
-          field: 'A field wants open ground near home, that things will grow in.', net: 'A net wants narrow water, with a bank on both sides.', house: 'A house is raised where a hut stands. I should stand beside it.',
-          brick_furnace: 'It is built out of a brick hearth. I should stand beside one.',
+          ladder: "Stand next to a cliff that's too high to climb, and you can put a ladder up it.", bridge: 'A bridge wants the water\u2019s edge, and a far bank within nine hexes.',
+          field: 'A field needs open ground near your home where things will grow.', net: 'A net goes across narrow water, with a bank on both sides.', house: 'A house is built where your hut is. Stand next to the hut first.',
+          brick_furnace: 'A brick furnace is built where your hearth is. Stand next to the hearth first.',
         }[item] || 'No level, open ground here.', 4200);
       }
       g.placing = {
@@ -746,7 +746,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     },
     beginPitch() {
       const spots = tentSpots(world, player);
-      if (!spots.length) return game.ui.notify('There is no room for a tent here.');
+      if (!spots.length) return game.ui.notify("There's no room for a tent here.");
       g.placing = { tent: true, item: 'tent_set', spots, chosen: null, hint: 'Where should the tent go?', words: s => siteNotes(world, state, 'hut', map.get(s.q, s.r)) || 'Here?' };
       refreshContext();
     },
@@ -766,7 +766,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       const t = sim.visit(col);
       flush();
       player.playEmote('wave');
-      if (isRaided(state, col.q, col.r)) return game.ui.notify('Raiders have been through in the night. The stalls are smashed. Tomorrow, maybe.', 5200, 'bad');
+      if (isRaided(state, col.q, col.r)) return game.ui.notify('Raiders came through here last night and smashed up the stalls. They should be open again tomorrow.', 5200, 'bad');
       if (isTrusted(state, col.q, col.r)) return village.enter(col, open);
       game.ui.openPanel('stranger', { village: col, again: t.visits > 1 });
     },
@@ -775,7 +775,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       if (!r.ok) return game.ui.notify(r.message, 3600, 'bad');
       chime('gold');
       game.ui.closePanel();
-      game.ui.murmur('The elder takes what I brought. \u201cYou\u2019ll do. Our stalls are open to you now, and so is our door.\u201d', { tone: 'good', ms: 7000 });
+      game.ui.murmur('The elder looks over what I brought. \u201cThank you, we really needed this. Come and trade with us whenever you like, and there\u2019s a bed here if you ever need one.\u201d', { tone: 'good', ms: 7000 });
       flush();
       if (!state.fight) village.enter(col);
     },
@@ -798,7 +798,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       const job = jobOf(col.feature);
       chime('gold');
       game.ui.floatText(me, `+ ${[`${r.gold} gold`, ...r.thanks.map(t => `${t.qty} ${itemName(t.id)}`)].join(', ')}`, 'gain');
-      game.ui.murmur(`${milestoneLine(job, 'handed')}${r.returned.length ? ` I hand back the ${r.returned.map(id => itemName(id).toLowerCase()).join(' and ')}.` : ''}`, { tone: 'good', ms: 6400 });
+      game.ui.murmur(`${milestoneLine(job, 'handed')}${r.returned.length ? ` I gave back the ${r.returned.map(id => itemName(id).toLowerCase()).join(' and ')}.` : ''}`, { tone: 'good', ms: 6400 });
       jobRank(job, r);
       flush();
     },
@@ -809,11 +809,11 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     doFerry() {
       village.leave(true);
       const r = sim.takeFerry();
-      if (r.ok) { game.ui.blackout(); answer(state, 'river', 'The fishers took me over.'); }
+      if (r.ok) { game.ui.blackout(); answer(state, 'river', 'The fishers took me across.'); }
       did(r, { tone: 'good' });
     },
     doBurn(col) {
-      if (sim.campHere() !== col) return game.ui.notify('Not while they are still standing round it.');
+      if (sim.campHere() !== col) return game.ui.notify("You can't burn it while there are still raiders around it.");
       timed('Torching the camp', 1600, 'forage', () => did(sim.burn(col)));
     },
     doMendPlace(col, i) {
@@ -826,7 +826,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       game.ui.closePanel();
       chime('meditate', 0.07);
       game.ui.murmur(r.way.line, { tone: 'saying', ms: 7000 });
-      g.after(2600, () => game.ui.murmur(`I know how to make ${r.way.name} now. The first few will not be good.`, { tone: 'good', ms: 6400 }));
+      g.after(2600, () => game.ui.murmur(`I know how to make ${r.way.name} now. The first few probably won't be very good.`, { tone: 'good', ms: 6400 }));
       game.ui.nudge('crafting');
       flush();
     },
@@ -898,19 +898,19 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
 
     canKeep: () => canKeep() || keepsOnline(),
     keepsOnline,
-    doSave() { game.ui.notify(save(true) ? 'Kept, in this browser.' : 'This browser will not let the page keep anything.'); game.ui.refreshPanel(); },
+    doSave() { game.ui.notify(save(true) ? 'Saved in this browser.' : "This browser won't let the game save."); game.ui.refreshPanel(); },
     /** A game of theirs from another day, or another device: do they want it? */
     offerKept(day, take) {
       if (!state.fight && !night && !working) {
         game.ui.closePanel();
         game.ui.openPanel('message', {
-          title: 'I have been here before',
-          html: `<p class="lede">There is a game of yours kept from day ${day}. Shall I pick it up from there?</p>`,
-          buttons: [{ label: 'Carry on', run: take }, { label: 'Stay with this one' }],
+          title: 'Your saved game',
+          html: `<p class="lede">You have a saved game from day ${day}. Do you want to carry on with it?</p>`,
+          buttons: [{ label: 'Carry on', run: take }, { label: 'Keep playing this one' }],
         });
       }
     },
-    doLoad() { const kept = loadLocal(); if (kept) restart({ restored: kept }); else game.ui.notify('There is nothing kept here.'); },
+    doLoad() { const kept = loadLocal(); if (kept) restart({ restored: kept }); else game.ui.notify("There's no saved game here."); },
     doNewWorld(s) { restart({ seed: s || null }); },
     showHelp() { game.ui.openPanel('message', { title: 'How to play', html: HOW_TO_PLAY, buttons: [{ label: 'Back to the game' }] }); },
     showOpening() { game.ui.openPanel('message', { title: 'Across the River', html: OPENING, buttons: [{ label: 'Begin' }] }); },
@@ -970,7 +970,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     const u = unreachable(state, map, player, col);
     game.ui.notify(u.text, 5200);
     if (!u.note) return;
-    note(state, u.note, u.note === 'river' ? 'The river. Too deep to wade. The other side has more of everything, and more of them.' : 'Ground I cannot climb to. Whatever is up there, nobody has picked it over.', { q: col.q, r: col.r });
+    note(state, u.note, u.note === 'river' ? "I can't get across the river yet. There's more of everything on the other side, and that includes raiders." : "There's high ground here that I can't climb up to. I don't think anyone's been up there in years.", { q: col.q, r: col.r });
   }
 
   // ------------------------------------------------------- what is under a tap
@@ -1064,7 +1064,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       if (entry?.ok) return doHarvest(id);
       // Too high to climb is what a cliff is, until there is a hammer or a ladder in it.
       game.ui.notify(entry?.reasons?.[0] || unreachable(state, map, player, cliff.face).text, 4200);
-      note(state, 'heights', 'Ground I cannot climb to. Whatever is up there, nobody has picked it over.', { q: cliff.face.q, r: cliff.face.r });
+      note(state, 'heights', "There's high ground here that I can't climb up to. I don't think anyone's been up there in years.", { q: cliff.face.q, r: cliff.face.r });
     };
     if (at()) return work();
     for (const f of cliff.feet) {
@@ -1183,7 +1183,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     if (game.ui.openPanelName) return;
     const hex = hexAt(w);
     if (g.village) return village.click(hex, w);
-    if (working) return game.ui.notify('I am at work. Press Stop to down tools.');
+    if (working) return game.ui.notify("You're working. Press Stop if you want to leave early.");
     if (resting) return endRest();
     if (night || g.acting || game.ui.busy) return;
 
@@ -1430,8 +1430,8 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
   function updateAlert() {
     const raid = state.raid, m = moonOf(state), turn = worldClock(state), out = abroad(state).length;
     const turns = n => { const k = Math.max(0, Math.round(n)); return `${k} ${k === 1 ? 'turn' : 'turns'}`; };
-    if (raid?.stage === 'night' && out) game.ui.setAlert(`${out} of them over the river`, 'raid');
-    else if (raid?.stage === 'omen') game.ui.setAlert(`${raid.band.length} coming, ${turns((raid.startAt ?? m.duskAt) - turn)} from now`, 'omens');
+    if (raid?.stage === 'night' && out) game.ui.setAlert(`${out} raider${out === 1 ? '' : 's'} on your side of the river`, 'raid');
+    else if (raid?.stage === 'omen') game.ui.setAlert(`${raid.band.length} raider${raid.band.length === 1 ? '' : 's'} coming, ${turns((raid.startAt ?? m.duskAt) - turn)} from now`, 'omens');
     else if (out) game.ui.setAlert(`${out} still abroad`, 'omens');
     else game.ui.setAlert('');
   }

@@ -434,13 +434,13 @@ export function beat(world, state, player, a, rng) {
   // --- you ----------------------------------------------------------------
   if (a.do === 'step') {
     const ok = options(world, state, player).some(o => o.do === 'step' && o.q === a.q && o.r === a.r);
-    if (!ok) return { ok: false, events, message: 'I cannot step there.' };
+    if (!ok) return { ok: false, events, message: "I can't step there." };
     events.push({ type: 'step', from: { q: player.q, r: player.r }, to: { q: a.q, r: a.r } });
     player.q = a.q; player.r = a.r;
   } else if (a.do === 'strike' || a.do === 'shoot' || a.do === 'throw') {
     const use = a.do === 'throw' ? THROW : w;
-    if (!target || !inReach(world, player, target, use)) return { ok: false, events, message: 'Out of reach.' };
-    if (a.do === 'throw' && !isFree(state) && !removeItem(state, 'stone', 1)) return { ok: false, events, message: 'I have no stones to throw.' };
+    if (!target || !inReach(world, player, target, use)) return { ok: false, events, message: "That's too far away." };
+    if (a.do === 'throw' && !isFree(state) && !removeItem(state, 'stone', 1)) return { ok: false, events, message: "I don't have any stones to throw." };
     if (a.do === 'shoot' && f.reload > 0) return { ok: false, events, message: 'Drawing...' };
     const dmg = gives(world, state, player, target, use);
     hurtFoe(state, target, dmg, events, 'you', { how: a.do, from: { q: player.q, r: player.r } });

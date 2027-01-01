@@ -99,7 +99,7 @@ export function ensurePackLayout(state) {
 export function moveSlot(state, from, to) {
   const inv = state.inventory, a = inv[from], b = inv[to];
   if (!a || from === to) return { ok: false, reason: '' };
-  if (to < 0 || to >= capacity(state)) return { ok: false, reason: 'There is no slot there.' };
+  if (to < 0 || to >= capacity(state)) return { ok: false, reason: "There's no slot there." };
   const row = i => i < FOOD_SLOTS;
   if ((row(to) && !isFood(a.id)) || (row(from) && b && b.id !== a.id && !isFood(b.id))) return { ok: false, reason: 'Only food goes in the numbered slots.' };
   const plan = foodPlan(state), stack = ITEMS[a.id].stack || 1;

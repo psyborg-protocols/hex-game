@@ -31,9 +31,9 @@ const CACHES = [
 
 /** How an axe goes, in the middle of a tree. */
 const BREAKS = {
-  head: 'The binding gives way before the tree does.',
-  handle: 'The head flies off before the tree comes down.',
-  gone: 'It breaks before the tree does.',
+  head: 'The cord came undone before I got the tree down.',
+  handle: 'The head flew off into the bushes before the tree came down.',
+  gone: 'It broke before the tree did.',
 };
 
 /** Smoke keeps bees quiet: a fire on the hex or beside it, or a cloak pulled close. */
@@ -66,16 +66,16 @@ export function harvest(world, state, at, id, rng) {
     const luck = 0.7 + 0.05 * levelOf(state, 'homesteading');
     state.snares[k] = { q: col.q, r: col.r, at: worldClock(state), lucky: rng.next() < luck };
     state.stats.snares = (state.stats.snares || 0) + 1;
-    return { ...out, gained: [], levels: learnGather(state, spec.skill, spec.xp), message: 'You set the snare where it runs. Now leave it be.' };
+    return { ...out, gained: [], levels: learnGather(state, spec.skill, spec.xp), message: "I've set the snare where it runs. Now I'll leave it alone for a while." };
   }
   if (id === 'check_snare') {
     const s = state.snares?.[k];
-    if (!snareSprung(state, s)) return { ok: false, message: `Nothing yet. It wants ${SNARE_TURNS - (worldClock(state) - s.at) > 3 ? 'half a day' : 'a little longer'}.` };
+    if (!snareSprung(state, s)) return { ok: false, message: `Nothing yet. I'll give it ${SNARE_TURNS - (worldClock(state) - s.at) > 3 ? 'half a day' : 'a little longer'}.` };
     if (!snareCaught(state, s)) {
       delete state.snares[k];
       addItem(state, 'cord', 1);
       (state.picked ||= {})[`${k}:rabbit`] = worldClock(state) + 12;
-      return { ...out, gained: [], levels: [], message: 'It got away. I still have the cord, at least.' };
+      return { ...out, gained: [], levels: [], message: 'It got away, but I still have the cord.' };
     }
   }
 
@@ -171,7 +171,7 @@ export function harvest(world, state, at, id, rng) {
 export function workField(world, state, at) {
   const col = world.map.get(at.q, at.r);
   const w = fieldWork(world.map, state, col);
-  if (!w || w.do === 'sow') return { ok: false, message: w ? 'Bare earth. I could sow it again.' : 'It is coming on.' };
+  if (!w || w.do === 'sow') return { ok: false, message: w ? "There's nothing growing here. I could sow it again." : "It's growing. I'll leave it alone." };
   if (!canSpend(state, 0.5)) return { ok: false, message: TOO_TIRED };
   const res = w.do === 'reap' ? reap(world.map, state, col) : weed(state, col);
   if (!res.ok) return res;

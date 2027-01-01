@@ -38,7 +38,7 @@ export const SAYS = {
     : 'Reeds. I could probably twist these into cord...'),
   stone: k => (k.has('bone_knife')
     ? 'A rock. I like to keep one on me for sharpening the knife.'
-    : 'A rock. I could always throw it at somebody.'),
+    : 'A rock. I could always throw it at someone.'),
   flint: k => (k.litFire
     ? "A sharp flintstone. I don't like going anywhere without one."
     : 'A sharp flintstone. I could start a fire with this.'),
@@ -61,7 +61,7 @@ export const SAYS = {
   cord: k => (k.snares ? 'Good strong cord. I go through so much of this stuff.' : 'Cord. I could probably set a snare with this...'),
   plank: 'Nice straight planks. I could build something decent with these.',
   block: "I got this one nice and square. I'm going to need a lot more of them.",
-  brick: "They came out a bit wonky, but they're bricks.",
+  brick: "They came out slightly wonky, but they're bricks.",
   ingot: "Iron. Actual iron! I don't have much of it, so I want to think hard about what I make.",
   axe_head: "The head came off my axe. It's still good, I just need another branch and some cord.",
   lime: "The masons gave me a whole speech about this stuff. If I work it into a wall, it'll be twice as hard to knock down.",
@@ -98,7 +98,7 @@ export const SAYS = {
   spear: "I like not having to get so close. If something runs at me, I can just stand still and hold it out in front.",
   bow: "I've been practising on trees. I need some room to use it, and it takes me a moment to get the next arrow ready.",
   yew_bow: "This is the nicest thing I own. I can hit things that don't even know I'm there.",
-  sword: k => `${k.made('sword') ? "I can't believe I actually made a sword!" : "I can't believe I have a real sword!"} It's heavier than I expected. If somebody swings at me while I'm guarding, I should be able to hit them right back.`,
+  sword: k => `${k.made('sword') ? "I can't believe I actually made a sword!" : "I can't believe I have a real sword!"} It's heavier than I expected. If someone swings at me while I'm guarding, I should be able to hit them right back.`,
   shield: "It's just some planks and a hide, but it'll stop a club if I get it up in time.",
   hide_armor: "It's stiff, and it still smells like deer. I'd much rather they hit this than me, though.",
   iron_mail: "It's so heavy. I can hardly feel it when they hit me, though.",
@@ -289,7 +289,7 @@ export const TIPS = {
   legs_staff: { when: 'The same, with boots but no staff', say: "I've been on my feet all day. I should make myself a walking stick." },
   armour: { when: 'Badly hurt in a second fight with nothing on but a shirt', say: 'I keep getting hurt. I should be wearing something thicker than this shirt.' },
   cloak: { when: 'After a second night of cold, if a village sells cloaks', say: 'I was freezing again last night. I think one of the villages sells warm cloaks.' },
-  door: { when: 'Robbed twice, with no hut', say: "That's twice now somebody's gone through my things while I was asleep. I need a door I can shut." },
+  door: { when: 'Robbed twice, with no hut', say: "That's twice now someone's gone through my things while I was asleep. I need a door I can shut." },
   axes: { when: 'A third broken axe', say: "That's three axes I've broken. Maybe the woodcutters could show me what I'm doing wrong." },
   raw: { when: 'Eating raw meat or fish for the third time', say: 'I have to stop eating this raw. I would get twice as much out of it if I made a fire.' },
   blunt: { when: 'A blunt knife, and no stone in the pack', say: "My knife's blunt again. I need to start carrying a stone around with me." },

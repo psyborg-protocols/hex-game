@@ -67,7 +67,7 @@ export function learnWork(state, skill, id, xp) {
   return addXp(state, skill, xp * (T.repeat[Math.min(n, T.repeat.length - 1)]));
 }
 
-const FIRSTS = { edge: 'An edge on a blade', fire_setting: 'Rock, split by fire', field: 'The first field', swarm: 'Bees of my own' };
+const FIRSTS = { edge: 'The first time I sharpened a knife', fire_setting: 'Rock split with fire', field: 'The first field', swarm: 'Bees of my own' };
 /**
  * Anything done for the first time clears the Mind a little (T.mindPerFirst): a
  * thing made or built, a crop sown, an old place put right, a trade tried, a kind of
