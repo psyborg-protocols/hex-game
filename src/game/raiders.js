@@ -20,6 +20,7 @@ import { TURNS_PER_DAY, moonOf, worldClock, dayOf } from './state.js';
 import { destroyStructure } from './build.js';
 import { isLitFire } from './fires.js';
 import { villageKey, isTrusted } from './economy.js';
+import { stepFighter, clashes, beset } from './fighters.js';
 import { TUNING as T } from './tuning.js';
 
 /**
@@ -35,7 +36,7 @@ export const KINDS = {
   slinger: { name: 'Slinger',  hp: 3,  dmg: 1, armour: 0, reads: 1, hack: 1, gold: [2, 5], ranged: [2, 4] },
   brute:   { name: 'Brute',    hp: 8,  dmg: 4, armour: 1, reads: 2, hack: 4, gold: [6, 9] },
   warlord: { name: 'Warlord',  hp: 15, dmg: 3, armour: 1, reads: 3, hack: 4, gold: [40, 40] },
-  militia: { name: 'Militia',  hp: 6,  dmg: 2, armour: 0, reads: 0, hack: 0, gold: [0, 0], ally: true },
+  militia: { name: 'Fighter',  hp: 6,  dmg: 2, armour: 0, reads: 0, hack: 0, gold: [0, 0], ally: true },
   wild_dog: { name: 'Wild Dog', hp: 2, dmg: 1, armour: 0, reads: 0, beast: true, speed: 2 },
   boar:    { name: 'Boar',     hp: 5,  dmg: 3, armour: 0, reads: 0, beast: true, speed: 2 },
   bear:    { name: 'Bear',     hp: 11, dmg: 3, armour: 0, reads: 1, beast: true },
@@ -314,7 +315,7 @@ export function stepRaiders(world, state, player, events, rng, stop = () => fals
     u.bashing = null;
     // A thief nobody is fighting has gone, with whatever is still in his hands.
     if (u.mode === 'thief') { u.hp = 0; u.gone = true; events.push({ type: 'gotAway', unit: u }); continue; }
-    if (u.faction === 'ally') { stepMilitia(map, state, player, u, events); continue; }
+    if (u.faction === 'ally') { stepFighter(map, state, player, u, events); continue; }
     if (u.mode === 'guard') {
       if (u.home && distance(u.q, u.r, u.home.q, u.home.r) > 2) moved(events, u, march(map, state, u, besideHex(map, u, u.home), T.foeHexesPerTurn));
       continue;
@@ -328,6 +329,7 @@ export function stepRaiders(world, state, player, events, rng, stop = () => fals
       if (u.going > 20 || (!w.length && (u.stuck = (u.stuck || 0) + 1) > 4)) { u.hp = 0; u.gone = true; }
       continue;
     }
+    if (beset(state, u)) continue;
     const t = u.target;
     const tcol = t && map.get(t.q, t.r);
     const there = t && (t.kind === 'village' ? tcol?.feature?.type === 'village' : ['structure', 'field'].includes(tcol?.feature?.type));
@@ -344,6 +346,7 @@ export function stepRaiders(world, state, player, events, rng, stop = () => fals
     if (u.target.kind === 'village') pillage(state, u, map.get(u.target.q, u.target.r), events);
     else hack(world, state, u, map.get(u.target.q, u.target.r), events);
   }
+  clashes(world, state, player, events);
   towers(state, events);
   sweepUnits(state);
 }
@@ -384,13 +387,6 @@ export function sweepUnits(state) {
 }
 
 // ---------------------------------------------------------- those who help
-
-function stepMilitia(map, state, player, u, events) {
-  const foe = hostiles(state).map(f => ({ f, d: distance(f.q, f.r, u.q, u.r) })).sort((a, b) => a.d - b.d)[0];
-  const goal = foe && foe.d <= 6 ? foe.f : player;
-  if (distance(u.q, u.r, goal.q, goal.r) > 1) moved(events, u, march(map, state, u, besideHex(map, u, goal), T.foeHexesPerTurn + 2));
-  if (u.until != null && worldClock(state) > u.until) { u.hp = 0; u.gone = true; }
-}
 
 /**
  * A fire lit where the villages can see it, near a camp: each that knows you

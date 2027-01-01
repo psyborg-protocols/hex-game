@@ -17,7 +17,10 @@ import { distance } from '../world/hexgrid.js';
 import { isWater } from '../world/tileset.js';
 import { findPath } from '../world/pathfinding.js';
 import { hasCart } from './cart.js';
-import { insightsFree } from './ways.js';
+import { insightsFree, isDull } from './ways.js';
+import { armourOf } from './gear.js';
+import { kindOf } from './economy.js';
+import { TIPS } from '../../data/words.js';
 import { fireWithin } from './fires.js';
 import { cropsToSow } from './farm.js';
 
@@ -66,6 +69,38 @@ const THOUGHTS = [
   ['pack_full', w => usedSlots(w.state) >= capacity(w.state) - 1 && !w.state.worn.pack, 'My pack is nearly full. A basket of woven reeds would carry more.'],
 ];
 
+/**
+ * Tips, for somebody who is having a hard time of it: said again if it goes on, but only
+ * `most` times and never two days running, and not once the trouble is dealt with.
+ * [id, most, when => the line's key in words.js, or nothing].
+ */
+const LONG_DAY = 34, TIRING_DAY = 20;
+const wearing = (s, id) => Object.values(s.worn || {}).includes(id) || has(s, id);
+const TIPS_AT = [
+  ['legs', 3, w => {
+    const n = w.state.strides?.day === w.day.day ? w.state.strides.n : 0;
+    if (n < LONG_DAY && !(n >= TIRING_DAY && w.state.energy <= maxEnergy(w.state) * 0.4)) return null;
+    const staff = !wearing(w.state, 'staff'), boots = !wearing(w.state, 'boots');
+    return staff && boots ? 'legs_both' : boots ? 'legs_boots' : staff ? 'legs_staff' : null;
+  }],
+  ['armour', 2, w => (w.state.stats.mauled || 0) >= 2 && !armourOf(w.state) && 'armour'],
+  ['cloak', 2, w => (w.state.stats.coldNights || 0) >= 2 && !w.state.cloak && !has(w.state, 'cloak') && !homes(w.state).length && w.sells('cloak') && 'cloak'],
+  ['door', 2, w => (w.state.stats.robbed || 0) >= 2 && !homes(w.state).some(h => h.item !== 'tent_set') && 'door'],
+  ['axes', 1, w => (w.state.stats.axesBroken || 0) >= 3 && w.state.ways?.axe?.how !== 'taught' && w.sells('log') && 'axes'],
+  ['raw', 2, w => (w.state.stats.ateRaw || 0) >= 3 && 'raw'],
+  ['blunt', 2, w => has(w.state, 'bone_knife') && isDull(w.state) && !has(w.state, 'stone') && !has(w.state, 'whetstone') && 'blunt'],
+];
+
+/** The next time a thing may be said, as an id for state.thoughts, or null: `most` times, `gap` days apart. */
+export function nextTime(state, id, most, gap = 2) {
+  for (let i = 0; i < most; i++) {
+    const day = state.thoughts?.[`${id}_${i}`];
+    if (!day) return `${id}_${i}`;
+    if (dayOf(state).day - day < gap) return null;
+  }
+  return null;
+}
+
 /** The thoughts that hold now and have not been said: [{ id, text }], the most pressing first. */
 export function thoughtsAt({ state, map, player }) {
   const said = state.thoughts || {};
@@ -76,8 +111,13 @@ export function thoughtsAt({ state, map, player }) {
     near: (n, test) => { for (const c of map) if (distance(c.q, c.r, player.q, player.r) <= n && test(c)) return true; return false; },
     nearCamp: n => distance(map.spawn.q, map.spawn.r, player.q, player.r) <= n,
     fireNear: n => !!fireWithin(map, state, player, n),
+    sells: id => [...map].some(c => c.feature?.type === 'village' && kindOf(c.feature).sells.includes(id)),
   };
   const out = [];
+  for (const [id, most, when] of TIPS_AT) {
+    const turn = nextTime(state, id, most), line = turn && when(w);
+    if (line) out.push({ id: turn, text: TIPS[line].say });
+  }
   for (const [id, when, text] of THOUGHTS) if (!said[id] && when(w)) out.push({ id, text });
   return out;
 }

@@ -23,7 +23,7 @@ import { Camera, pixelScale } from './core/camera.js';
 import { Player } from './game/player.js';
 import { Sim } from './game/sim.js';
 import { offersHere, sleepLabel } from './game/offers.js';
-import { thoughtsAt, unreachable } from './game/thoughts.js';
+import { thoughtsAt, unreachable, nextTime } from './game/thoughts.js';
 import { wallWays, wallArms } from './world/walls.js';
 import { drawWall } from './render/walls.js';
 import { itemWords, counted } from './game/item_words.js';
@@ -68,6 +68,7 @@ import { strangerPanel } from './ui/panels/trade.js';
 import { buildPanel } from './ui/panels/build.js';
 import { menuPanel } from './ui/panels/menu.js';
 import { stashPanel } from './ui/panels/stash.js';
+import { fightersPanel } from './ui/panels/fighters.js';
 import { journalPanel } from './ui/panels/journal.js';
 import { insightPanel } from './ui/panels/insight.js';
 import { placePanel } from './ui/panels/place.js';
@@ -167,11 +168,13 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
   /** Say a thing the Wanderer thinks, once ever. Returns whether it was said. */
   g.think = (id, text, ms = 6000) => {
     if (!text || state.thoughts[id]) return false;
-    state.thoughts[id] = 1;
+    state.thoughts[id] = dayOf(state).day || 1;
     game.ui.murmur(text, { ms, tone: 'thought' });
     quietUntil = performance.now() + ms;
     return true;
   };
+  /** The same, but it may be said again another day, if it happens again. */
+  g.thinkAgain = (id, most, text, ms) => { const turn = nextTime(state, id, most); return !!turn && g.think(turn, text, ms); };
   /** The first time you hold a thing, what you make of it. */
   g.thinkOf = (ids = []) => { for (const id of ids) if (ITEMS[id] && g.think(`item:${id}`, itemWords(state, id), 5600)) return true; return false; };
 
@@ -693,7 +696,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
     signal, state, world, map, player, camera, sim, tileCenter, syncPlayerGear, refreshContext,
     panels: {
       crafting: craftingPanel, skills: skillsPanel, stranger: strangerPanel, build: buildPanel, menu: menuPanel,
-      stash: stashPanel, journal: journalPanel, insight: insightPanel, place: placePanel, message: messagePanel,
+      stash: stashPanel, journal: journalPanel, insight: insightPanel, place: placePanel, message: messagePanel, fighters: fightersPanel,
     },
     packDock, villageCards: VILLAGE_CARDS,
 
@@ -856,6 +859,9 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       game.ui.notify(`I put down ${counted(r.qty, r.id, itemName(r.id))}.`, 2600);
       afterChange();
     },
+    doStation(n) { did(sim.station(n)); },
+    doRecall(post) { did(sim.recall(post)); },
+    doExtendStay(who, how) { did(sim.extendStay(who, how), { tone: 'good' }); },
     doLeaveCart() { timed('Setting it down', 400, 'build', () => did(sim.leaveCart())); },
     doTossFromPack(index, qty = null) {
       const r = takeFromPack(state, index, qty);
@@ -1022,7 +1028,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
   function unitAt(w) {
     let best = null;
     for (const u of [...state.units, ...state.animals]) {
-      if (u.hp <= 0 || u.faction === 'ally') continue;
+      if (u.hp <= 0) continue;
       const p = unitPos(map, u);
       const big = ['bear', 'brute', 'warlord', 'deer'].includes(u.kind);
       const d = Math.hypot((w.x - p.x) / (big ? 1.2 : 1), (w.y - (p.y - (big ? 9 : 6))) / 1.25);
@@ -1066,6 +1072,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
   /** Going up to something alive. */
   function approach(u) {
     const d = distance(u.q, u.r, player.q, player.r);
+    if (u.faction === 'ally') return game.ui.openPanel('fighters');
     if (u.kind === 'deer') {
       const q = sim.quarry().find(x => x.id === u.id);
       if (q) return hunt({ unit: u.id, q: u.q, r: u.r, how: q.how });

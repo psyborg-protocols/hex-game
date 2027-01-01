@@ -25,6 +25,7 @@ import * as mind from './mind.js';
 import * as eco from './economy.js';
 import * as jobs from './jobs.js';
 import * as raiders from './raiders.js';
+import * as fighters from './fighters.js';
 import * as fight from './fight.js';
 import * as animals from './animals.js';
 import * as places from './places.js';
@@ -146,6 +147,9 @@ export class Sim {
     const col = map.get(q, r);
     const onRoad = col?.terrain === 'path';
     if (col && (isWater(col.terrain) || isBridged(map, player))) { state.stats.crossed = 1; firstTime(state, 'crossed', isWater(col.terrain) && !isBridged(map, player) ? 'On the water' : 'Across'); }
+    const today = dayOf(state).day;
+    if (state.strides?.day !== today) state.strides = { day: today, n: 0 };
+    if (col && !isWater(col.terrain)) state.strides.n += 1;
     const { exhausted } = walkOneStep(state, { cartOnRoad: onRoad && state.worn.pack === 'cart', effort: walkEffort(col) });
     const m = mind.onStep(world, state, player);
     if (m.moments.length || m.levels.length) this.emit({ type: 'mind', ...m });
@@ -250,6 +254,7 @@ export class Sim {
   after(res) {
     if (res.changed?.length) this.emit({ type: 'art', columns: res.changed });
     if (res.column) this.emit({ type: 'built', q: res.column.q, r: res.column.r });
+    for (const b of res.broke || []) if (/_axe$/.test(b.broke || b)) this.state.stats.axesBroken = (this.state.stats.axesBroken || 0) + 1;
     for (const b of res.broke || []) this.emit(b.broke ? { type: 'broke', item: b.broke, left: b.left } : { type: 'broke', item: b });
     if (res.dulled) this.emit({ type: 'dulled', item: KNIFE });
     if (res.levels?.length) this.emit({ type: 'levels', skill: res.skill, levels: res.levels });
@@ -276,6 +281,14 @@ export class Sim {
     this.passAction(res.recipe.level >= 3 ? 2 : 1);
     return res;
   }
+  /** Those who came to help: where they stand, and for how long (fighters.js). */
+  station(n) {
+    const k = fighters.station(this.state, this.player, n);
+    const all = !fighters.following(this.state).length;
+    return k ? { ok: true, n: k, message: !all ? `${k === 1 ? 'One' : 'Some'} of you stay here. The rest, with me.` : k === 1 ? 'Stay here. I\'ll be back for you.' : "Stay here, all of you. I'll be back." } : no("There's nobody near enough to hear me.");
+  }
+  recall(post) { const k = fighters.recall(this.state, this.player, post); return k ? { ok: true, n: k, message: 'Come on. You\'re with me.' } : no("They're too far away to hear me."); }
+  extendStay(who, how) { return fighters.extend(this.state, this.player, who, how); }
   feast() {
     const who = eco.trustingVillages(this.map, this.state);
     const n = raiders.muster(this.world, this.state, this.player, Math.min(8, 2 + who.length * 2), 2);
@@ -570,6 +583,8 @@ export class Sim {
     for (const e of res.events) {
       if (e.type === 'fell') this.felled(e);
       if (e.type === 'gotAway') this.gotAway(e);
+      // Two of these, in no more than a shirt, and you start to think about it (thoughts.js).
+      if (e.type === 'fightOver' && this.state.hp <= maxHp(this.state) * 0.4) this.state.stats.mauled = (this.state.stats.mauled || 0) + 1;
       if (e.type === 'letGo') addDrop(this.state, e.q, e.r, { gold: e.gold, items: e.items });
       this.emit(e);
     }
@@ -615,8 +630,16 @@ export class Sim {
     if (u.faction === 'ally') return;
     if (u.faction === 'raider') this.state.stats.kills += 1;
     if (e.by === 'you') firstTime(this.state, `beat:${u.kind}`, `The first ${raiders.KINDS[u.kind].name.toLowerCase()}`);
-    let skinned = false;
-    const loot = raiders.spoilsOf(u, this.rng, n => { readyKnife(this.state); const got = hidesFrom(this.state, n); skinned ||= got > 0; return got; });
+    let skinned = false, short = '';
+    const loot = raiders.spoilsOf(u, this.rng, n => {
+      readyKnife(this.state);
+      const got = hidesFrom(this.state, n);
+      skinned ||= got > 0;
+      if (got < n) short = countItem(this.state, KNIFE) ? 'dullKnife' : 'noKnife';
+      return got;
+    });
+    // The moment to hear about a knife is when a good hide is lying there.
+    if (short && !isFree(this.state)) this.emit({ type: 'noHide', why: short });
     if (skinned && useTool(this.state, KNIFE, this.rng)?.dull) this.emit({ type: 'dulled', item: KNIFE });
     const at = this.map.get(u.q, u.r) && !isWater(this.map.get(u.q, u.r).terrain) || isBridged(this.map, u) ? u : this.player;
     addDrop(this.state, at.q, at.r, loot);
@@ -654,6 +677,7 @@ export class Sim {
   lieDown(passedOut = false) { return (passedOut ? sleep.beginPassOut : sleep.beginSleep)(this.world, this.state, this.player, { rng: this.rng }); }
   nightOver(result) {
     for (const e of result.events) this.happened(e);
+    if (result.cold) this.state.stats.coldNights = (this.state.stats.coldNights || 0) + 1;
     if (result.changed.length) this.emit({ type: 'art', columns: result.changed });
     if (result.died) this.fall('cold');
     else if (result.dogs.length) for (const e of fight.engage(this.world, this.state, this.player, result.dogs)) this.emit(e);

@@ -441,6 +441,24 @@ export function foodValue(state) {
   return total;
 }
 
+/**
+ * Food to hand over, worth at least `need`: [{ id, qty }], or null if you have not got it.
+ * The plainest first, and what you would sooner cook, sow or keep only if there is nothing else.
+ */
+export function foodToGive(state, need) {
+  const piles = state.inventory.map((s, i) => ({ s, i })).filter(({ s }) => s && isFood(s.id))
+    .sort((a, b) => eatRank(a.s.id) - eatRank(b.s.id) || b.i - a.i);
+  const out = [];
+  for (const { s } of piles) {
+    if (need <= 0) break;
+    const qty = Math.min(s.qty, Math.ceil(need / ITEMS[s.id].food));
+    need -= qty * ITEMS[s.id].food;
+    const have = out.find(x => x.id === s.id);
+    if (have) have.qty += qty; else out.push({ id: s.id, qty });
+  }
+  return need > 0 ? null : out;
+}
+
 /** You eat once the tank drops below this share of its size... */
 export const HUNGRY_AT = 0.4;
 /** ...and what you are saving only below this. */
@@ -487,6 +505,7 @@ function eatAt(state, i) {
   const sets = item.dish && !dishToday(state);
   state.energy = Math.min(sets ? max + item.food : Math.max(max, state.energy), state.energy + item.food);
   state.eatenThisTurn = (state.eatenThisTurn || 0) + 1;
+  if (['meat', 'fish'].includes(id) && state.stats) state.stats.ateRaw = (state.stats.ateRaw || 0) + 1;
   if (sets) {
     state.dish = { id: item.dish, day: dayOf(state).day };
     const d = DISHES[item.dish];

@@ -17,6 +17,7 @@ import { FIND_WORDS } from '../game/thoughts.js';
 import { unitPos } from '../render/units.js';
 import { tileCenter } from '../world/hexgrid.js';
 import { answer } from '../game/journal.js';
+import { SAID } from '../../data/words.js';
 
 const BEDTIME = {
   midnight: ['Midnight is close. If I do not sleep now, I will feel it all tomorrow.', ''],
@@ -101,8 +102,8 @@ export function happenings(g) {
           break;
         }
         case 'hireLapsed': say(`Somebody came from ${e.hired.name} for the ${itemName(e.hired.id).toLowerCase()}. They will not hire to me for a while.`, { tone: 'bad', ms: 6600 }); break;
-        case 'feast': chime('gold'); say(`They all came. ${e.n} of them will stand with me for a day or two.`, { tone: 'good', ms: 7000 }); break;
-        case 'signal': say(`${e.n === 1 ? 'Somebody' : `${e.n} of them`} saw the smoke, and came.`, { tone: 'good', ms: 6400 }); chime('village'); break;
+        case 'feast': chime('gold'); say(`They all came. ${e.n} of them are staying for two days. They can come with me, or I can ask them to hold a place.`, { tone: 'good', ms: 9000 }); break;
+        case 'signal': say(`${e.n === 1 ? 'One of the villagers' : `${e.n} villagers`} saw the smoke and came to help. They'll stay until this time tomorrow.`, { tone: 'good', ms: 7000 }); chime('village'); break;
         case 'place': placeDone(e); rebuilt = true; break;
         case 'ferried': movers.settle(); g.follow = true; player.leg = null; break;
 
@@ -174,6 +175,11 @@ export function happenings(g) {
         case 'fell': fell(e, later, wait); break;
         case 'fightOver': later(320, () => { if (state.hp > 0 && !events.some(x => x.type === 'gotAway')) say(g.fought?.beasts ? 'It is quiet again.' : 'That is the last of them.', { tone: 'good', ms: 3800 }); }); break;
         case 'down': break;
+        // Those who came to help, when it is not my fight.
+        case 'clash': { const u = unitOf(e.id); if (u && !quiet) { u.hitAt = performance.now(); float(overUnit(u), `\u2212${e.dmg}`, u.faction === 'ally' ? 'bad' : 'blow', 900); } break; }
+        case 'fighterSoon': if (e === events.find(x => x.type === 'fighterSoon')) say("The fighters will be going home soon. If I want them longer I'll have to feed them, or pay them.", { ms: 7000 }); break;
+        case 'fighterLeft': if (e === events.find(x => x.type === 'fighterLeft')) say('The fighters have gone home.', { ms: 5000 }); break;
+        case 'noHide': g.thinkAgain(e.why, 3, SAID[e.why], 7000); break;
 
         // ---------------------------------------------------- moon and river
         case 'omen': {

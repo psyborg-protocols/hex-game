@@ -34,8 +34,8 @@ export function cartSpot(map, at) {
     && !c.feature && !map.bridgeAt(c.q, c.r) && Math.abs(c.h - here.h) <= 1 && (c === here || canStep(map, at, c, { cart: true }))) || null;
 }
 
-/** Could a thief go through a cart standing here? Not near a door of yours, a shrine or a tower. */
-export const cartExposed = (state, c) => !homes(state).some(h => h.item !== 'tent_set' && distance(h.q, h.r, c.q, c.r) <= 3) && !sheltered(state, c)
+/** Could a thief go through a cart standing here? Not near a door of yours, a shrine, a tower or somebody on watch. */
+export const cartExposed = (state, c) => !(state.units || []).some(u => u.kind === 'militia' && u.hp > 0 && distance(u.q, u.r, c.q, c.r) <= 3) && !homes(state).some(h => h.item !== 'tent_set' && distance(h.q, h.r, c.q, c.r) <= 3) && !sheltered(state, c)
   && !state.built.some(b => b.item === 'watchtower' && distance(b.q, b.r, c.q, c.r) <= TOWER_RANGE);
 
 export function leaveCart(world, state, at) {

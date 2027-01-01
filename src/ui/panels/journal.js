@@ -9,7 +9,7 @@ import { escapeHtml } from '../ui.js';
 const WAYS = [['north', -90], ['north-east', -35], ['south-east', 35], ['south', 90], ['south-west', 145], ['north-west', -145]];
 
 /** Which way it lies, and about how far. */
-function whereabouts(player, e) {
+export function whereabouts(player, e) {
   if (e.q == null) return '';
   const n = distance(player.q, player.r, e.q, e.r);
   if (n <= 2) return 'Right here.';
@@ -18,6 +18,16 @@ function whereabouts(player, e) {
   const off = x => { const d = Math.abs(deg - x) % 360; return Math.min(d, 360 - d); };
   const [name] = [...WAYS].sort((x, y) => off(x[1]) - off(y[1]))[0];
   return `${n <= 9 ? 'A short walk' : n <= 20 ? 'Some way' : 'A long way'} ${name}.`;
+}
+
+/** Close up, and look at a hex: "q,r". */
+export function showOnMap(game, at) {
+  const [q, r] = at.split(',').map(Number);
+  game.ui.closePanel();
+  game.g.follow = false;
+  const c = tileCenter(q, r, Math.max(0, game.map.surfaceAt(q, r)));
+  game.camera.moveTo(c.cx, c.cy);
+  game.g.pings.add(q, r, 1, performance.now());
 }
 
 export const journalPanel = {
@@ -33,14 +43,7 @@ export const journalPanel = {
 
   bind(game, body) {
     for (const b of body.querySelectorAll('[data-show]')) {
-      b.addEventListener('click', () => {
-        const [q, r] = b.dataset.show.split(',').map(Number);
-        game.ui.closePanel();
-        game.g.follow = false;
-        const c = tileCenter(q, r, Math.max(0, game.map.surfaceAt(q, r)));
-        game.camera.moveTo(c.cx, c.cy);
-        game.g.pings.add(q, r, 1, performance.now());
-      });
+      b.addEventListener('click', () => showOnMap(game, b.dataset.show));
     }
   },
 };

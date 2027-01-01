@@ -181,6 +181,22 @@ img.px { image-rendering: pixelated; width: 18px; height: 18px; display: block; 
 /* A village's name: gold if it trusts you, a dull red if it does not. */
 #hud-terrain[data-tone="friend"] { color: #ffcd75; }
 #hud-terrain[data-tone="stranger"] { color: #a0574b; }
+/* Who came to help, with the hours they have left: a button, though it reads as a note. */
+.fighters-line { display: flex; align-items: center; gap: 5px; padding: 3px 8px 3px 5px; pointer-events: auto; cursor: pointer; text-align: start;
+  background: rgba(20, 16, 12, 0.72); border: 1px solid var(--panel-edge); border-radius: 3px; font-family: inherit; }
+.fighters-line img.px { width: 18px; height: 16px; image-rendering: pixelated; }
+.fighters-line b { font-style: normal; color: var(--ink); }
+.fighters-line:hover { border-color: var(--accent); }
+.fighters-line.late { color: #ff9aa5; border-color: #a0574b; }
+@media (pointer: coarse) { .fighters-line { min-height: 34px; } }
+.orders { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.orders button { padding: 6px 12px; background: #2b2519; border: 1px solid var(--panel-edge); border-radius: 3px; color: var(--ink); font-family: inherit; font-size: 12px; cursor: pointer; }
+.orders button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.orders button:disabled { opacity: 0.4; cursor: default; }
+.company p { margin: 8px 0 0; font-size: 12px; }
+.company .stay { font-size: 12px; color: #f0cf7a; white-space: nowrap; }
+.company .stay.late, .company .why-far { color: #ff9aa5; }
+
 /* The corner errand note: the goods as small icons. */
 .omen.errand img.px { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; image-rendering: pixelated; }
 /* A price beside an action, on the wheel or in a menu. */

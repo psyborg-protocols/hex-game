@@ -29,6 +29,7 @@ import { foodValue, maxEnergy, restedMaxEnergy, capacity, usedSlots, dishToday }
 import { armourOf, weaponOf, maxHp } from '../game/gear.js';
 import { maxMoveDistance, ensureTurnState } from '../game/turns.js';
 import { errandShort, dueText } from '../game/jobs.js';
+import { fighters, hoursLeft, timeWords } from '../game/fighters.js';
 import { chime } from './chime.js';
 
 
@@ -68,7 +69,7 @@ export class UI {
     this.wireCarousel();
     // The corners open on a pointer; on a touch screen there is no pointer to
     // rest on them, so a tap holds them open and a tap elsewhere lets go.
-    this.hud.addEventListener('click', () => this.hud.classList.toggle('open'));
+    this.hud.addEventListener('click', e => (e.target.closest?.('[data-fighters]') ? this.openPanel('fighters') : this.hud.classList.toggle('open')));
     document.getElementById('view').addEventListener('pointerdown', () => {
       this.hud.classList.remove('open');
     });
@@ -312,7 +313,7 @@ export class UI {
     // them, so the corner never grows down onto the menus.
     this.hudAlerts.innerHTML = `
       ${this.alert.text ? `<div class="omen ${this.alert.tone}">${escapeHtml(this.alert.text)}</div>` : ''}
-      ${errandLine(s)}${hiredLine(s)}`;
+      ${fightersLine(s)}${errandLine(s)}${hiredLine(s)}`;
 
     const stat = (img, value, title) => `<span class="stat" title="${title}">${img}<b>${value}</b></span>`;
     this.hudMore.innerHTML = `
@@ -880,6 +881,14 @@ function errandLine(s) {
   return `<div class="omen errand${left <= 6 ? ' late' : ''}">${escapeHtml(e.name)}: ${goods}${ready ? ' &check;' : ''} &middot; ${escapeHtml(dueText(s, e.due))}</div>`;
 }
 
+
+/** Who came to help, and how long they have left. Tap it to tell them something. */
+function fightersLine(s) {
+  const who = fighters(s);
+  if (!who.length) return '';
+  const left = hoursLeft(s, who);
+  return `<button type="button" class="omen fighters-line${left <= 6 ? ' late' : ''}" data-fighters title="Fighters. Tap to give them orders, or to keep them longer.">${hudIcon('fighter')}<span><b>${who.length}</b> ${who.length === 1 ? 'fighter' : 'fighters'}, ${who.some(u => u.until - Math.floor(s.turn || 0) > left + 1) ? `first one leaves in ${timeWords(left)}` : `${timeWords(left)} left`}</span></button>`;
+}
 
 /** Something hired by the day, and when it has to be back. */
 function hiredLine(s) {

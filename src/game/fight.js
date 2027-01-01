@@ -26,6 +26,7 @@ import { useTool, wears } from './ways.js';
 import { fireWithin } from './fires.js';
 import { isNight, worldClock, isFree } from './state.js';
 import { walkOptsOf } from './cart.js';
+import { GUARD_RANGE } from './fighters.js';
 
 export const TURN_BEATS = 6;
 export const THROW = { dmg: 1, ranged: [2, 3] };
@@ -456,8 +457,9 @@ export function beat(world, state, player, a, rng) {
 
   // --- those with you -----------------------------------------------------
   for (const m of allies(state)) {
-    const foe = foes(state).map(u => ({ u, d: distance(u.q, u.r, m.q, m.r) })).sort((x, y) => x.d - y.d)[0];
-    if (!foe) break;
+    // One who is holding a place comes to you only if you are fighting near it.
+    const foe = foes(state).filter(u => !m.post || distance(u.q, u.r, m.post.q, m.post.r) <= GUARD_RANGE).map(u => ({ u, d: distance(u.q, u.r, m.q, m.r) })).sort((x, y) => x.d - y.d)[0];
+    if (!foe) continue;
     if (foe.d <= 1) hurtFoe(state, foe.u, Math.max(1, KINDS.militia.dmg + (foe.u.open ? 1 : 0) - KINDS[foe.u.kind].armour), events, 'ally', { from: { q: m.q, r: m.r } });
     else { const p = stepTowards(map, state, player, m, foe.u); if (p.length) { m.q = p[0].q; m.r = p[0].r; events.push({ type: 'moved', id: m.id, path: p }); } }
   }

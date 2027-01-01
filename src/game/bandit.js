@@ -117,7 +117,7 @@ export function lootWords({ gold = 0, items = [] }) {
 /** He got away with it. It is not lost: it is in his camp. */
 export function gone(state, loot, camp, { quiet = false } = {}) {
   if (!loot.gold && !loot.items.length) return;
-  state.stats.robbed = (state.stats.robbed || 0) + 1;
+  if (!quiet) state.stats.robbed = (state.stats.robbed || 0) + 1;
   (state.stolen ||= []).push({ gold: loot.gold, items: loot.items.map(s => ({ ...s })), q: camp.q, r: camp.r, day: dayOf(state).day });
   if (!quiet) note(state, `stolen:${dayOf(state).day}`, `Robbed in the night: ${lootWords(loot)}. The tracks go down to the river, towards ${camp.name || 'their camp'}.`, { q: camp.q, r: camp.r });
 }

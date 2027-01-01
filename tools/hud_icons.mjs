@@ -67,6 +67,18 @@ const ICONS = {
     '.kyk...',
     '.kk....',
   ],
+  // A plain iron hat with a face under it: the people who come to help.
+  fighter: [
+    '...kkk...',
+    '..kwsdk..',
+    '.kwsssdk.',
+    'kssssssdk',
+    'kkkkkkkkk',
+    '.koooook.',
+    '.kokokok.',
+    '..kooyk..',
+    '...kkk...',
+  ],
   turn: [
     '....yyy...y',
     '..yyyyyyyyy',

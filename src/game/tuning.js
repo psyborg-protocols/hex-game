@@ -63,6 +63,10 @@ export const TUNING = {
   banditTrees: 0.5,       // and less among trees, in the dark
   banditWake: [0.10, 0.25, 0.42, 0.60, 0.78, 0.95],  // the chance you wake, by your Mind
   banditOff: 0.35,        // and the chance that he is already running when you do
+  // Fighters who came to help: what one wants for another day, and how much more the day after that.
+  fighterGold: 3, fighterFood: 4, fighterMore: 2,
+  fighterAlone: 1,        // what a blow of theirs does with you nowhere near (2 beside you)
+  fighterWarn: 6,         // hours before they go that they say so
   banditCart: 0.5,        // the same chances again, by half, for a cart left standing out in the open
   banditDog: 0.10,        // and a little more if there is a dog beside you
   banditCoin: 12, banditWorth: 24,        // the most coin he takes (a third of it, if less), and the most in goods
