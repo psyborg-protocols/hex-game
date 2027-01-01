@@ -1527,7 +1527,8 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
   border-radius: 3px;
   cursor: pointer;
 }
-.mode-pick { display: grid; gap: 6px; }
+.mode-pick { display: grid; gap: 6px; margin-bottom: 14px; }
+.mode-pick input { accent-color: var(--accent); }
 .mode-pick label { display: flex; gap: 10px; padding: 8px 10px; border: 1px solid var(--panel-edge); border-radius: 4px; cursor: pointer; }
 .mode-pick label:has(:checked) { border-color: var(--accent); background: rgba(217, 180, 91, 0.1); }
 .mode-pick small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.45; color: var(--ink-dim); }
