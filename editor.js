@@ -95,6 +95,7 @@ function markSelected() {
 /** A piece's own look, for its button: put down on a scrap of ground, and drawn as the game would. */
 function drawPieceIcon(ctx, p) {
   const scrap = new WorldMap({ name: 'scrap' }), x = 20, y = 30;
+  scrap.spawn = { q: 99, r: 99 };     // no old campfire under everything
   scrap.place(0, 0, p.structure === 'net_set' ? 'water' : 'grass', 0);
   if (p.structure === 'ladder') scrap.place(0, -1, 'grass', 3);
   const own = emptyPieces();
