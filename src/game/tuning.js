@@ -67,6 +67,7 @@ export const TUNING = {
   fighterGold: 3, fighterFood: 4, fighterMore: 2,
   fighterAlone: 1,        // what a blow of theirs does with you nowhere near (2 beside you)
   fighterWarn: 6,         // hours before they go that they say so
+  swarmEvening: 0.85, swarmDay: 0.45,   // catching wild bees with them all at home, and with half of them out
   banditCart: 0.5,        // the same chances again, by half, for a cart left standing out in the open
   banditDog: 0.10,        // and a little more if there is a dog beside you
   banditCoin: 12, banditWorth: 24,        // the most coin he takes (a third of it, if less), and the most in goods

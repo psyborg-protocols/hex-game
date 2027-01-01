@@ -35,6 +35,7 @@ function sources(id) {
   for (const p of Object.values(PLACES)) if (id in (p.gives || {})) out.push({ how: `place:${p.name}`, skill: 'mind', tool: p.name });
   if (id === 'egg') out.push({ how: 'coop', skill: 'homesteading', tool: 'coop' });
   if (id === 'dog') out.push({ how: 'feed a wild dog', skill: 'mind', tool: '' });
+  if (id === 'wild_skep') out.push({ how: 'catch a swarm', skill: 'homesteading', tool: 'skep_empty' });
   if (id === 'tent_set') out.push({ how: 'pitch the tent', skill: 'homesteading', tool: 'tent' });
   if (id === 'cart_set') out.push({ how: 'leave the cart', skill: 'woodcrafting', tool: 'cart' });
   return out;
@@ -141,6 +142,7 @@ function reach({ ways, village = false, places = [] }) {
     if (lv.homesteading >= 2 && have.has('campfire')) { have.add('ore'); have.add('stone'); }
     if (lv.homesteading >= 1) for (const c of Object.values(CROPS)) if (have.has(c.item)) work('homesteading', `sow:${c.id}`);
     if (have.has('tent')) have.add('tent_set');
+    if (have.has('skep_empty')) have.add('wild_skep');
     if (have.has('cart')) have.add('cart_set');
     if (have.has('stone_axe')) have.add('axe_head');
     for (const r of all) {
@@ -185,7 +187,7 @@ test('the wild path reaches everything but what the villages keep for themselves
   const { have, lv } = reach({ ways: Object.keys(WAYS), places: Object.keys(PLACES) });
   eq(Object.values(lv), [5, 5, 5, 5, 5], 'every skill can be finished with no village');
   const kept = Object.keys(ITEMS).filter(id => !have.has(id)).sort();
-  eq(kept, ['bellows', 'cloak', 'coop', 'dog', 'egg', 'hen', 'hive', 'lime', 'net', 'net_set', 'skep', 'yew_bow'].sort());
+  eq(kept, ['bellows', 'cloak', 'coop', 'dog', 'egg', 'hen', 'lime', 'net', 'net_set', 'skep', 'yew_bow'].sort());
 });
 
 test('a level is breadth as well as time: there is always enough that is new to make', () => {

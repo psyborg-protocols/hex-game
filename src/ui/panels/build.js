@@ -12,7 +12,7 @@ import { icon, escapeHtml } from '../ui.js';
 const GROUPS = [
   ['Fire', ['campfire', 'hearth', 'stone_hearth', 'brick_furnace', 'stone_furnace']],
   ['Home', ['hut', 'house']],
-  ['The farm', ['field', 'coop', 'hive', 'net_set']],
+  ['The farm', ['field', 'coop', 'hive', 'hive_wild', 'net_set']],
   ['Getting about', ['ladder', 'bridge']],
   ['Keeping it', ['palisade', 'stone_wall', 'watchtower', 'shrine']],
 ];

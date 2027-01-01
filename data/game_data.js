@@ -111,6 +111,8 @@ export const ITEMS = {
   tent:       I('tent', 'Hide Tent', 'gear', { placeable: true, iconId: 'tent' }),
   hen:        I('hen', 'Hens', 'gear', { stack: 2, only: 'farmers' }),
   skep:       I('skep', 'Bee Skep', 'gear', { only: 'herbalists' }),
+  skep_empty: I('skep_empty', 'Empty Skep', 'gear'),
+  wild_skep:  I('wild_skep', 'Skep of Wild Bees', 'gear', { iconId: 'skep_wild' }),
   net:        I('net', 'Fishing Net', 'gear', { only: 'fishers' }),
 
   // ----------------------------------------------------------- structures
@@ -152,7 +154,7 @@ export const ITEM_BASE_PRICES = {
   wood_tongs: 6, iron_tongs: 28, iron_hammer: 30, iron_axe: 32, pickaxe: 52, saw: 32, bellows: 40, boat: 42,
   basket: 10, cart: 60, staff: 5, spear: 9, bow: 14, yew_bow: 58, sword: 80, shield: 18,
   hide_armor: 24, iron_mail: 110, boots: 14, cloak: 18, whetstone: 9, dog: 40, tent: 26,
-  hen: 10, skep: 20, net: 16,
+  hen: 10, skep: 20, net: 16, skep_empty: 5, wild_skep: 12,
 };
 
 /** How much a structure takes before raiders tear it down. */
@@ -176,6 +178,7 @@ export const RECIPES = {
   // ======================================================== WOOD CRAFTING
   cord_reed:    R('cord_reed', 'Twist Cord', 'woodcrafting', 0, { reed: 2 }, { cord: 2 }, { xp: 3 }),
   cord_hide:    R('cord_hide', 'Cut Hide Cord', 'woodcrafting', 0, { hide: 1 }, { cord: 4 }, { xp: 3, tools: ['bone_knife'] }),
+  weave_skep:   R('weave_skep', 'Weave a Skep', 'woodcrafting', 1, { reed: 6, cord: 1 }, { skep_empty: 1 }, { xp: 4 }),
   basket:       R('basket', 'Basket', 'woodcrafting', 1, { reed: 5, branch: 2 }, { basket: 1 }),
   fishing_rod:  R('fishing_rod', 'Fishing Rod', 'woodcrafting', 1, { branch: 1, cord: 1, bone: 1 }, { fishing_rod: 1 }, { xp: 5 }),
   staff:        R('staff', 'Staff', 'woodcrafting', 1, { branch: 2, cord: 1 }, { staff: 1 }, { xp: 5 }),
@@ -223,6 +226,7 @@ export const RECIPES = {
   hide_armor:   R('hide_armor', 'Hide Armour', 'homesteading', 3, { hide: 4, cord: 2 }, { hide_armor: 1 }, { tools: ['bone_knife'] }),
   coop:         R('coop', 'Coop', 'homesteading', 2, { hen: 2, branch: 6, cord: 2 }, { coop: 1 }, { xp: 12, ...build }),
   hive:         R('hive', 'Set the Hive', 'homesteading', 2, { skep: 1 }, { hive: 1 }, { xp: 10, ...build }),
+  hive_wild:    R('hive_wild', 'Set the Wild Hive', 'homesteading', 2, { wild_skep: 1 }, { hive: 1 }, { xp: 10, ...build }),
   net_set:      R('net_set', 'Set the Net', 'homesteading', 1, { net: 1, branch: 2 }, { net_set: 1 }, { xp: 8, ...build }),
   house:        R('house', 'House', 'homesteading', 4, { block: 6, plank: 6, cord: 2 }, { house: 1 }, { xp: 40, ...build, on: 'hut', tools: ['iron_hammer'], needs: ['skill:stoneworking:3'] }),
   feast:        R('feast', 'Lay a Feast', 'homesteading', 5, { bread: 3, stew: 3, cake: 2 }, {}, { xp: 20, tools: [['house', 'hut']], effect: 'feast' }),

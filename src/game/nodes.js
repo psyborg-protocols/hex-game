@@ -180,7 +180,7 @@ export function nodesAt(map, state, col) {
     if (has.has('gather_flint') && bedLeft(map, state, col, 'gather_flint') > 0) place('flint', 'gather_flint', true);
     if (has.has('dig_clay') && bedLeft(map, state, col, 'dig_clay') > 0) place('clay', 'dig_clay', true);
     if (has.has('take_log') && !gone('take_log')) place('fallen', 'take_log', true);
-    if (has.has('take_honey')) place('bees', 'take_honey', !back('take_honey'));
+    if (has.has('take_honey') && !gone('take_honey')) place('bees', 'take_honey', !back('take_honey'));
     if (has.has('open_cache') && !gone('open_cache')) place('cache', 'open_cache', true);
     if (has.has('fish') && !back('fish')) {
       const waters = neighbors(col.q, col.r).map(n => map.get(n.q, n.r)).filter(isWaterCol);

@@ -170,7 +170,8 @@ export function farmDawn(world, state, events, rng) {
         if (o && o.soil < SOIL_MOST) o.soil += 1;
       }
     }
-    if (b.item === 'hive' && day % 2 === 0) f.honey = Math.min(4, (f.honey || 0) + 1 + (neighborsMeadow(map, col) ? 1 : 0));
+    // Bees that were bought are used to this. Wild ones take their time.
+    if (b.item === 'hive' && day % (f.wild ? 4 : 2) === 0) f.honey = Math.min(4, (f.honey || 0) + 1 + (neighborsMeadow(map, col) ? 1 : 0));
     if (b.item === 'net_set') f.fish = Math.min(4, (f.fish || 0) + 2);
   }
   // Crows: nobody picked it, so they do. A hand or a dog about keeps them off.

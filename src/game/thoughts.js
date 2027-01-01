@@ -19,6 +19,7 @@ import { findPath } from '../world/pathfinding.js';
 import { hasCart } from './cart.js';
 import { insightsFree, isDull } from './ways.js';
 import { armourOf } from './gear.js';
+import { nestHere, beesHome } from './swarm.js';
 import { kindOf } from './economy.js';
 import { TIPS } from '../../data/words.js';
 import { fireWithin } from './fires.js';
@@ -51,7 +52,9 @@ const THOUGHTS = [
   ['sow', w => homes(w.state).length > 0 && lv(w.state, 'homesteading') >= 1 && !hasBuilt(w.state, 'field') && cropsToSow(w.state).length > 0, 'I have seed, and I have a home. The ground beside it wants turning.'],
   ['weeds', w => w.near(2, c => c.feature?.type === 'field' && c.feature.crop && !c.feature.ripe), 'A field looked after gives more than one left alone.'],
   ['hens', w => has(w.state, 'hen') && !hasBuilt(w.state, 'coop'), 'They will want a coop, and a fire or a dog between them and the night.'],
-  ['bees', w => has(w.state, 'skep') && !hasBuilt(w.state, 'hive'), 'I should set this down among flowers. Or beside a field.'],
+  ['swarm_wait', w => has(w.state, 'skep_empty') && !beesHome(w.state) && nestHere(w.map, w.state, w.player), "Half the bees are out looking for flowers. If I wait until evening, they'll all be at home."],
+  ['swarm_smoke', w => has(w.state, 'skep_empty') && beesHome(w.state) && nestHere(w.map, w.state, w.player) && !w.fireNear(1), "They're all in there now. I want a campfire going right beside them before I try anything."],
+  ['bees', w => (has(w.state, 'skep') || has(w.state, 'wild_skep')) && !hasBuilt(w.state, 'hive'), 'I should set this down among flowers. Or beside a field.'],
   ['bricks', w => has(w.state, 'brick', 4) && !hasBuilt(w.state, 'hearth') && !hasBuilt(w.state, 'brick_furnace'), 'Bricks enough for a hearth. A fire that is there in the morning.'],
   ['iron', w => has(w.state, 'ore') && !hasBuilt(w.state, 'stone_furnace') && !hasBuilt(w.state, 'brick_furnace'), 'Iron, asleep in a rock. It would take more fire than I have ever made.'],
   ['tongs', w => has(w.state, 'ingot') && !has(w.state, 'iron_tongs') && !has(w.state, 'wood_tongs'), 'It takes tongs to make tongs. Green wood might stand it, for a heat or two.'],

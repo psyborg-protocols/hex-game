@@ -16,6 +16,7 @@ import { waitingIn, cropsToSow } from './farm.js';
 import { isFire, isLitFire, isOldCamp, feedable } from './fires.js';
 import { mendCost } from './build.js';
 import { cartStops } from './cart.js';
+import { nestHere, beesHome, swarmWants } from './swarm.js';
 import { countItem } from './inventory.js';
 import { maxHp } from './gear.js';
 import { ITEMS, itemName, isNight, isFree } from './state.js';
@@ -139,6 +140,8 @@ export function offersHere(sim) {
     if (countItem(state, 'lime') && !c.feature?.lime && ['stone_wall', 'stone_furnace', 'house', 'shrine'].includes(c.feature?.item)) add('lime', `Lime the ${itemName(c.feature.item)}`, pic('lime'), { id: `lime:${c.q},${c.r}`, col: c });
     if (c.feature?.item === 'tent_set' && !(c.feature.stash || []).some(Boolean)) add('packTent', 'Roll Up the Tent', pic('tent'), { col: c });
   }
+
+  if (countItem(state, 'skep_empty') && nestHere(map, state, player)) add('catchSwarm', beesHome(state) ? 'Catch the Swarm' : 'Catch the Swarm Now', pic('skep_empty'), { important: beesHome(state) && !swarmWants(map, state, player) });
 
   // What the ground gives, once you have stood and looked: so a rock does not
   // turn up a moment before the berries do.

@@ -32,6 +32,7 @@ import * as places from './places.js';
 import * as sleep from './sleep.js';
 import * as bandit from './bandit.js';
 import * as ways from './ways.js';
+import { catchSwarm } from './swarm.js';
 import { walkOptsOf, leaveCart, takeCart, cartNear, cartNews } from './cart.js';
 import { KNIFE, hidesFrom, readyKnife, useTool, grindstone, isDull } from './ways.js';
 import { TUNING } from './tuning.js';
@@ -233,6 +234,15 @@ export class Sim {
     if (id in HIDDEN) this.learned('mind', mind.onFind(this.state, q, r, id));
     this.after(res);
     this.passAction(1);
+    return res;
+  }
+  /** Smoke them, and shake them into the skep (swarm.js). */
+  catchSwarm() {
+    if (this.state.fight) return no('Not now.');
+    const res = catchSwarm(this.world, this.state, this.player, this.rng);
+    if (!res.ok) return res;
+    this.after({ ...res, stung: 0 });
+    this.passAction(2);
     return res;
   }
   /** Put the edge back on the knife. The stone is still a stone. */

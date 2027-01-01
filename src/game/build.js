@@ -284,12 +284,12 @@ export function build(world, state, at, recipeId, target, ctx = {}, opts = {}) {
     return done(item === 'campfire' ? 'The spark takes, and there is a fire.' : 'You build the hearth, and light it.');
   }
 
-  place(map, state, col, item, opts);
+  place(map, state, col, item, { ...opts, wild: recipeId === 'hive_wild' });
   return done(`You put up the ${itemName(item).toLowerCase()}.`);
 }
 
 /** Stand a structure on a column. */
-export function place(map, state, col, item, { lime = false, ends } = {}) {
+export function place(map, state, col, item, { lime = false, ends, wild = false } = {}) {
   let hp = STRUCTURE_HP[item] || 8;
   if (lime) hp *= 2;
   col.feature = {
@@ -298,7 +298,7 @@ export function place(map, state, col, item, { lime = false, ends } = {}) {
     ...(ITEMS[item]?.stand ? { stand: true } : {}),
     ...(ITEMS[item]?.stash ? { stash: new Array(ITEMS[item].stash).fill(null) } : {}),
     ...(item === 'coop' ? { feed: 0, eggs: 0 } : {}),
-    ...(item === 'hive' ? { honey: 0 } : {}),
+    ...(item === 'hive' ? { honey: 0, ...(wild ? { wild: true } : {}) } : {}),
     ...(item === 'net_set' ? { fish: 0 } : {}),
     ...(lime ? { lime: true } : {}),
   };

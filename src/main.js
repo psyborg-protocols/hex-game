@@ -289,6 +289,11 @@ export function start(res, { restored = null, seed: wanted = null, free = false 
       case 'mend': return timed('Mending', 800, 'build', () => did(sim.mend(o.col)));
       case 'lime': return timed('Pointing it', 900, 'build', () => did(sim.lime(o.col), { tone: 'good' }));
       case 'packTent': return timed('Rolling it up', 700, 'build', () => did(sim.packTent(o.col)));
+      case 'catchSwarm': return timed('Smoking them out', 1600, 'forage', () => {
+        const r = sim.catchSwarm();
+        if (r.stung) game.ui.floatText(me, `\u2212${r.stung} stung!`, 'bad');
+        if (did(r, { gain: r.caught ? r.message : null, tone: 'bad' }) && r.caught) { chime('gold'); g.thinkOf(['wild_skep']); }
+      });
       case 'harvest': return doHarvest(o.harvest);
       case 'prospect': return game.doProspect();
       case 'sit': return sitHere();
