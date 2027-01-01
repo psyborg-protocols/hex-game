@@ -367,7 +367,7 @@ the moon, which is longer now.)
 - New: brick, spear, axe head, bone, iron hammer, lime, honey, egg, beans, pumpkin, cake, broth, tent, house, coop,
   hive, net, two furnaces, yew bow, bellows, hens, bees.
 
-## 12. For Asher to overrule
+## 12. The calls that are easiest to overrule
 
 1. The five chapters and on-screen goals are gone.
 2. Levels want breadth as well as xp.
