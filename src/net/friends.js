@@ -198,7 +198,7 @@ export class Friends {
     room.on('shaky', id => this.shaky(id || hostId, true));
     room.on('steady', id => this.shaky(id || hostId, false));
     if (room.role === 'host') {
-      room.on('join', c => { this.kept[c.id] = { ...this.kept[c.id], name: c.name, color: c.color, seat: c.seat }; this.meet(c); g.game.ui.ping({ kind: 'level', title: `${c.name} is here` }); });
+      room.on('join', c => { this.kept[c.id] = { ...this.kept[c.id], name: c.name, color: c.color, seat: c.seat }; this.meet(c); g.game.ui.murmur(`${c.name} is here.`, { tone: 'good', ms: 4600 }); });
       room.on('leave', id => this.part(id));
     } else room.on('over', why => this.hostGone(why));
     this.onRoster();
@@ -215,8 +215,11 @@ export class Friends {
     if (card.q === undefined && !p.heard) { p.q = this.g.player.q; p.r = this.g.player.r; }
     const o = this.others.get(card.id) || new Other(this.g.map, p);
     o.card = p;
+    o.equipped ||= { cloak: true, color: card.color };
+    p.shaky = false;
     this.others.set(card.id, o);
     this.tag(card);
+    this.tags.get(card.id)?.el.classList.remove('shaky');
   }
   part(id) {
     const name = this.nameOf(id);
@@ -234,7 +237,7 @@ export class Friends {
     for (const id of [...this.others.keys()]) if (!here.has(id)) this.part(id);
     for (const p of room.roster) {
       if (p.id === this.me) { if (g.state.playerColor !== p.color) { g.state.playerColor = p.color; g.game.syncPlayerGear(); } continue; }
-      if (!this.others.has(p.id)) { this.meet(p); if (!this.isHost && party.sim.state.time > 3) g.game.ui.ping({ kind: 'level', title: `${p.name} is here` }); } else { Object.assign(party.cards[p.id], p); this.tag(p); }
+      if (!this.others.has(p.id)) { this.meet(p); if (!this.isHost && party.sim.state.time > 3) g.game.ui.murmur(`${p.name} is here.`, { tone: 'good', ms: 4600 }); } else { Object.assign(party.cards[p.id], p); this.tag(p); }
     }
     g.game.ui.updateHud();
     if (['friends', 'menu'].includes(g.game.ui.openPanelName)) g.game.ui.refreshPanel();

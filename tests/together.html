@@ -189,8 +189,8 @@ const SCENES = {
     ok(go, 'somebody beside you can be traded with');
     game(a).mp.openTrade(mp(b).me);
     await till(() => game(b).ui.openPanelName === 'swap', 'the other to see it', 8000);
-    mp(a).tradeOffer([{ id: 'log', qty: 2 }], 0);
-    mp(b).tradeOffer([], 5);
+    mp(a).tradeOffer({ log: 2 }, 0);
+    mp(b).tradeOffer({}, 5);
     await sleep(500 + LAG * 3);
     mp(a).tradeAccept();
     await sleep(200 + LAG * 2);
