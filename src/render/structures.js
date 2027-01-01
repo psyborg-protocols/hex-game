@@ -501,7 +501,7 @@ const DRAW = {
     const n = Math.min(3, opts.hens ?? 2);
     const hen = i => {
       const slow = t * 0.35 + i * 2.1, k = Math.sin(slow);
-      const at = [[12, -5], [-12, 3], [9, 8]][i];
+      const at = [[9, -3], [-9, 3], [6, 6]][i];
       const hx = x + at[0] + Math.round(k * 2), peck = Math.sin(t * 2.1 + i * 2.3) > 0.45;
       drawWork(ctx, `hen_${i % 2}${peck ? '_peck' : ''}`, hx, y + at[1], { flip: Math.cos(slow) < 0 });
     };
@@ -803,15 +803,8 @@ const PLACE = {
   cold_forge(ctx, x, y, t, done) { if (done) DRAW.forge(ctx, x, y, t); else drawWork(ctx, 'cold_forge', x, y); },
   old_tower(ctx, x, y, t, done) { if (done) DRAW.watchtower(ctx, x, y, t); else drawWork(ctx, 'old_tower', x, y); },
   old_bridge(ctx, x, y, t, done) { if (!done) drawWork(ctx, 'old_bridge', x, y); },
-  standing_stones(ctx, x, y, t, done) {
-    drawWork(ctx, 'standing_stones', x, y);
-    // The cut marks hold a light of their own. Once you have sat with them it stays, and stops asking.
-    const k = done ? breathe(t, 0.9, 0.35, 0.5) : breathe(t, 1.7, 0.1, 0.95);
-    for (const [dx, dy, rows] of [[-3, -21, 0], [7, -16, 1], [-13, -13, 2], [11, -3, 3]]) {
-      [['.0.', '0.0', '.0.', '.0.'], ['0.0', '.0.', '0.0'], ['00.', '..0', '00.'], ['0..', '00.', '0.0']][rows]
-        .forEach((r, j) => [...r].forEach((c, i) => { if (c === '0') px(ctx, `rgba(115, 239, 247, ${k.toFixed(3)})`, x + dx + i, y + dy + j); }));
-    }
-  },
+  // Nobody has read the marks for a long time. Once you have, the moss is off them.
+  standing_stones(ctx, x, y, t, done) { drawWork(ctx, done ? 'stones_read' : 'standing_stones', x, y); },
   lost_garden(ctx, x, y, t, done) {
     drawWork(ctx, done ? 'garden_kept' : 'lost_garden', x, y);
     bees(ctx, x + 2, y - 17, t, 3, 8, 4);
@@ -819,8 +812,10 @@ const PLACE = {
   bear_cave(ctx, x, y, t, done) {
     drawWork(ctx, done ? 'cave_home' : 'bear_cave', x, y);
     if (done) {
-      const g = breathe(t, 3.1, 0.08, 0.2);
-      disc(ctx, `rgba(240, 138, 44, ${g.toFixed(3)})`, x + 1, y - 19, 6); disc(ctx, `rgba(255, 194, 90, ${g.toFixed(3)})`, x + 1, y - 19, 3);
+      const g = breathe(t, 3.1, 0.06, 0.16);
+      disc(ctx, `rgba(240, 138, 44, ${g.toFixed(3)})`, x - 1, y - 17, 7); disc(ctx, `rgba(255, 194, 90, ${g.toFixed(3)})`, x - 1, y - 16, 4);
+      flame(ctx, x - 1, y - 14, t, 2);
+      smoke(ctx, x, y - 30, t);
     } else if (t % 5.3 < 0.18) px(ctx, '#17121d', x - 1, y - 19, 5, 1);         // it blinks
   },
 };

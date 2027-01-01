@@ -15,7 +15,7 @@ import * as beasts from './art/beasts.mjs';
 import { deckEnd } from './art/broken.mjs';
 
 const S = {};
-for (const id of ['old_mine', 'mine_open', 'bear_cave', 'cave_home', 'cold_forge', 'old_tower', 'standing_stones', 'old_bridge', 'bridge_pile', 'lost_garden', 'garden_kept']) S[id] = places[id]();
+for (const id of ['old_mine', 'mine_open', 'bear_cave', 'cave_home', 'cold_forge', 'old_tower', 'standing_stones', 'stones_read', 'old_bridge', 'bridge_pile', 'lost_garden', 'garden_kept']) S[id] = places[id]();
 for (const id of ['house', 'tent_set', 'coop', 'hive', 'net_set', 'brick_furnace', 'brick_furnace_cold']) S[id] = works[id]();
 for (const kind of ['deer', 'boar', 'bear']) for (let i = 0; i < 4; i++) S[`${kind}_${i}`] = beasts[kind](i);
 S.deer_graze = beasts.deer(0, true); for (let i = 0; i < 4; i++) S[`boar_angry_${i}`] = beasts.boar(i, true);

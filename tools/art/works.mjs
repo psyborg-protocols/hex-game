@@ -96,26 +96,25 @@ export const tent_set = () => {
   return p;
 };
 
+/** Knee high to a house: a box on legs under a bit of thatch, with a plank up to the hole. */
 export const coop = () => {
   const p = new Paint();
-  p.ground(1, 1, 10, 2);
-  for (const x of [-7, 5]) p.rows(x, -3, ['bgb', 'bfb', 'beb', 'aaa']);
-  // boards, a gap of dark under them
-  p.rect(-6, -3, 12, 1, 'o');
-  for (let i = 0; i < 4; i++) { const y = -11 + i * 2; p.h_(-7, y, 14, i % 2 ? 'f' : 'g').h_(-7, y + 1, 14, 'd'); p.h_(4, y, 3, 'e').h_(4, y + 1, 3, 'c'); }
-  p.h_(-7, -11, 14, 'c');
-  // the pop-hole, and somebody at home
-  p.rows(-4, -10, ['.bbbb.', 'boooob', 'boonnb', 'bo%nob', 'boMnob', 'bbbbbb']);
-  p.rows(3, -9, ['bbbb', 'bXXb', 'bbbb']);
-  // straw coming out of everything
-  p.rows(-8, -4, ['Q.', 'VQ']); p.rows(1, -5, ['V.QV', '.Q..']);
-  // the ramp
-  p.rows(-6, -3, ['..bggb', '..bcfb', '.bggb.', 'bcfb..', 'bbbb..']);
-  roof(p, -9, -18, 18, 7, THATCH, { inset: 0.9 });
-  p.rows(-5, -19, ['||||||||,,']); p.px(-8, -11, ':').px(-4, -11, ';').px(2, -11, ':').px(6, -11, ':');
-  p.outline(own);
-  // a trough
-  p.rows(3, 2, ['bbbbbbbb', 'bVQVQVOb', 'aaaaaaaa']);
+  p.ground(1, 1, 6, 1);
+  p.rows(-6, -10, [
+    '...|||,,,,...',
+    '..|||,,,;;;..',
+    '.|,,,,;;;;;:.',
+    ';:;::;:;::::?',
+    '.?ggfffffdd?.',
+    '..gfbbbffdd..',
+    '..gfbXbffdc..',
+    '..ddbXbdddc..',
+    '..a.cfb...a..',
+    '..acfb....a..',
+    '..bfb.....a..',
+  ]);
+  p.outline((x, y, near) => (y > -3 ? null : own(x, y, near)));
+  p.px(3, -3, 'V').px(4, -3, 'Q').px(-5, -3, 'Q');
   return p;
 };
 

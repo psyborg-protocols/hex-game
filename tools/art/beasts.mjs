@@ -112,6 +112,7 @@ export const bear = step => beast(BEAR, BEAR_LEGS, step, { x: -15, y: -18, legY:
 
 // ----------------------------------------------------------------------- hens
 const HEN = { n: 'n', m: 'm', k: 'k' }, RED = { n: 'g', m: 'e', k: 'c' };
-const HEN_UP = ['......%%..', '.....%nnn.', '.k...nXnH.', 'knk..nn%..', 'knnkknnn..', 'knmnnnnm..', '.kmmnnm...', '..kmmk....', '...H.H....'];
-const HEN_DOWN = ['.k........', 'knk.kkk...', 'knnnnnnk..', 'knmnnnnnk.', '.kmmnnmnn%', '..kmmk.nXn', '...H.H.%nH'];
-export const hen = (red, down) => { const p = new Paint(24, 24, 12, 18); p.ground(0, 0, 4, 0); const R = down ? HEN_DOWN : HEN_UP; p.rows(-4, 1 - R.length, R, red ? RED : HEN); return p; };
+// Small: two of them would fit under the cloak. Comb, beak, tail, two legs, and no room for an eye.
+const HEN_UP = ['...%.', 'k..nH', 'nnnn.', 'kmnm.', '.H.H.'];
+const HEN_DOWN = ['k....', 'nnn..', 'nnnn.', 'kmnn%', '.H.HH'];
+export const hen = (red, down) => { const p = new Paint(24, 24, 12, 18); p.ground(0, 0, 2, 0); const R = down ? HEN_DOWN : HEN_UP; p.rows(-2, 1 - R.length, R, red ? RED : HEN); return p; };
