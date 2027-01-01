@@ -421,3 +421,58 @@ From your fourth round of notes:
 28. Two voices: the Wanderer in the pack and the world, and plain words that say "you" in menus and
     whenever the game refuses or explains.
 29. The boots no longer say that they climb steeper. They never should have, and the two hexes stay.
+
+## 13. With friends
+
+Your idea is the heart of it: nobody waits for anybody during the day. Each of you plays your own
+hours, and the end of the day, when everybody drops, is where you come together again.
+
+**The day.** Your hours are yours. What is near you (raiders, animals, your fighters) moves on your
+hours; what is near nobody moves on the slowest player's; if two of you are equally near, one of you
+carries it, always the same one. Sleep, fires, farms and the moon are settled once, at the shared
+morning. Whoever finishes first sleeps and is told who the morning is waiting for. If the last one has
+put the phone down for a minute, the others may go on without them.
+
+**The night of a raid.** You may play up to dusk at your own pace. They only set out when it is night for
+all of you, and until it is over nobody gets more than two hours ahead.
+
+**Fighting side by side.** A fight takes in every friend within three hexes of a foe, or beside a friend
+who is fighting. Nothing happens until each of you has done one thing; then they answer, all at once. You
+see what they are about to do before you choose, as you do alone. Take longer than 20 seconds and you are
+taken to be standing your guard. More friends bring more raiders: 30 in 100 more for each, up to twelve,
+and one more guard at each camp.
+
+**Going down.** With a friend still up you are down, not done for: a friend beside you with a hand free
+can get you up with three hearts, and if they win without you, you get up with one. If all of you go down,
+each of you falls. A fall before dusk costs eight hours and not the whole day, so that nobody has to
+sit and watch.
+
+**What is shared, together.** The land, houses, chests, carts, fields, hives, hens, villages' trust and
+their stock. Your own: pack, purse, skills, insights, journal, the land you have seen, the dog, tools on loan
+and shifts at a craftsman's. Loot is on the ground for whoever takes it. Fighters follow whoever called
+them; one posted somewhere answers to any of you. There is one thief a night, not one each.
+
+**A race.** Whoever burns a camp has a point, and the Warlord's Hold is worth two; a tie goes to
+whoever burned the Hold. What you build is yours: nobody else can open it, sleep in it or mend it, but they can
+break it down (a hut takes seven hours with bare hands and three with an axe or a hammer, a house about
+twice that), and then
+what was in it is on the ground. Crops, eggs and honey go to whoever gets there first. Villages know
+each of you separately.
+
+**Fighting each other.** Both choose in secret: a strike gets in before a lunge, a lunge goes through a
+guard and catches whoever steps back, a guard turns a strike and gives a heart of it back, and stepping
+back gets you away from a strike and out of it. What you carry and wear counts as it does against a
+raider. Whoever goes down falls, and nobody can go for them again until the next day.
+
+**Coming late, and learning.** You come in at this morning with what everybody starts with, and learn
+half as fast again until you are within three levels of the others.
+
+**Lines that break.** A player who loses the line is shown as lost, the others play on, and everything they
+did is there when they are back. Loading the page again puts you straight back. If the host goes
+without a word the others give them a quarter of a minute and then the world goes on in the next one's browser; a
+host who comes back after that comes in as a guest. Each of you has a copy, kept apart from your own
+game, which you can open alone later.
+
+Easiest to overrule: two hours' lead on the night of a raid; 20 seconds to choose; 30 in 100 more
+raiders for each of you; eight hours for a fall; no fighting each other unless it is a race; the Hold at two points;
+half as fast again for whoever comes late.

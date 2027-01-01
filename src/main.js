@@ -303,7 +303,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
     }
     if (state.race) for (const c of [player, ...neighbors(player.q, player.r)].map(n => map.get(n.q, n.r))) {
       const theirs = theirsAt(state, c);
-      if (theirs && c.feature) offers.push({ id: `down:${c.q},${c.r}`, kind: 'breakDown', col: c, label: `Break Down ${game.mp.nameOf(theirs.by)}'s ${itemName(theirs.item)}`, icon: 'icons/hammer.svg' });
+      if (theirs && c.feature) offers.push({ id: `down:${c.q},${c.r}`, kind: 'breakDown', col: c, label: `Break Down ${game.mp.nameOf(theirs.by) === 'Somebody' ? 'the' : `${game.mp.nameOf(theirs.by)}'s`} ${itemName(theirs.item)}`, icon: 'icons/hammer.svg' });
     }
     if (!offers.length) { ui.clearContext(); return; }
     ui.setContext(offers, player, take);

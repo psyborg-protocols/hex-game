@@ -281,10 +281,11 @@ export class Friends {
     this.cutOff ||= Date.now();
     const closed = why === 'closed';
     if (why !== 'lost') g.game.ui.notify(closed ? `${name} has left the game.` : why === 'brb' ? `${name}'s page has closed. I'll wait a moment in case they come back.` : `The connection to ${name} is gone.`, 5200, 'bad');
-    // Unless they said goodbye, they may be back: try the old door first. After that the
+    // Unless they said goodbye, they may be back: try the old door first. (Lost without a word,
+    // and they have been tried for long enough already: room.js.) After that the
     // world is opened again by whoever came in next, and the others look for it there.
     const from = closed ? this.move + 1 : this.move;
-    const mineAt = Date.now() + (why === 'lost' ? 30000 : closed ? 0 : HOLD) + mine * TURN;
+    const mineAt = Date.now() + (why === 'lost' ? 30000 : closed || why === 'gone' ? 0 : HOLD) + mine * TURN;
     // Quick tries first: one that lands while their page is still loading is never answered.
     for (let wait = 1800; this.moving && Date.now() < mineAt; wait = Math.min(5000, wait + 800)) {
       try { await this.follow(from, from + 2, wait); return; } catch { await pause(400); }

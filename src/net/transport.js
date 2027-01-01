@@ -205,7 +205,10 @@ export class LoopbackHub {
  */
 export function badLine(peer, { lag = 0, drop = 0 } = {}) {
   if (!lag && !drop) return peer;
-  let deadUntil = 0;
+  let deadUntil = 0, closing = false;
+  // What is on its way when the page closes still gets there.
+  const flushes = [];
+  globalThis.addEventListener?.('pagehide', () => { closing = true; for (const f of flushes) f(); }, { capture: true });
   const wrap = conn => {
     const out = { peer: conn.peer, handlers: {}, get open() { return conn.open; } };
     const line = (give) => {
@@ -219,7 +222,8 @@ export function badLine(peer, { lag = 0, drop = 0 } = {}) {
         give(q.shift().m);
         next();
       };
-      return m => { q.push({ m, at: Date.now() + lag * (0.6 + 0.8 * Math.random()) }); if (!busy) next(); };
+      flushes.push(() => { while (q.length) give(q.shift().m); });
+      return m => { if (closing) { give(m); return; } q.push({ m, at: Date.now() + lag * (0.6 + 0.8 * Math.random()) }); if (!busy) next(); };
     };
     const say = line(m => { try { conn.send(m); } catch { /* it went dead under us */ } });
     const hear = line(m => out.handlers.data?.forEach(h => h(m)));

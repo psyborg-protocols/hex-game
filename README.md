@@ -33,7 +33,7 @@ Plain ES modules and canvas 2D. No build step, no dependencies.
 
 ```
 node tools/serve.js                        # then open http://localhost:8080
-node tests/all.mjs                         # 20 suites
+node tests/all.mjs                         # 24 suites
 node tools/play.mjs 1 wild axe,hammer,knife 0/1 45 trace    # watch a game played by nobody
 sh tools/batch.sh 8 village axe,knife,hammer 65 | node tools/summary.mjs
 node tools/build_art.mjs                   # repaint decor/Works.png from tools/art
@@ -43,9 +43,41 @@ node tools/bundle.mjs dist/index.html      # one page with everything in it (nee
 In the browser console `game.g.sim` is the whole of the rules: the page, the tests and
 the simulated player all play through it.
 
-**Not carried over from the released game:** playing with friends (`src/net`), the
-chapters, saving to a file, and the map editor, whose play-test link was tied to the
-old rules. They are untouched on `main`.
+**Gone from the released game:** the five chapters and their goals. A game saved by the released
+version doesn't open in this one (the rules underneath are different); it is left where it is in the
+browser, untouched.
+
+## With friends
+
+Menu, **Play with friends**, "Open the world", and send the link. Two to four players, each in their
+own browser, with no server of our own: PeerJS introduces the browsers to each other and they talk
+directly from then on.
+
+- Everybody plays **their own day at their own pace**. Morning comes when all of you have gone to
+  sleep or dropped where you stood. On the night of a raid you reach nightfall together, and stay
+  within two hours of each other until it is over.
+- **Together**: one world, one set of houses, villages that know you all. Fights are side by side:
+  each of you does one thing, and then they answer. If you go down, a friend can help you up.
+- **A race**: the most camps burned wins. Your houses and your name with the villages are your own, and
+  you can fight each other, both choosing in secret.
+- Loading the page again puts you back where you were. If the host leaves, the world moves to the
+  next player's browser and the game goes on. `docs/next/design.md`, section 13, says how and why.
+
+`src/game/party.js` holds the rules of it (and `duel.js` the fights between you), with no network in
+it; `src/net/` is the line between the browsers. Every browser plays the whole game for itself and
+sends what it changed; where two of you change the same thing at once, the host's order decides.
+
+```
+node tools/coop.mjs 3 16 someworld 40 village         # three simulated players, 40 ms apart (add "race")
+tests/together.html                                   # real copies of the game playing each other, on one page
+tests/together.html?n=4&lag=150&drop=25               # ... four of them, on a slow line that keeps breaking
+tests/together.html?line=tab                          # ... without a direct connection, for browsers that bar it
+```
+
+## The map editor and saved files
+
+`editor.html` paints land, puts down anything the game can build or grow, opens a saved game, and plays
+the result. The menu has **Save to a file** and **Open a saved file**.
 
 ## Layout
 
@@ -62,9 +94,12 @@ src/
     skills.js ways.js crafting.js build.js fires.js farm.js economy.js jobs.js
     discovery.js mind.js places.js journal.js thoughts.js     what pulls you on
     offers.js         what can be done from where you stand
+    party.js shared.js duel.js     playing with friends, and against them
     tuning.js         every number worth turning
   view/               what the rules look like: movers, scene, fight, village, words
   ui/                 panels and the row along the bottom
+  net/                the line between the browsers, trading, and the others on your screen
+editor.html/.css/.js  the map editor
 data/game_data.js     items, recipes, skills, crops, villages, old places
 tests/                laws.test.mjs holds the design; rules and fight hold the play
 tools/bot/            the simulated player
