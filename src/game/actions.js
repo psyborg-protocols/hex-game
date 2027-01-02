@@ -20,7 +20,7 @@ export * from './fires.js';
 export * from './build.js';
 
 const roll = (rng, [lo, hi]) => lo + Math.floor(rng.next() * (hi - lo + 1));
-const TOO_TIRED = 'Too tired to work. You need something to eat.';
+const TOO_TIRED = 'Too tired to work. You need something to eat, or a rest.';
 
 /** What may be buried: nobody leaves nothing. */
 const CACHES = [

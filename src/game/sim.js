@@ -153,7 +153,7 @@ export class Sim {
       this.emit(e);
     }
   }
-  /** Wait a turn, or several, until something happens. */
+  /** Pass a turn, or several, until something happens. It rests you (restGain in turns.js). */
   wait(n = 1) {
     for (let i = 0; i < n; i++) if (this.settle(addTurnProgress(this.world, this.state, this.player, 1, { ...this.turnCtx(), resting: true }))) return { ok: true, stopped: true };
     return { ok: true };
@@ -464,6 +464,15 @@ export class Sim {
     const res = eco.takeLesson(this.state, col);
     if (res.ok) this.passAction(3);
     return res;
+  }
+  /** Put a salve on, out of a fight. In one it goes on by itself when it is that or fall (fight.js). */
+  useSalve() {
+    const { state } = this, healed = Math.min(ITEMS.salve.heal, maxHp(state) - state.hp);
+    if (state.fight || state.hp <= 0 || !countItem(state, 'salve')) return no('Not now.');
+    if (healed <= 0) return no("I'm not hurt, so I'd only be wasting it.");
+    if (!isFree(state)) removeItem(state, 'salve', 1);
+    state.hp += healed;
+    return { ok: true, healed, message: "It stings, but that's already better." };
   }
   heal(col) { return this.simple(eco.beHealed(this.state, col)); }
 

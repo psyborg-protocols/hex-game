@@ -183,7 +183,7 @@ export const CLEAR = {
   field: 'Sow two grain, beans, pumpkins or herbs, and harvest two or three days later. It has to be within 2 hexes of your home, and good soil gives more.',
   tent: "A home you can carry. Pitch it anywhere flat to sleep out of the cold, and pack it up again in the morning. It won't keep a thief out.",
   hut: 'Home. Sleep here and no thief or cold can reach you. You wake with 8 hearts back and 6 more energy for the day. It also holds 16 slots of your things.',
-  hearth: 'A fire you can keep burning for good. Bake bread and cake here, cook, and rest beside it. If you fall, this is where you wake up.',
+  hearth: 'A fire you can keep burning for good. Bake bread and cake here, cook, and rest beside it for more energy. If you fall, this is where you wake up.',
   bread: 'Restores 4 energy. If it is the first dish you eat in a day, you walk a third further all day.',
   stew: 'Restores 7 energy. If it is the first dish you eat in a day, you get 3 more hearts for the day and heal 3.',
   boots: 'Walk 2 more hexes each turn.',
@@ -211,7 +211,7 @@ export const CLEAR = {
   iron_mail: 'Takes 2 off every hit while you wear it.',
 
   // ------------------------------------------------------------------ mind
-  salve: 'Heals 5 hearts. You use it automatically in a fight when you are badly hurt.',
+  salve: 'Heals 5 hearts. Put it on whenever you need it. In a fight it goes on by itself when you are badly hurt.',
 
   // ------------------------------------ found, or sold, and never in a recipe
   berries: 'Restores 1 energy. You can eat them raw.',

@@ -69,7 +69,7 @@ const THOUGHTS = [
 
   // --- wear and tear
   ['hungry', w => w.state.energy <= maxEnergy(w.state) * 0.35 && foodValue(w.state) === 0, "I'm hungry, and I've got nothing left to eat. There have to be some berries around here."],
-  ['hurt', w => w.state.hp <= 4 && !w.state.fight, 'That really hurts. I need to go and sit by a fire for a while.'],
+  ['hurt', w => w.state.hp <= 4 && !w.state.fight, "That really hurts. I need a fire and a good night's sleep, or something to put on it."],
   ['pack_full', w => usedSlots(w.state) >= capacity(w.state) - 1 && !w.state.worn.pack, "My pack's almost full. I could carry more if I wove a basket out of reeds."],
 ];
 

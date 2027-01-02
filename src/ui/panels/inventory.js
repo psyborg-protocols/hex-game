@@ -109,6 +109,7 @@ function packMenu(game, idx, x, y) {
   const name = item?.name || slot.id;
   const lender = lentBy(game.state, slot.id);
   const arrange = [
+    ...(slot.id === 'salve' && game.state.hp < maxHp(game.state) ? [{ label: 'Put it on', run: () => { game.doSalve(); game.ui.refreshPack(true); } }] : []),
     ...(isFood(slot.id) && idx !== 0 ? [{ label: 'Eat this first', run: () => moved(game, eatFirst(game.state, idx)) }] : []),
     { label: 'Move', run: () => beginMove(game, { slot: idx }) },
   ];

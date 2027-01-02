@@ -17,10 +17,10 @@ import { isFire, isLitFire, isOldCamp, feedable } from './fires.js';
 import { mendCost } from './build.js';
 import { cartStops } from './cart.js';
 import { nestHere, beesHome, swarmWants } from './swarm.js';
-import { countItem } from './inventory.js';
+import { countItem, foodValue, maxEnergy } from './inventory.js';
 import { maxHp } from './gear.js';
 import { ITEMS, itemName, isNight, isFree, theirsAt } from './state.js';
-import { warmHere } from './turns.js';
+import { restGain } from './turns.js';
 import { sleepContext } from './sleep.js';
 import { abroad } from './raiders.js';
 import { canFeed } from './fight.js';
@@ -150,7 +150,7 @@ export function offersHere(sim) {
     for (const h of sim.harvests()) {
       if (!h.ok) continue;
       const gives = Object.keys(HARVESTS[h.spec.id]?.yields || {})[0];
-      const icon = { hunt: pic('cord'), check_snare: pic('meat'), open_cache: 'icons/chest.svg', gather_cracked: pic('stone') }[h.spec.id] || pic(gives);
+      const icon = { hunt: 'icons/abilities/snare.svg', check_snare: 'icons/rabbit_face.svg', open_cache: 'icons/chest.svg', gather_cracked: pic('stone') }[h.spec.id] || pic(gives);
       const snare = h.spec.id === 'check_snare' && state.snares[`${player.q},${player.r}`];
       if (snare) { const got = snareCaught(state, snare); add('harvest', got ? 'Take the Rabbit' : 'Take Back the Cord', got ? icon : pic('cord'), { id: h.spec.id, harvest: h.spec.id, important: true }); continue; }
       add('harvest', h.spec.name, icon, { id: h.spec.id, harvest: h.spec.id });
@@ -160,9 +160,13 @@ export function offersHere(sim) {
   if (!sim.canLook() && sim.scenicHere()) add('sit', 'Sit a While', hud('eye'));
 
   // Rest, and the night.
-  if (state.hp < maxHp(state) && warmHere(sim.world, state, player) && !(night && !abroad(state).length)) add('rest', 'Rest and Mend', hud('heart'), { important: state.hp <= maxHp(state) * 0.5 });
+  const up = night || abroad(state).length > 0;
+  const gain = restGain(sim.world, state, player);
+  if (countItem(state, 'salve') && state.hp <= maxHp(state) - ITEMS.salve.heal) add('salve', 'Put On a Salve', pic('salve'), { gain: ITEMS.salve.heal, of: 'heart', important: state.hp <= maxHp(state) * 0.5 });
   const sc = sleepContext(map, state, player);
   if (night && !sc.raiders) add('sleep', sleepLabel(sc), hud('tired'), { cost: isFree(state) ? 0 : sc.canAfford ? sc.cost : 0, important: true });
-  if (night || abroad(state).length) add('wait', 'Wait a Turn', hud('hourglass'));
+  // Passing a turn is resting. By day it is only offered once you could do with it.
+  if (gain >= 1 && (up || state.energy <= maxEnergy(state) / 2)) add('rest', 'Rest a Turn', hud('hourglass'), { gain: Math.floor(gain), of: 'energy', important: !up && state.energy < 2 && !foodValue(state) });
+  else if (up) add('wait', 'Wait a Turn', hud('hourglass'));
   return out;
 }

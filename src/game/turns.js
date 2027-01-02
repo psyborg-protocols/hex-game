@@ -93,14 +93,11 @@ export function advanceTurn(world, state, player, ctx = {}) {
     if (fatigued) state.energy = Math.min(state.energy ?? 0, maxEnergy(state));
   }
 
+  // A turn of rest first, and then food, if it is still wanted: sitting down saves you a meal.
+  if (ctx.resting) state.energy += restGain(world, state, player);
   const eaten = topUp(state);
   const most = maxHp(state);
   if (state.turn % TURNS_PER_DAY === 0 && state.hp > 0 && state.hp < most && !state.fight) state.hp = Math.min(most, state.hp + 1);
-  // Sitting by a fire or behind your own door mends you, slowly.
-  if (ctx.resting && !state.fight && state.hp > 0 && state.hp < most && warmHere(world, state, player)) {
-    state.rested = (state.rested || 0) + 1;
-    if (state.rested % TUNING.restTurns === 0) state.hp += 1;
-  }
   if (state.hp > most) state.hp = most;
 
   const events = [];
@@ -134,6 +131,12 @@ export function advanceTurn(world, state, player, ctx = {}) {
 /** By a lit fire, or at home. */
 export const warmHere = (world, state, at) => !!at && !!world?.map && (fireWithin(world.map, state, at, 1)
   || homes(state).some(h => distance(h.q, h.r, at.q, at.r) <= 1));
+
+/** The energy a turn of rest would give you here. Only energy: hearts come back with sleep, salve and stew. */
+export function restGain(world, state, at) {
+  if (state.fight || isFree(state)) return 0;
+  return Math.max(0, Math.min(warmHere(world, state, at) ? TUNING.restWarm : TUNING.restEnergy, maxEnergy(state) - (state.energy || 0)));
+}
 
 /** A shrine keeps watch: a little Mind each morning, and new finds in the ground it looks over. */
 function shrines(world, state, events) {

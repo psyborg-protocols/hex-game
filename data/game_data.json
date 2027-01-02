@@ -270,7 +270,7 @@
       "kind": "food",
       "stack": 10,
       "icon": "icons/salve.svg",
-      "desc": "Heals 5 hearts. You use it automatically in a fight when you are badly hurt.",
+      "desc": "Heals 5 hearts. Put it on whenever you need it. In a fight it goes on by itself when you are badly hurt.",
       "heal": 5
     },
     "bone_knife": {
@@ -646,7 +646,7 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/clay_oven.svg",
-      "desc": "A fire you can keep burning for good. Bake bread and cake here, cook, and rest beside it. If you fall, this is where you wake up.",
+      "desc": "A fire you can keep burning for good. Bake bread and cake here, cook, and rest beside it for more energy. If you fall, this is where you wake up.",
       "hp": 8,
       "iconId": "clay_oven"
     },

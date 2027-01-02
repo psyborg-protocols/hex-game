@@ -44,7 +44,7 @@ export function placeWays(state, col) {
         const have = countItem(state, id) - lentCount(state, id);
         if (have < n) reasons.push(`${n - have} ${itemName(id)}`);
       }
-      if (!canSpend(state, 2)) reasons.push('Too tired. Eat something first.');
+      if (!canSpend(state, 2)) reasons.push('Too tired. Eat something first, or rest.');
     }
     return { ...w, index, ok: !reasons.length, reasons };
   });

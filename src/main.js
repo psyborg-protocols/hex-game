@@ -85,7 +85,7 @@ import { VILLAGE_CARDS } from './ui/village_cards.js';
 const CONTROLS_KEY = 'hexquest.next.controls';
 /** What lies about on a hex that you would have to clear before you could sit there. */
 const CLUTTER = new Set(['stone', 'branch', 'reeds', 'berries', 'grain', 'beans', 'herb', 'flint', 'clay', 'fallen']);
-const NIGHT_TURN = 0.32, NIGHT_SETTLE = 0.7, REST_TURN = 0.4, SHIFT_TURN_MS = 900, BEAT_MS = 460;
+const NIGHT_TURN = 0.32, NIGHT_SETTLE = 0.7, SHIFT_TURN_MS = 900, BEAT_MS = 460;
 const WORK_ANIM = { bakery: 'forage', inn: 'forage', carpenter: 'chop', mason: 'mine', smithy: 'build' };
 const HARVEST_MS = { fell_tree: 1100, quarry: 1200, mine_ore: 1200, gather_cracked: 1000, take_log: 1000, open_cache: 1300, fish: 1300, shoot_rabbit: 700, hunt: 900 };
 
@@ -183,7 +183,6 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
   let eye = false;
   let night = null;        // a night being slept through, a turn at a time
   let working = null;      // a shift at a village
-  let resting = null;      // sitting by a fire until you are mended
   let shade = isNight(state) ? 0.36 : 0;
   let hudClock = 0;
   let thoughtClock = 0;
@@ -222,7 +221,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
   };
 
   /** Hands free: nothing under way that a click would interrupt. */
-  const idle = () => !night && !working && !resting && !g.acting && !player.moving && !game.ui.busy;
+  const idle = () => !night && !working && !g.acting && !player.moving && !game.ui.busy;
   const syncPlayerGear = () => { player.equipped = playerGearSnapshot(state); };
 
   // ------------------------------------------------------------- after a verb
@@ -265,7 +264,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
   function refreshContext() {
     const ui = game.ui;
     const { party } = game.mp;
-    if (night || working || resting || player.moving || game.ui.busy) { ui.clearContext(); ui.setBar(resting ? restBar() : night?.waiting ? waitBar(party) : null); return; }
+    if (night || working || player.moving || game.ui.busy) { ui.clearContext(); ui.setBar(night?.waiting ? waitBar(party) : null); return; }
     if (state.fight && party && (state.down || party.acted)) {
       // Your one thing is done, or you are down: it is somebody else's move.
       ui.clearContext();
@@ -363,7 +362,8 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
       case 'harvest': return doHarvest(o.harvest);
       case 'prospect': return game.doProspect();
       case 'sit': return sitHere();
-      case 'rest': return beginRest();
+      case 'rest': return game.doWaitTurn();
+      case 'salve': return game.doSalve();
       case 'sleep': return game.doSleep();
       case 'wait': return game.doWaitTurn();
       case 'swap': return game.mp.openTrade(o.who);
@@ -588,20 +588,16 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
     refreshContext();
   }
 
-  const restBar = () => [{ id: 'say', say: 'Resting' }, { id: 'up', label: 'Get up', icon: 'icons/hud/hand.svg', run: endRest }];
-  function beginRest() {
+  /** Pass a turn sitting down. It gives you some energy back; press again for another. */
+  function restTurn() {
+    const had = state.energy, ate = foodValue(state);
     player.stop();
     player.seated = true;
-    resting = { wait: REST_TURN };
-    refreshContext();
-  }
-  function endRest() { resting = null; refreshContext(); }
-  function stepRest(dt) {
-    resting.wait -= dt;
-    if (resting.wait > 0) return;
-    resting.wait += REST_TURN;
-    const r = sim.wait(1);
-    if (!r.ok || r.stopped || state.hp >= maxHp(state) || state.fight) resting = null;
+    sim.wait(1);
+    const more = Math.round(state.energy - had);
+    if (more > 0 && !state.fight) game.ui.floatText(me, `+${more} energy`, 'heal');
+    if (foodValue(state) === ate) moodWas = null;      // rested, not fed: nothing to chew on
+    if (state.fight) player.seated = false;
     flush();
   }
 
@@ -640,7 +636,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
   }
 
   function showFall(d) {
-    night = null; resting = null; g.acting = false; g.timers = []; g.options = [];
+    night = null; g.acting = false; g.timers = []; g.options = [];
     g.movers.settle();
     stopWork(null);
     player.stop();
@@ -923,7 +919,8 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
       g.after(60, () => game.doSleep());
     },
     sleepLabel: () => sleepLabel(sleepContext(map, state, player)),
-    doWaitTurn() { if (idle() && !state.fight) { sim.wait(1); flush(); } },
+    doWaitTurn() { if (idle() && !state.fight) restTurn(); },
+    doSalve() { const r = sim.useSalve(); if (r.ok) game.ui.floatText(me, `+${r.healed} salve`, 'heal'); did(r, { tone: 'good' }); },
 
     doFeedFire(col) {
       const r = sim.feedFire(col);
@@ -1311,7 +1308,6 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
     const hex = hexAt(w);
     if (g.village) return village.click(hex, w);
     if (working) return game.ui.notify("You're working. Press Stop if you want to leave early.");
-    if (resting) return endRest();
     if (night || g.acting || game.ui.busy || game.mp.party?.duels?.cur) return;
 
     if (state.fight) {
@@ -1585,7 +1581,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
     if (!mp.active) return;
     mp.tick(dt);
     if (!mp.active) return;
-    if (night) stepNight(dt); else if (resting) stepRest(dt);
+    if (night) stepNight(dt);
     const { party } = mp;
     if (!party || now - heardAt < 60) return;
     const d = party.duels?.cur;
@@ -1621,7 +1617,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
       const want = t < 10 ? 0 : t === 10 ? 0.06 : t === 11 ? 0.17 : t <= 21 ? 0.36 : t === 22 ? 0.24 : 0.11;
       shade += (want - shade) * Math.min(1, dt * 4);
       updateDog({ map, state, player, boat: pathOpts().boat }, dt);
-      if (!game.mp.active) { if (night) stepNight(dt); else if (resting) stepRest(dt); }
+      if (!game.mp.active && night) stepNight(dt);
       hudClock += dt;
       if (hudClock > 0.25) { hudClock = 0; updateAlert(); }
       thoughtClock += dt;

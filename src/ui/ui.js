@@ -438,7 +438,7 @@ export class UI {
       const b = document.createElement('button');
       b.className = `context-button${offer.important ? ' important' : ''}`;
       b.dataset.k = String(k);
-      b.innerHTML = `${offer.icon ? `<img class="px" src="${offer.icon}" alt="">` : ''}<span>${escapeHtml(offer.label)}</span>${costTag(offer.cost)}`;
+      b.innerHTML = `${offer.icon ? `<img class="px" src="${offer.icon}" alt="">` : ''}<span>${escapeHtml(offer.label)}</span>${costTag(offer.cost)}${gainTag(offer)}`;
       b.addEventListener('click', e => {
         e.stopPropagation();
         b.blur();
@@ -869,6 +869,11 @@ function moonPips(moon, s) {
       last && moon.phase === 'omens' ? 'omens' : '', last && raid ? 'raid' : ''].filter(Boolean).join(' ');
     return `<i class="${cls}"></i>`;
   }).join('')}</div>`;
+}
+
+/** What a thing gives you, beside the action that gives it. */
+function gainTag({ gain, of }) {
+  return gain ? `<span class="coin gain"><b>+${gain}</b><img class="px" src="icons/hud/${of}.svg" alt="${of}"></span>` : '';
 }
 
 /** A price as a coin and its number, beside an action that costs something. */

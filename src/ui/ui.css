@@ -1302,6 +1302,7 @@ button.well:hover, button.well:focus-visible {
 .coin { display: inline-flex; align-items: center; gap: 3px; }
 .coin img.px { width: 14px; height: 14px; image-rendering: pixelated; }
 .coin b { font: bold 12px Verdana, Tahoma, sans-serif; color: #ffe23b; text-shadow: 1px 1px 0 #000; }
+.coin.gain b { color: #a6f08a; }
 .purse { display: flex; justify-content: flex-end; margin: -30px 26px 10px 0; }
 /* The stall's wares: each a well, its price on a tag beneath. */
 .wares { display: grid; grid-template-columns: repeat(4, 56px); gap: 10px 8px; justify-content: center; }

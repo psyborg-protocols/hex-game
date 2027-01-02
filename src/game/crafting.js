@@ -156,7 +156,7 @@ export function checkRecipe(state, recipeId, ctx = {}, extraCost = null) {
   if (fee && (state.gold || 0) < fee) reasons.push(`${fee} coin to use the forge`);
 
   const energyNeeded = energyCost(recipe);
-  if (!canSpend(state, energyNeeded)) reasons.push('Too tired. Eat something first.');
+  if (!canSpend(state, energyNeeded)) reasons.push('Too tired. Eat something first, or rest.');
   if (carried && !hasRoomFor(state, out[0], out[1])) reasons.push('No room to carry it.');
 
   return { ok: reasons.length === 0, recipe, reasons, missingInputs, toolPlan, inputs, energyNeeded, fuel, fee };

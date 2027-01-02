@@ -26,7 +26,6 @@ import * as eco from '../../src/game/economy.js';
 import * as jobs from '../../src/game/jobs.js';
 import * as places from '../../src/game/places.js';
 import * as raiders from '../../src/game/raiders.js';
-import { warmHere } from '../../src/game/turns.js';
 import { insightsFree } from '../../src/game/ways.js';
 import { isLitFire, fuelLeft } from '../../src/game/fires.js';
 import { ladderReach, homeFor } from '../../src/game/build.js';
@@ -788,7 +787,11 @@ export class Bot {
     this.mark('crossed');
     const need = t.boss ? 6.8 : 1.2 + t.n * 0.75;
     if (this.strength() < need) return { cost: INF, weak: true };
-    if (this.s.hp < maxHp(this.s) * 0.85) return { cost: 1, run: () => { this.rest(); return true; } };
+    if (this.s.hp < maxHp(this.s) * 0.85) {
+      // Hurt: a salve, or sleep. Close to them already, sit tight until it is dark; otherwise there is plenty to be getting on with.
+      if (this.have('salve')) return { cost: 1, run: () => this.sim.useSalve().ok };
+      return t.d < 14 ? { cost: 1, run: () => { this.layLow(); return true; } } : { cost: INF };
+    }
     return { cost: t.d / 3, run: () => {
       this.bold = true;
       const at = this.beside(t.c, false);
@@ -802,14 +805,10 @@ export class Bot {
       return true;
     } };
   }
-  /** Mend: by the nearest fire or home, or one lit here. */
-  rest() {
-    if (isNight(this.s)) return this.night();
-    if (warmHere(this.sim.world, this.s, this.p)) return this.sim.wait(1);
+  /** Badly hurt by day, with no salve: keep near a bed until it is dark enough to sleep. */
+  layLow() {
     const h = this.bed();
     if (h && h.far > 0 && h.far < 12) return this.go(h);
-    const f = this.putUp('campfire');
-    if (f.cost < INF && f.run) return f.run();
     return this.sim.wait(1);
   }
 
@@ -965,7 +964,10 @@ export class Bot {
     if (this.bedtime()) { this.night(); return; }
     // Dusk: head for a bed, with a fire's worth of wood.
     if (t >= 12 && t < 14) { this.doing = 'dusk'; const b = this.bed(); if (b && b.d > 3 && b.d < 16) { this.go(b); return; } if (!b && this.have('branch') < 3) { const p = this.get('branch', 3); if (p.run && p.cost < 10) { p.run(); return; } } if (t >= 13) { this.night(); return; } }
-    if (s.hp <= maxHp(s) * (this.resting ? 0.75 : 0.45) && !isNight(s)) { if (countItem(s, 'salve') && s.hp < 4) { /* kept for a fight */ } if (foodValue(s) > 4) { this.doing = 'mending'; this.rest(); this.resting = (this.resting || 0) + 1; if (this.resting < 24) return; } } else this.resting = 0;
+    if (s.hp <= maxHp(s) * 0.45 && this.have('salve')) this.sim.useSalve();
+    if (s.hp <= 3 && foodValue(s) > 4) { this.doing = 'laying low'; this.layLow(); return; }
+    // Low, with little in the pack: sit down for a turn rather than eat the last of it.
+    if (s.energy <= maxEnergy(s) * 0.4 && foodValue(s) < 6) { this.doing = 'resting'; this.mark('rested'); (this.rests = (this.rests || 0) + 1); sim.wait(1); return; }
     this.pick();
     if (s.fight) return;
     if (freeSlots(s) < 2) this.makeRoom();

@@ -48,22 +48,41 @@ const save = (name, g) => writeFileSync(join(root, `${name}.svg`), svg(g));
 const A = {};
 
 A.snare = grid(`
+.............kk.
+............kok.
+............kork
+....kkkkkk.wkokk
+..kkllglgtywkork
+.klgllgggywlkork
+.kllggyyyygtkork
+klggyykkkkyykork
+klgyykkkkkkyykrk
+kgtykkkkkkkkykrk
+kgrykkkkkkkkyrtk
+krrykkkkkkkkyrpk
+krpyykkkkkkyyrpk
+.kkrryyyyyyrrkk.
+...kkkkkkkkkk...
 ................
-...kkkkkk.......
-..kyooooork.....
-.kyrkkkkkrok....
-.kok....kkrok...
-.kok......kyk...
-.kok......kyk...
-.kok.....kkykk..
-.kok....kyykyyk.
-.kok...kyk...kyk
-.kok...kok...kok
-.kok...kok...kok
-.kok.l..kookook.
-lkrklgl..kkkkk.l
-glklgglglgllgllg
-.gg.tgtggtgtggt.
+`);
+/** What you find in it, on the button: the face that looks out at you. */
+const RABBIT = grid(`
+...kkk....kkk...
+..kook....kook..
+..koyk....kyok..
+..koyk....kyok..
+..koyk....kyok..
+..kooyk..kyork..
+...kookkkkook...
+..kooooooooork..
+.koooooyooooork.
+.kokkooyyookkrk.
+.kokwoowwookwrk.
+.koooowrrwooork.
+..kooowwwwoork..
+..kkooowwoorkk..
+....kkkkkkkk....
+................
 `);
 
 A.split_planks = grid(`
@@ -489,5 +508,6 @@ const hammer = ['.kkkkk.', 'kwsssdk', 'ksdkddk', '.kkykk.', '..kok..', '..kok..'
 A.mend_tower = over(shift(load('watchtower'), -3, 0), 9, 7, hammer);
 A.mend_forge = over(load('forge'), 9, 1, hammer);
 
+save('rabbit_face', RABBIT);
 for (const [id, g] of Object.entries(A)) save(`abilities/${id}`, g);
 console.log(`${Object.keys(A).length} ability pictures`);

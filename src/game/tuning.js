@@ -42,7 +42,7 @@ export const TUNING = {
 
   // ---------------------------------------------------------------- fires
   campfireTurns: 14, logTurns: 24, branchTurns: 6, hearthMost: 240,
-  restTurns: 2,           // turns by a fire that mend one heart
+  restEnergy: 4, restWarm: 6,             // energy a turn of rest gives back, and by a fire or at home
   crackRockTurns: 4, crackedStone: 4, crackedOre: 2,
   lightSeen: 7,           // how far off a fire at night is seen
 

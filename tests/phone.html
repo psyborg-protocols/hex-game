@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!--
-  snare.html: the game itself, at the size of a phone, going through a snare from the
-  rabbit to the catch, slowly enough to watch. Opened as a play test, so no saved game
-  is touched.   tests/snare.html?away=1 for the one that gets away.
+  phone.html: the game itself, at the size of a phone, going through a snare from the
+  rabbit to the catch, and then a rest, slowly enough to watch. Opened as a play test, so
+  no saved game is touched.   tests/phone.html?away=1 for the rabbit that gets away.
 -->
-<html lang="en"><head><meta charset="utf-8"><title>Snare</title>
+<html lang="en"><head><meta charset="utf-8"><title>On a phone</title>
 <style>
   body { margin: 0; background: #14110c; color: #e8dcc4; font: 14px/1.5 system-ui, sans-serif; display: flex; flex-wrap: wrap; gap: 16px; }
   iframe { inline-size: 390px; block-size: 780px; border: 0; background: #000; }
@@ -18,11 +18,14 @@ import { distance, neighbors } from '../src/world/hexgrid.js';
 const away = new URLSearchParams(location.search).get('away') === '1';
 const out = document.getElementById('log'), sleep = ms => new Promise(r => setTimeout(r, ms));
 const say = (t, cls = '') => { const d = document.createElement('div'); d.className = cls; d.textContent = t; out.append(d); };
+addEventListener('error', e => ok(false, e.message)); addEventListener('unhandledrejection', e => ok(false, e.reason?.message || 'stopped'));
 let fails = 0; const ok = (c, t) => { if (!c) fails++; say(`${c ? 'ok' : 'FAIL'}  ${t}`, c ? 'good' : 'bad'); };
 
 // A world with a burrow a few steps from where you wake, on open ground.
 let map, den;
-for (let i = 0; !den; i++) { map = generateWorld({ seed: `snare${i}` }); den = [...map].find(c => burrowOn(map, c) && ['grass', 'meadow'].includes(c.terrain) && !c.feature && distance(c.q, c.r, map.spawn.q, map.spawn.r) === 2); }
+const open = c => c && !c.feature && ['grass', 'meadow'].includes(c.terrain), from = (c, d) => distance(c.q, c.r, map.spawn.q, map.spawn.r) === d;
+const beside = c => neighbors(c.q, c.r).map(n => map.get(n.q, n.r)).find(n => open(n) && n.h === c.h && !from(n, 0));
+for (let i = 0; !den; i++) { map = generateWorld({ seed: `snare${i}` }); den = [...map].find(c => burrowOn(map, c) && open(c) && from(c, 2) && Math.abs(c.h - map.get(map.spawn.q, map.spawn.r).h) <= 1 && beside(c)); }
 localStorage.setItem(PLAYTEST_KEY, JSON.stringify(playtestData(map, emptyPieces(), {})));
 const f = document.createElement('iframe'); f.src = '../index.html?playtest=1'; document.getElementById('frame').append(f);
 await new Promise(r => { f.onload = r; });
@@ -37,7 +40,7 @@ state.units = []; state.animals = []; g.g.fx.version++; g.flush({ quiet: true })
 const buttons = () => [...w.document.querySelectorAll('#actions button')];
 const press = re => { const b = buttons().find(x => re.test(x.textContent)); b?.click(); return !!b; };
 const go = async c => { const p = g.tileCenter(c.q, c.r, g.map.surfaceAt(c.q, c.r)); g.tap({ x: p.cx, y: p.cy }); for (let i = 0; i < 80 && (player.q !== c.q || player.r !== c.r || player.moving); i++) await sleep(100); return player.q === c.q && player.r === c.r; };
-const near = neighbors(den.q, den.r).map(n => g.map.get(n.q, n.r)).find(c => c && !c.feature && c.h === den.h && distance(c.q, c.r, g.map.spawn.q, g.map.spawn.r) > 0);
+const near = beside(den);
 
 await sleep(1500); ok(await go(near), 'next to the burrow'); await sleep(2500);
 ok(await go(den), 'on its hex, and it runs for its front door'); await sleep(1800);
@@ -49,5 +52,13 @@ state.turn += 8; g.g.fx.version++; g.flush(); await sleep(3000); say(`thinks: ${
 ok(await go(den), 'and back'); await sleep(900);
 ok(press(away ? /Take Back the Cord/ : /Take the Rabbit/), away ? 'the cord to take back' : 'a rabbit to take'); await sleep(1800);
 ok(!state.snares[k], 'the burrow is empty'); ok(state.inventory.some(x => x?.id === (away ? 'cord' : 'meat')), away ? 'the cord is in the pack' : 'meat in the pack');
+
+// Worn out and a little hurt, with nothing to eat: a turn's rest gives energy, and no hearts.
+state.inventory.forEach((x, i) => { if (x && ['meat', 'berries'].includes(x.id)) state.inventory[i] = null; });
+state.energy = 5; state.hp = 7; g.ui.updateHud(); g.flush(); await sleep(1500);
+const hour = state.turn; ok(press(/Rest a Turn/), 'a button to rest'); await sleep(1500);
+ok(state.turn === hour + 1 && state.energy === 9, `one turn, and ${state.energy - 5} energy back`); ok(state.hp === 7, 'and no hearts'); await sleep(2500);
+state.inventory[state.inventory.indexOf(null)] = { id: 'salve', qty: 1 }; state.hp = 4; g.flush(); await sleep(1500);
+ok(press(/Put On a Salve/), 'a salve to put on'); await sleep(1500); ok(state.hp === 9, 'five hearts back');
 say(fails ? `${fails} FAILED` : 'ALL PASSED', fails ? 'bad' : 'good'); document.title = fails ? 'FAILED' : 'ALL PASSED'; localStorage.removeItem(PLAYTEST_KEY);
 </script></body></html>
