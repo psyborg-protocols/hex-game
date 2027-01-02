@@ -20,6 +20,12 @@ down, no cart for the simulated player, fighters, wild bees) won 157 of 200, aga
 It fell 22 times in 200 games, against 19. All of that is within luck. It does not lay feasts, so what
 fighters do was tried by itself: design.md, "Those who come to help".
 
+After that came burrows and a rest that gives energy and no hearts. Twenty-four worlds, the same five
+ways, before and after: 99 of 120 won against 90, and 16 falls against 22. All of the difference is
+without villages (57 of 72 against 48; with them 42 of 48 both times), where hurt now costs a night.
+With sleep as it was it came out lower still (21 of 36 wild games, against 27), so a night's sleep gives
+more hearts than it did.
+
 What follows is the third version: five nights between raids, the thief, the cold by height, and a
 slow Mind. The second version is in the last columns.
 
