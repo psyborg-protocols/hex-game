@@ -24,6 +24,7 @@ import { kindOf } from './economy.js';
 import { TIPS } from '../../data/words.js';
 import { fireWithin } from './fires.js';
 import { cropsToSow } from './farm.js';
+import { snareCaught } from './nodes.js';
 
 const has = (s, id, n = 1) => countItem(s, id) >= n;
 const lit = s => (s.stats?.firesLit || 0) > 0;
@@ -91,6 +92,7 @@ const TIPS_AT = [
   ['door', 2, w => (w.state.stats.robbed || 0) >= 2 && !homes(w.state).some(h => h.item !== 'tent_set') && 'door'],
   ['axes', 1, w => (w.state.stats.axesBroken || 0) >= 3 && w.state.ways?.axe?.how !== 'taught' && w.sells('log') && 'axes'],
   ['raw', 2, w => (w.state.stats.ateRaw || 0) >= 3 && 'raw'],
+  ['snare', 3, w => Object.values(w.state.snares || {}).some(s => snareCaught(w.state, s) && distance(s.q, s.r, w.player.q, w.player.r) <= 10 && !(s.q === w.player.q && s.r === w.player.r)) && 'snare'],
   ['blunt', 2, w => has(w.state, 'bone_knife') && isDull(w.state) && !has(w.state, 'stone') && !has(w.state, 'whetstone') && 'blunt'],
 ];
 

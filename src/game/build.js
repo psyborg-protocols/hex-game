@@ -260,6 +260,7 @@ export function build(world, state, at, recipeId, target, ctx = {}, opts = {}) {
     return done('You lay a bridge across the water.', col);
   }
   if (item === 'field') {
+    liftSnare(state, col);
     newField(map, state, col, opts.crop);
     firstTime(state, `crop:${opts.crop}`, `The first ${opts.crop}`);
     recordBuilt(state, 'field', col.q, col.r);
@@ -278,6 +279,7 @@ export function build(world, state, at, recipeId, target, ctx = {}, opts = {}) {
   }
 
   if (item === 'campfire' || item === 'hearth') {
+    liftSnare(state, col);
     col.feature = fireFeature(state, item, item === 'campfire' ? T.campfireTurns : T.logTurns * 2);
     state.stats.firesLit = (state.stats.firesLit || 0) + 1;
     recordBuilt(state, item, col.q, col.r);
@@ -288,10 +290,19 @@ export function build(world, state, at, recipeId, target, ctx = {}, opts = {}) {
   return done(`I've finished the ${itemName(item).toLowerCase()}.`);
 }
 
+/** Whatever goes up on a hex takes the place of a snare there, and the cord comes back to you. */
+function liftSnare(state, col) {
+  const k = `${col.q},${col.r}`;
+  if (!state.snares?.[k]) return;
+  delete state.snares[k];
+  addItem(state, 'cord', 1);
+}
+
 /** Stand a structure on a column. */
 export function place(map, state, col, item, { lime = false, ends, wild = false } = {}) {
   let hp = STRUCTURE_HP[item] || 8;
   if (lime) hp *= 2;
+  liftSnare(state, col);
   col.feature = {
     type: 'structure', item, name: itemName(item), hp, maxHp: hp,
     ...(ITEMS[item]?.wall ? { wall: true, ...(ends != null ? { ends } : {}) } : {}),

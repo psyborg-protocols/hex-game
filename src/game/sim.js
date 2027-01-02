@@ -294,10 +294,15 @@ export class Sim {
     for (const b of res.broke || []) if (/_axe$/.test(b.broke || b)) this.state.stats.axesBroken = (this.state.stats.axesBroken || 0) + 1;
     for (const b of res.broke || []) this.emit(b.broke ? { type: 'broke', item: b.broke, left: b.left } : { type: 'broke', item: b });
     if (res.dulled) this.emit({ type: 'dulled', item: KNIFE });
-    if (res.levels?.length) this.emit({ type: 'levels', skill: res.skill, levels: res.levels });
+    this.learned(res.skill, res.levels);
     if (res.stung) this.emit({ type: 'stung', dmg: res.stung });
   }
-  learned(skill, levels) { if (levels?.length) this.emit({ type: 'levels', skill, levels }); }
+  learned(skill, levels) {
+    if (!levels?.length) return;
+    // Better not said than said without a name.
+    if (!skill) { console.warn('a level with no skill'); return; }
+    this.emit({ type: 'levels', skill, levels });
+  }
 
   // -------------------------------------------------------------- making
 
@@ -382,7 +387,6 @@ export class Sim {
   workField() {
     const res = actions.workField(this.world, this.state, this.player);
     if (!res.ok) return res;
-    res.skill = 'homesteading';
     this.after(res);
     this.passAction(1);
     return res;

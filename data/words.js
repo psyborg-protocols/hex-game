@@ -292,5 +292,6 @@ export const TIPS = {
   door: { when: 'Robbed twice, with no hut', say: "That's twice now someone's gone through my things while I was asleep. I need a door I can shut." },
   axes: { when: 'A third broken axe', say: "That's three axes I've broken. Maybe the woodcutters could show me what I'm doing wrong." },
   raw: { when: 'Eating raw meat or fish for the third time', say: 'I have to stop eating this raw. I would get twice as much out of it if I made a fire.' },
+  snare: { when: 'Something in a snare, not far off', say: "I think there's something in my snare." },
   blunt: { when: 'A blunt knife, and no stone in the pack', say: "My knife's blunt again. I need to start carrying a stone around with me." },
 };

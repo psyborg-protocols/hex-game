@@ -207,7 +207,7 @@ fields worked in turn beat six left alone, and where the hut stands decides whic
 
 | Animal | Where | How | Gives what nothing else does |
 |---|---|---|---|
-| Rabbit | any grass, everywhere | leave a snare and come back, or shoot | the easy first meat |
+| Rabbit | a burrow on grass or in the woods, always in the same place, and more of them near where you wake | hang a snare over the burrow and come back in half a day, or shoot | the easy first meat; another moves in after a day |
 | Deer | wood's edge | bolts if you come near over open ground; come through the trees, or shoot | two or three hides at once |
 | Boar | deep woods, your fields | charges in a line: step aside and it is open | the most meat; the danger to farms |
 | Wild dog | the woods at night | keeps off from fire; feed it (Mind 2) | a friend |

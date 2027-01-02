@@ -10,7 +10,7 @@ import { addItem, countItem, removeItem, spend, canSpend } from './inventory.js'
 import { learnGather, levelOf } from './skills.js';
 import { itemName, ITEMS, isFree, worldClock, dayOf } from './state.js';
 import { harvestsHere } from './discovery.js';
-import { takeNode, snareCaught, snareSprung, SNARE_TURNS } from './nodes.js';
+import { takeNode, snareCaught, BURROW_EMPTY, BURROW_WARY } from './nodes.js';
 import { useTool, wears, hidesFrom, readyKnife, KNIFE } from './ways.js';
 import { fieldWork, reap, weed } from './farm.js';
 import { isLitFire } from './fires.js';
@@ -41,7 +41,7 @@ export const smoked = (map, state, at) => [at, ...neighbors(at.q, at.r)].some(c 
 
 /**
  * Run a harvest at the player's feet.
- * @returns {{ok, gained?, levels?, message, changed?, broke?, stung?, thought?}}
+ * @returns {{ok, skill, gained?, levels?, message, changed?, broke?, stung?, thought?}}
  *          `changed` lists columns whose art needs picking again.
  */
 export function harvest(world, state, at, id, rng) {
@@ -56,7 +56,7 @@ export function harvest(world, state, at, id, rng) {
   const free = isFree(state);
   const k = `${col.q},${col.r}`;
   const changed = [];
-  const out = { ok: true, changed, broke: [] };
+  const out = { ok: true, skill: spec.skill, changed, broke: [] };
 
   // --- a snare is set now and looked at later ----------------------------
   if (id === 'hunt') {
@@ -66,15 +66,14 @@ export function harvest(world, state, at, id, rng) {
     const luck = 0.7 + 0.05 * levelOf(state, 'homesteading');
     state.snares[k] = { q: col.q, r: col.r, at: worldClock(state), lucky: rng.next() < luck };
     state.stats.snares = (state.stats.snares || 0) + 1;
-    return { ...out, gained: [], levels: learnGather(state, spec.skill, spec.xp), message: "I've set the snare where it runs. Now I'll leave it alone for a while." };
+    return { ...out, gained: [], levels: learnGather(state, spec.skill, spec.xp), message: "There, right over its hole. It won't come out while I'm standing here, so I'll come back later." };
   }
   if (id === 'check_snare') {
     const s = state.snares?.[k];
-    if (!snareSprung(state, s)) return { ok: false, message: `Nothing yet. I'll give it ${SNARE_TURNS - (worldClock(state) - s.at) > 3 ? 'half a day' : 'a little longer'}.` };
     if (!snareCaught(state, s)) {
       delete state.snares[k];
       addItem(state, 'cord', 1);
-      (state.picked ||= {})[`${k}:rabbit`] = worldClock(state) + 12;
+      (state.picked ||= {})[`${k}:rabbit`] = worldClock(state) + BURROW_WARY;
       return { ...out, gained: [], levels: [], message: 'It got away, but I still have the cord.' };
     }
   }
@@ -135,8 +134,8 @@ export function harvest(world, state, at, id, rng) {
   takeNode(state, col, id, gained.reduce((n, g) => n + g.qty, 0));
 
   // --- what it costs the world ------------------------------------------
-  if (id === 'check_snare') { delete state.snares[k]; (state.picked ||= {})[`${k}:rabbit`] = worldClock(state) + 24; }
-  if (id === 'shoot_rabbit') (state.picked ||= {})[`${k}:rabbit`] = worldClock(state) + 24;
+  if (id === 'check_snare') delete state.snares[k];
+  if (id === 'check_snare' || id === 'shoot_rabbit') (state.picked ||= {})[`${k}:rabbit`] = worldClock(state) + BURROW_EMPTY;
 
   if (spec.depletes === 'trees' && col.feature) {
     col.feature.remaining--;
@@ -176,7 +175,7 @@ export function workField(world, state, at) {
   const res = w.do === 'reap' ? reap(world.map, state, col) : weed(state, col);
   if (!res.ok) return res;
   spend(state, 0.5);
-  return { ...res, do: w.do, changed: [col], levels: learnGather(state, 'homesteading', w.do === 'reap' ? 3 : 1.5) };
+  return { ...res, do: w.do, changed: [col], skill: 'homesteading', levels: learnGather(state, 'homesteading', w.do === 'reap' ? 3 : 1.5) };
 }
 
 /** How many turns before a shaken wood has anything loose in it again. */

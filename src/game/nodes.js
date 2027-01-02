@@ -50,9 +50,10 @@ const ROCKS = {
 const HOME_RADIUS = 4;
 const HOME_ROCKS = 0.3;
 
-/** How long an animal is in one place, in turns. */
-const GAME_STAYS = 8;
-const GAME_CHANCE = 0.10;
+/** How much of the ground that suits a rabbit has one living in it: more of it round where you wake. */
+const BURROWS = 0.10, HOME_BURROWS = 0.16, BURROWS_NEAR = 7;
+/** How long after one is caught before another moves in, and after one got away before it comes out again. */
+export const BURROW_EMPTY = 24, BURROW_WARY = 12;
 
 // ------------------------------------------------------------------ rolls
 
@@ -100,12 +101,16 @@ function branchesOn(map, col) {
   return 1;
 }
 
-/** Is there game on this hex at this turn? It moves on every so often. */
-function gameOn(map, col, turn) {
-  if (isSpawn(map, col)) return false;
-  if (!HARVESTS.hunt.where(col, map)) return false;
-  const when = Math.floor((turn || 0) / GAME_STAYS);
-  return roll(map, col.q, col.r, `game:${when}`) < GAME_CHANCE;
+/** Does a rabbit live on this hex? A burrow stays where it is, whoever is at home. */
+export function burrowOn(map, col) {
+  if (isSpawn(map, col) || !HARVESTS.hunt.where(col, map)) return false;
+  const near = map.spawn && distance(col.q, col.r, map.spawn.q, map.spawn.r) <= BURROWS_NEAR;
+  return roll(map, col.q, col.r, 'burrow') < (near ? HOME_BURROWS : BURROWS);
+}
+/** Where on the hex: off to one side, so that nobody standing there is in front of it. */
+export function burrowSpot(map, col) {
+  const side = roll(map, col.q, col.r, 'burrowside') < 0.5 ? -1 : 1;
+  return { dx: side * 8, dy: WOODED.has(col.terrain) ? 7 : 3 };
 }
 
 /** Ground that is somebody's already: nothing lies about on it to be picked up. */
@@ -138,18 +143,23 @@ export function nodesAt(map, state, col) {
   if (cracked && taken(col)) out.push({ ...base, kind: 'cracked', harvest: 'gather_cracked', dx: 9, dy: 5, ready: true, variant: col.cracked.ore ? 1 : 0 });
   if (taken(col)) return out;
 
-  // Ground spots, dealt out in a per-hex order so neighbours do not match.
-  const spots = col.feature?.type === 'trees' ? WOOD_SPOTS : OPEN_SPOTS;
+  // A burrow has its own corner of the hex, and so has a snare over one.
+  const snare = state?.snares?.[k];
+  const den = (snare || burrowOn(map, col)) && burrowSpot(map, col);
+
+  // Ground spots, dealt out in a per-hex order so neighbours do not match. Everything the
+  // hex began with keeps its spot, taken or not: picking up a stone must not move the bush.
+  let spots = col.feature?.type === 'trees' ? WOOD_SPOTS : OPEN_SPOTS;
+  if (den) spots = spots.filter(s => Math.hypot(s.dx - den.dx, s.dy - den.dy) > 7);
   const first = Math.floor(roll(map, col.q, col.r, 'spot') * spots.length);
   let used = 0;
-  const place = (kind, harvest, ready, variant = 0, extra = {}) => {
+  const place = (kind, harvest, ready, variant = 0, there = true) => {
     const s = spots[(first + used++) % spots.length];
-    out.push({ ...base, kind, harvest, dx: s.dx, dy: s.dy, ready, variant, ...extra });
+    if (there) out.push({ ...base, kind, harvest, dx: s.dx, dy: s.dy, ready, variant });
   };
 
-  const rocks = rocksOn(map, col) - (state?.taken?.[`${k}:stone`] || 0);
-  if (cracked) place('cracked', 'gather_cracked', true, col.cracked.ore ? 1 : 0);
-  for (let i = 0; i < rocks; i++) place('stone', 'gather_stone', true, Math.floor(roll(map, col.q, col.r, `rockv${i}`) * 4));
+  const rocks = rocksOn(map, col), lifted = state?.taken?.[`${k}:stone`] || 0;
+  for (let i = 0; i < rocks; i++) place('stone', 'gather_stone', true, Math.floor(roll(map, col.q, col.r, `rockv${i}`) * 4), i >= lifted);
 
   // A cut bed is still there, as stubble, so you can see it will be back.
   if (HARVESTS.cut_reeds.where(col, map)) {
@@ -158,30 +168,28 @@ export function nodesAt(map, state, col) {
     place('reeds', 'cut_reeds', !cut, v);
   }
 
-  if (!back('gather_branch')) {
-    const n = branchesOn(map, col);
-    for (let i = 0; i < n; i++) place('branch', 'gather_branch', true, i);
-  }
+  for (let i = 0; i < branchesOn(map, col); i++) place('branch', 'gather_branch', true, i, !back('gather_branch'));
 
   // A snare you left, whether or not anything has come to it.
-  const snare = state?.snares?.[k];
-  if (snare) place('snare', 'check_snare', true, snareCaught(state, snare) ? 1 : 0);
+  if (snare) out.push({ ...base, ...den, kind: 'snare', harvest: 'check_snare', ready: snareSprung(state, snare), variant: !snareSprung(state, snare) ? 0 : snareCaught(state, snare) ? 1 : 2 });
 
   // The hidden ones: only on ground you know, and only what you have looked deep enough to see.
   if (isKnown(state, col.q, col.r)) {
-    const has = new Set(resourcesAt(map, col, state));
+    const has = new Set(resourcesAt(map, col, state)), all = new Set(resourcesAt(map, col));
     const gone = id => !!state?.taken?.[`${k}:${id}`];
-    if (has.has('forage')) place('berries', 'forage', !back('forage'), Math.floor(roll(map, col.q, col.r, 'bush') * 3));
+    // A find you have not seen yet keeps its spot too, or it would push the others about when you do.
+    const find = (id, kind, { there = true, ready = true, variant = 0 } = {}) => { if (all.has(id)) place(kind, id, ready, variant, has.has(id) && there); };
+    find('forage', 'berries', { ready: !back('forage'), variant: Math.floor(roll(map, col.q, col.r, 'bush') * 3) });
     if (has.has('gather_grain')) {
       out.push({ ...base, kind: 'grain', harvest: 'gather_grain', dx: 0, dy: 0, ready: !back('gather_grain'), variant: Math.floor(roll(map, col.q, col.r, 'grainv') * 4) });
     }
-    if (has.has('gather_beans')) place('beans', 'gather_beans', !back('gather_beans'));
-    if (has.has('find_herb') && !back('find_herb')) place('herb', 'find_herb', true);
-    if (has.has('gather_flint') && bedLeft(map, state, col, 'gather_flint') > 0) place('flint', 'gather_flint', true);
-    if (has.has('dig_clay') && bedLeft(map, state, col, 'dig_clay') > 0) place('clay', 'dig_clay', true);
-    if (has.has('take_log') && !gone('take_log')) place('fallen', 'take_log', true);
-    if (has.has('take_honey') && !gone('take_honey')) place('bees', 'take_honey', !back('take_honey'));
-    if (has.has('open_cache') && !gone('open_cache')) place('cache', 'open_cache', true);
+    find('gather_beans', 'beans', { ready: !back('gather_beans') });
+    find('find_herb', 'herb', { there: !back('find_herb') });
+    find('gather_flint', 'flint', { there: all.has('gather_flint') && bedLeft(map, state, col, 'gather_flint') > 0 });
+    find('dig_clay', 'clay', { there: all.has('dig_clay') && bedLeft(map, state, col, 'dig_clay') > 0 });
+    find('take_log', 'fallen', { there: !gone('take_log') });
+    find('take_honey', 'bees', { there: !gone('take_honey'), ready: !back('take_honey') });
+    find('open_cache', 'cache', { there: !gone('open_cache') });
     if (has.has('fish') && !back('fish')) {
       const waters = neighbors(col.q, col.r).map(n => map.get(n.q, n.r)).filter(isWaterCol);
       if (waters.length) {
@@ -189,8 +197,9 @@ export function nodesAt(map, state, col) {
         out.push({ ...base, kind: 'fish', harvest: 'fish', dx: 0, dy: 0, ready: true, variant: 0, on: { q: w.q, r: w.r } });
       }
     }
-    if (!snare && gameOn(map, col, turn) && !((state?.picked?.[`${k}:rabbit`] ?? -1) > turn)) place('game', 'hunt', true, Math.floor(roll(map, col.q, col.r, 'gamev') * 2));
+    if (den && !snare) out.push({ ...base, ...den, kind: 'game', harvest: 'hunt', ready: !((state?.picked?.[`${k}:rabbit`] ?? -1) > turn), variant: Math.floor(roll(map, col.q, col.r, 'gamev') * 2) });
   }
+  if (cracked) place('cracked', 'gather_cracked', true, col.cracked.ore ? 1 : 0);
 
   return out;
 }
@@ -304,6 +313,19 @@ export function rabbitMotion(col, variant = 0, t = 0) {
 }
 
 /**
+ * The rabbit whose burrow `n` is. It potters about until somebody steps onto its hex, and then it
+ * makes for its own front door, and sits on top of it looking at them. `fright` goes from 0 (none) to 1 (there).
+ */
+export function rabbitAt(col, n, t, fright = 0) {
+  const w = rabbitMotion(col, n.variant, t);
+  if (fright <= 0) return w;
+  const door = { dx: n.dx, dy: n.dy - 5 }, inward = n.dx > 0 ? -1 : 1;
+  if (fright >= 1) return { ...door, hop: 0, legPhase: 0, facing: inward, moving: false, earTwitch: Math.sin(t * 2.3 + n.dx) > 0.86 ? 1 : 0 };
+  const along = (a, b) => Math.round(a + (b - a) * fright);
+  return { dx: along(w.dx, door.dx), dy: along(w.dy, door.dy), hop: Math.round(Math.abs(Math.sin(fright * Math.PI * 2)) * 3), legPhase: Math.sin(fright * Math.PI * 5), facing: door.dx >= w.dx ? 1 : -1, moving: true, earTwitch: 0 };
+}
+
+/**
  * The thing under a point, given the hex the point is on.
  * `px, py` are relative to the centre of that hex's top face. Fish belong to a
  * bank but lie on the water, so the neighbours' are asked after too.
@@ -330,8 +352,10 @@ export function nodeNear(map, state, col, px, py, t = performance.now() / 1000) 
     for (const n of nodesAt(map, state, col)) {
       if (n.on) continue;
       if (n.kind === 'game') {
+        // The rabbit, or its front door.
         const m = rabbitMotion(col, n.variant, t);
-        consider(n, m.dx, m.dy - 2);
+        if (n.ready) consider(n, m.dx, m.dy - 2);
+        consider(n, n.dx, n.dy - 2);
       } else if (n.kind === 'grain') {
         consider(n, 0, 0);
       } else {

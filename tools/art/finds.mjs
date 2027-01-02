@@ -105,40 +105,55 @@ export const cracked = (ore = false) => {
   return p;
 };
 
-/** A loop of cord on a bent sapling. `sprung`: with somebody in it. */
-export const snare = (sprung = false) => {
+/** Where a rabbit lives: a low hump of trodden earth with grass over the top, and a way in. */
+export const burrow = () => {
   const p = small();
-  p.ground(1, 0, 6, 1);
-  if (!sprung) {
-    p.rows(-7, -13, [
-      '...bbbb......',
-      '..bgfeebb....',
-      '.bgeb..beb...',
-      '.bfb....bb...',
-      'bge......Q...',
-      'bfe......Q...',
-      'bge.....VOQ..',
-      'bfe....V...Q.',
-      'bgd....Q...O.',
-      'bfd....Q...O.',
-      'bed.b..O...O.',
-      'bdcbfb..QOQ..',
-      '.bbbbb...b...',
-    ]);
-    p.rows(3, 0, ['vu.', '.r.']);
+  p.ground(0, 0, 6, 1);
+  p.rows(-7, -6, [
+    '...r.rv.rr....',
+    '..rvrvuruvr...',
+    '.ru]{{{]]uvr..',
+    '.b]{bXXXb][ur.',
+    'b][bXXXXXb[(b.',
+    'b[(bXXXXYb((b.',
+    '.b{]]]]{][(b..',
+  ]);
+  return p;
+};
+
+/**
+ * A loop of cord over the way in, tied to a peg. `how`: 'set' and waiting; 'caught', with
+ * somebody in it; 'missed', pulled off its peg with nobody in it.
+ */
+export const snare = (how = 'set') => {
+  const p = burrow();
+  if (how === 'missed') {
+    p.rows(-5, 0, ['.V.VVP.', 'V.P...V', '.VPVVP.']);      // the loop, flat on the ground
+    p.rows(3, -1, ['bhb....', '.bgeb..', '..bfeb.', '...bbb.']);   // the peg, over on its side
+    return p;
+  }
+  // The peg, leaning a little away from what pulls on it.
+  p.rows(5, -11, ['.bb.', '.bhb', '.bgb', '.beb', 'bgb.', 'beb.', 'bgb.', 'bfb.', 'beb.', 'bdb.', '.b..']);
+  if (how === 'set') {
+    p.rows(0, -9, ['....QVV', '..QV...', 'VV.....']);
+    p.rows(-4, -7, ['..VmVV.', '.V....Q', 'm.....Q', 'V.....Q', 'V.....P', '.Q...P.', '..QPP..']);
   } else {
-    p.rows(-7, -14, [
-      'bb...........',
-      'bfb..........',
-      'bge..........',
-      'bfebbbb......',
-      'bge.beeb.....',
-      'bfe...bQ.....',
-      'bge....Q.....',
-      'bfd..bVOOb...',
+    p.rows(2, -9, ['...VV', '..V..', '.Q...', 'V....']);
+    // Stuck in its own front door, with the loop round its neck.
+    p.rows(-4, -11, [
+      '.R...R.',
+      '.eh.he.',
+      '.eh.he.',
+      '.Reeee.',
+      '.egggeR',
+      'eoghgoR',
+      'eggmgeR',
+      '.RmnmR.',
+      'VVQVVQV',
+      '.Ve.eQ.',
+      '.ge.eg.',
+      '.mm.mm.',
     ]);
-    p.rows(-3, -8, ['.ehe.ehe.', '.ege.ege.', '.bffbffb.', '.bfgffXgb', 'bfggfffhb', 'bfgffffnb', 'nbfeefeb.', '.bbbbbbb.']);
-    p.rows(-7, -6, ['bge', 'bfd', 'bge', 'bfd', 'bcd', '.bb']);
   }
   return p;
 };

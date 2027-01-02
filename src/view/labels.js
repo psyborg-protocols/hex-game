@@ -55,7 +55,8 @@ export function labelFor(g, col) {
   const u = [...state.units, ...state.animals].find(x => x.hp > 0 && x.q === col.q && x.r === col.r);
   if (u) return `${KINDS[u.kind].name}, ${u.hp} of ${u.maxHp}${KINDS[u.kind].dmg ? `. Hits for ${KINDS[u.kind].dmg}` : ''}${KINDS[u.kind].armour ? `. Armour ${KINDS[u.kind].armour}` : ''}`;
   const n = fx.hover;
-  if (n?.kind === 'snare') return 'My snare';
+  if (n?.kind === 'snare') return ['My snare. Nothing yet', "My snare. There's a rabbit in it", "My snare. It's been pulled off its peg"][n.variant];
+  if (n?.kind === 'game') return n.ready ? 'A rabbit, and its burrow' : 'An empty burrow';
   if (n?.kind === 'cracked') return 'Cracked rock, ready to lift';
   if (n?.kind === 'cache') return 'Someone dug here and filled it in';
   if (n?.kind === 'ore') return 'A vein of ore';

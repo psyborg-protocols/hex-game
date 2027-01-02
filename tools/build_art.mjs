@@ -22,7 +22,8 @@ S.deer_graze = beasts.deer(0, true); for (let i = 0; i < 4; i++) S[`boar_angry_$
 for (const c of [0, 1]) for (const d of [0, 1]) S[`hen_${c}${d ? '_peck' : ''}`] = beasts.hen(!!c, !!d);
 Object.assign(S, {
   beans: finds.beans(true), beans_bare: finds.beans(false), fallen: finds.fallen(), nest: finds.nest(true), nest_bare: finds.nest(false),
-  cache: finds.cache(), cracked: finds.cracked(false), cracked_ore: finds.cracked(true), snare: finds.snare(false), snare_sprung: finds.snare(true),
+  cache: finds.cache(), cracked: finds.cracked(false), cracked_ore: finds.cracked(true), burrow: finds.burrow(),
+  snare: finds.snare('set'), snare_caught: finds.snare('caught'), snare_missed: finds.snare('missed'),
   weeds: finds.weeds(), crow: finds.crow(false), crow_peck: finds.crow(true), vein: finds.vein(),
 });
 for (const i of [0, 1, 2]) { S[`grain_${i}`] = finds.grain(i); S[`beanpole_${i}`] = finds.beanpole(i); S[`herbrow_${i}`] = finds.herbrow(i); }

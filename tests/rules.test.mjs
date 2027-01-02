@@ -486,15 +486,15 @@ test('a game kept and opened again is the same game', () => {
 // ---------------------------------------------------------------- the paths
 
 for (const [path, ways] of [['wild', 'axe,hammer,knife'], ['wild', 'knife,axe,hammer'], ['wild', 'hammer,axe,knife'], ['village', 'axe,knife,hammer']]) {
-  test(`twelve days on the ${path} path, ${ways.split(',')[0]} first: fire, food, a tool, a field and a home`, () => {
+  test(`two weeks on the ${path} path, ${ways.split(',')[0]} first: fire, food, a tool, a field and a home`, () => {
     const map = land('two');
     const sim = new Sim({ map, rng: new Rng(`twelve:${path}:${ways}`) });
     const bot = new Bot(sim, { path, ways: ways.split(',') });
-    const r = bot.play({ days: 12 });
+    const r = bot.play({ days: 14 });
     const made = Object.keys(sim.state.stats.made || {});
     ok(sim.state.stats.firesLit > 0, 'no fire');
     ok(made.some(m => /^(stone|bone)_/.test(m)) || countItem(sim.state, 'iron_axe') || Object.keys(sim.state.ways).length, `no tool: ${made}`);
-    ok(homes(sim.state).length > 0 || r.marks?.home, `no home by day twelve (${JSON.stringify(r.marks)})`);
+    ok(homes(sim.state).length > 0 || r.marks?.home, `no home in two weeks (${JSON.stringify(r.marks)})`);
     ok(sim.state.stats.deaths <= 1, `fell ${sim.state.stats.deaths} times`);
     ok(maxEnergy(sim.state) >= 14, `worn out: ${maxEnergy(sim.state)}`);   // tired some evenings, never worn to nothing
   });

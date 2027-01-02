@@ -13,7 +13,7 @@ import { findPath, isBridged } from './world/pathfinding.js';
 import { pickHex, pointInHex, tileCenter, traceTopFace, distance, neighbors, columnBaseY, GEOM } from './world/hexgrid.js';
 import { Renderer } from './render/renderer.js';
 import { makeMasks } from './render/masks.js';
-import { createFx, drawColumnNodes, SHAKE_MS } from './render/resources.js';
+import { createFx, drawColumnNodes, frighten, SHAKE_MS } from './render/resources.js';
 import { drawExploreCharge, drawMeditationGlow, Pings, loadResourceIcons, drawResourceIcons, drawScenicRings } from './render/discovery_fx.js';
 import { hpBar } from './render/structures.js';
 import { unitPos } from './render/units.js';
@@ -39,7 +39,7 @@ import { siteNotes, tentSpots, refreshArt } from './game/build.js';
 import { isFire, fuelLeft, campfireWants, branchesToLight, isOldCamp } from './game/fires.js';
 import { CROP_KINDS, cropsToSow, fieldWork, waitingIn } from './game/farm.js';
 import { harvestSpec, regrowText } from './game/harvests.js';
-import { nodesAt } from './game/nodes.js';
+import { nodesAt, burrowSpot, SNARE_TURNS } from './game/nodes.js';
 import { resolveClick } from './game/pick.js';
 import { ensureMind, isKnown, isExplored, harvestsHere } from './game/discovery.js';
 import { Explorer } from './game/explorer.js';
@@ -509,6 +509,9 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
   function doHarvest(id) {
     const spec = harvestSpec(id);
     const ms = HARVEST_MS[id] || 800;
+    if (['hunt', 'check_snare', 'shoot_rabbit'].includes(id)) { player.dir = 'side'; player.facing = Math.sign(burrowSpot(map, map.get(player.q, player.r)).dx); }
+    // It goes to ground as soon as you reach for it, and the loop goes up over the hole.
+    if (id === 'hunt') g.fx.dive = { k: `${player.q},${player.r}`, at: performance.now() };
     timed(spec.verb, ms, id === 'fell_tree' ? 'chop' : ['quarry', 'mine_ore', 'gather_cracked'].includes(id) ? 'mine' : id === 'shoot_rabbit' ? 'attack' : 'forage', () => {
       const r = sim.harvest(id);
       if (!r.ok) return did(r);
@@ -553,6 +556,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
       else game.ui.notify('Nothing else is coming loose. I need an axe for this.');
       return flush();
     }
+    if (node.kind === 'snare' && !node.ready) return game.ui.notify(SNARE_TURNS - (worldClock(state) - state.snares[`${node.q},${node.r}`].at) > 3 ? "Nothing yet. I'll give it half a day." : "Nothing yet. I'll give it a little longer.");
     const found = harvestsHere(map, state, player);
     const id = node.harvest === 'hunt' && found.find(h => h.spec.id === 'shoot_rabbit')?.ok ? 'shoot_rabbit' : node.harvest;
     const entry = found.find(h => h.spec.id === id);
@@ -1606,6 +1610,7 @@ export function start(res, { restored = null, seed: wanted = null, free = false,
     // Whatever was put off until its moment.
     if (g.timers.length) { const due = g.timers.filter(t => t.at <= now); if (due.length) { g.timers = g.timers.filter(t => t.at > now); for (const t of due) t.fn(); } }
     player.update(dt);
+    frighten(g.fx, [player, ...Object.values(game.mp.party?.cards || {}).filter(c => !c.away)].map(c => `${c.q},${c.r}`), dt);
     withFriends(dt, now);
     moods();
     g.movers.step(dt, [...state.units, ...state.animals]);

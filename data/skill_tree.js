@@ -20,7 +20,7 @@ export const TREE = {
     N('gather_wood', 0, null, 'Walk onto the ground you want and press the button that appears. Branches lie in any wood or meadow, and reeds grow on low banks beside water. A picked spot fills up again after a day or two.',
       { name: 'Branches and Reeds', icon: 'branch', does: 'Pick up branches and cut reeds. Almost everything you make early on starts with these.' }),
     N('cord_reed', 0, 'gather_wood', 'Open Craft and choose Wood Crafting. You can do it anywhere, and it is worth keeping four or five lengths in the pack.', { name: 'Twist Cord' }),
-    N('snare', 0, 'cord_reed', 'Look for rabbits on grass or in the woods and press Set a Snare. Go away for half a day, then come back and check it. If nothing came, you lose the cord.',
+    N('snare', 0, 'cord_reed', 'Rabbits live in burrows, on grass and in the woods. Stand on the same hex as a burrow and press Set a Snare, then go away for half a day. If you come back to a rabbit in the loop, take it. If the loop is lying on the ground, it got away, and you get the cord back. A burrow stays where it is, and another rabbit moves in after a day.',
       { name: 'Set a Snare', does: 'Catches rabbits while you are somewhere else. A rabbit is meat and a bone, and a hide too if you have a knife.', uses: { cord: 1 } }),
     N('stone_axe', 0, 'cord_reed', "Knowing how to make an axe doesn't come from a level. Choose the axe when something comes clear to you (Mind 1), or have the woodcutters teach you once they trust you. Your first tries may break while you make them."),
     N('basket', 1, 'gather_wood', 'Make it under Craft, then open your pack and put it on your back.'),

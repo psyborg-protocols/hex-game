@@ -19,7 +19,7 @@ import { isKnown } from '../game/discovery.js';
 import { drawSprite } from './decor.js';
 import { drawWork, underLight } from './works.js';
 import { litImage } from './columns.js';
-import { nodesAt, rabbitMotion, beeOffset } from '../game/nodes.js';
+import { nodesAt, rabbitAt, beeOffset } from '../game/nodes.js';
 
 const px = (ctx, c, x, y, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
 const mod = (n, m) => ((n % m) + m) % m;
@@ -35,8 +35,19 @@ export const SHAKE_MS = 420;
  * what was just shaken. Owned by main.js, read here and by decor.js.
  */
 export function createFx() {
-  return { hover: null, found: new Map(), shake: new Map(), version: 0, cache: new Map() };
+  return { hover: null, found: new Map(), shake: new Map(), version: 0, cache: new Map(), fright: new Map(), dive: null };
 }
+
+/** How frightened the rabbits are, hex by hex: quickly, where somebody is standing, and slowly over it. */
+export function frighten(fx, standing, dt) {
+  for (const k of standing) if (!fx.fright.has(k)) fx.fright.set(k, 0);
+  for (const [k, v] of fx.fright) {
+    const now = standing.includes(k) ? Math.min(1, v + dt / 0.3) : v - dt / 1.2;
+    if (now > 0) fx.fright.set(k, now); else fx.fright.delete(k);
+  }
+}
+/** How long it takes to go to ground, and how long it stays there if nothing comes of it. */
+const DIVE_MS = 240, DOWN_MS = 2500;
 
 /**
  * A hex's nodes, remembered. Every visible column asks every frame, and the
@@ -306,7 +317,23 @@ function nest(ctx, x, y, ready, t) {
   }
 }
 
+/** Somebody having a look out, now and then, when there is nobody about: two ears and a nose in a dark doorway. */
+function ears(ctx, x, y, t) {
+  const at = mod(t + x * 0.37, 7);
+  if (at > 2.2) return;
+  const up = at < 0.25 || at > 1.95 ? 0 : 1;
+  px(ctx, '#703b1f', x - 2, y - 3 - up, 1, 1 + up); px(ctx, '#a75f3d', x, y - 3 - up, 1, 1 + up);
+  if (up) { px(ctx, '#a75f3d', x - 2, y - 2, 3, 1); px(ctx, '#d39a70', x - 1, y - 2, 1, 1); }
+}
+
 function rabbit(ctx, x, y, m) {
+  if (m.sink) {
+    // Going to ground: what is below the doorstep is gone.
+    ctx.save(); ctx.beginPath(); ctx.rect(x - 9, y - 14, 18, 13); ctx.clip();
+    rabbit(ctx, x, y + m.sink, { ...m, sink: 0 });
+    ctx.restore();
+    return;
+  }
   const f = m.facing || 1;
   const ry = y - m.hop;
   const dot = (c, dx, dy, w = 1, h = 1) => {
@@ -383,7 +410,7 @@ function rim(ctx, x, y, w = 6) {
 }
 
 /** Things that never move: drawn once for each look, then stamped. */
-const STILL = new Set(['stone', 'branch', 'berries', 'clay', 'herb', 'beans', 'fallen', 'cache', 'cracked', 'snare']);
+const STILL = new Set(['burrow', 'stone', 'branch', 'berries', 'clay', 'herb', 'beans', 'fallen', 'cache', 'cracked', 'snare']);
 const STAMP = 64, STAMP_X = 32, STAMP_Y = 40;
 const stamps = new WeakMap();   // sheet -> Map(key -> canvas)
 
@@ -398,7 +425,7 @@ function drawNode(ctx, res, sheet, n, x, y, t, motion, grow = 1, frozen = false)
   if (grow === 1 && still) {
     let bySheet = stamps.get(sheet);
     if (!bySheet) stamps.set(sheet, bySheet = new Map());
-    const key = `${n.kind}|${n.variant}|${n.ready ? 1 : 0}`;
+    const key = `${n.kind}|${n.variant}|${n.ready ? 1 : 0}|${n.kind === 'snare' && n.dx < 0 ? 'l' : ''}`;
     let c = bySheet.get(key);
     if (!c) {
       c = document.createElement('canvas');
@@ -429,12 +456,15 @@ function drawNodeLive(ctx, res, sheet, n, x, y, t, motion, grow = 1) {
     case 'flint': flint(ctx, x, y, t); break;
     case 'clay': clay(ctx, x, y); break;
     case 'game': rabbit(ctx, x, y, motion); break;
+    case 'ears': ears(ctx, x, y, t); break;
     case 'beans': drawWork(ctx, n.ready ? 'beans' : 'beans_bare', x, y); break;
     case 'fallen': drawWork(ctx, 'fallen', x, y); break;
     case 'bees': nest(ctx, x, y, n.ready, t); break;
     case 'cache': drawWork(ctx, 'cache', x, y); break;
     case 'cracked': drawWork(ctx, n.variant ? 'cracked_ore' : 'cracked', x, y); break;
-    case 'snare': drawWork(ctx, n.variant ? 'snare_sprung' : 'snare', x, y); break;
+    case 'burrow': drawWork(ctx, 'burrow', x, y); break;
+    // The peg stands on the outside, clear of whoever is standing in the middle of the hex.
+    case 'snare': { const flip = n.dx < 0; if (n.variant === 1) drawWork(ctx, 'snare_caught', x, y, { flip }); else if (n.variant === 2) drawWork(ctx, 'snare_missed', x, y, { flip }); else drawWork(ctx, 'snare', x, y, { flip }); break; }
     default: break;
   }
 }
@@ -472,7 +502,15 @@ export function drawColumnNodes(ctx, res, map, state, col, now, fx, mode = '') {
   const items = [];
   for (const n of nodes) {
     if (n.on || n.kind === 'tree' || n.kind === 'field' || (!known && n.kind !== 'snare' && n.kind !== 'cracked')) continue;
-    const motion = n.kind === 'game' ? rabbitMotion(col, n.variant, t) : null;
+    const fright = fx.fright?.get(`${n.q},${n.r}`) || 0;
+    if (n.kind === 'game') {
+      items.push({ n: { ...n, kind: 'burrow' }, dx: n.dx, dy: n.dy, sortY: n.dy - 1 });
+      const down = fx.dive?.k === `${n.q},${n.r}` ? now - fx.dive.at : Infinity;
+      if (!n.ready || (down >= DIVE_MS && down < DOWN_MS)) continue;
+      if (down < DIVE_MS) { items.push({ n, motion: { ...rabbitAt(col, n, t, 1), sink: Math.round(Math.max(0, down - 90) / (DIVE_MS - 90) * 8) }, dx: n.dx, dy: n.dy + Math.round(Math.min(1, down / 90) * 6 - 5), sortY: n.dy }); continue; }
+    }
+    if (n.kind === 'snare' && !n.variant && !fright) items.push({ n: { ...n, kind: 'ears' }, dx: n.dx, dy: n.dy, sortY: n.dy + 1 });
+    const motion = n.kind === 'game' ? rabbitAt(col, n, t, fright) : null;
     const dx = motion ? motion.dx : n.dx;
     const dy = motion ? motion.dy : n.dy;
     const sortY = n.kind === 'grain' ? -20 : dy;

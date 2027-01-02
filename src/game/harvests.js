@@ -221,6 +221,7 @@ const REGROW_TEXT = {
   gather_beans: ['The vines have been picked over.', 'Picked over. They will grow back eventually...'],
   find_herb: ['The herbs here have been picked clean.', 'Picked clean. They will grow back eventually...'],
   take_honey: ['The honeycomb is empty.', 'Empty. The bees are still making more...'],
+  hunt: ["There's nobody home. Another one will move in, if I give it a day.", 'Still empty. Rabbits are never long about it, though.'],
   fish: ['The fish have gone quiet.', 'The fish have gone quiet. They will come back eventually...'],
   gather_branch: ['Nothing is left lying here.', 'Nothing left. More will fall eventually...'],
   cut_reeds: ['The reeds are cut to the stubble.', 'Cut to the stubble. They will grow back eventually...'],

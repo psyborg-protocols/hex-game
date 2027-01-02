@@ -27,6 +27,7 @@ import { canFeed } from './fight.js';
 import { isDull, grindstone, KNIFE } from './ways.js';
 import { isExplored } from './discovery.js';
 import { HARVESTS } from './harvests.js';
+import { snareCaught } from './nodes.js';
 import { CROP_KINDS } from './farm.js';
 
 const hud = name => `icons/hud/${name}.svg`;
@@ -150,6 +151,8 @@ export function offersHere(sim) {
       if (!h.ok) continue;
       const gives = Object.keys(HARVESTS[h.spec.id]?.yields || {})[0];
       const icon = { hunt: pic('cord'), check_snare: pic('meat'), open_cache: 'icons/chest.svg', gather_cracked: pic('stone') }[h.spec.id] || pic(gives);
+      const snare = h.spec.id === 'check_snare' && state.snares[`${player.q},${player.r}`];
+      if (snare) { const got = snareCaught(state, snare); add('harvest', got ? 'Take the Rabbit' : 'Take Back the Cord', got ? icon : pic('cord'), { id: h.spec.id, harvest: h.spec.id, important: true }); continue; }
       add('harvest', h.spec.name, icon, { id: h.spec.id, harvest: h.spec.id });
     }
     if (sim.canProspect()) add('prospect', 'Read the Rock', pic('ore'));
