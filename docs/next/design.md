@@ -231,6 +231,15 @@ Food is eaten from the four numbered slots at the foot of the pack, 1 first, and
 order you like by dragging it. Food anywhere else is saved until those are empty and you are nearly
 worn out. An empty slot remembers what you last kept there. There is no eat button.
 
+### Rest, and hearts
+A turn of rest gives back 4 energy, or 6 beside a fire or at home: about two turns' work for one turn
+sitting down. One press is one turn. It is there for when the food runs low, and it comes before the
+food, so a rest saves a meal. By day the button shows once you are half spent.
+
+It gives no hearts. Those come from a night's sleep (2 on bare ground, 5 by a fire, 6 in a tent, 8 in
+a cave, a hut or a village bed, all of them in a house), from a salve (5, whenever you like, and by
+itself in a fight), from stew (3) and from the herbalists.
+
 ### The pack
 Everything in it can be moved: dragged with a mouse or a finger, or moved from its menu. Gear goes on
 and comes off the same way.

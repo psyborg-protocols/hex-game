@@ -176,12 +176,12 @@ export const CLEAR = {
   shrine: "Raiders won't come within 3 hexes of it. Every morning it teaches you a little Mind and finds something in the land around it, further off the higher it stands.",
 
   // ------------------------------------------------------------------ home
-  campfire: 'Cook on it, fire clay in it, and sleep beside it without freezing. Beasts stay away from it, but raiders can see it from 7 hexes off. It burns for about 14 hours.',
+  campfire: 'Cook on it, fire clay in it, and sleep beside it without freezing. A night there gives you 5 hearts back. Beasts stay away from it, but raiders can see it from 7 hexes off. It burns for about 14 hours.',
   cook_meat: 'Roasted meat restores 4 energy instead of 2.',
   cook_fish: 'Roasted fish restores 4 energy instead of 2.',
   bone_knife: 'Takes whole hides off the animals you kill. Without a knife you only get the meat and bones. You need hides for a tent, boots and armour. It goes blunt with use, and any stone in your pack sharpens it again.',
   field: 'Sow two grain, beans, pumpkins or herbs, and harvest two or three days later. It has to be within 2 hexes of your home, and good soil gives more.',
-  tent: "A home you can carry. Pitch it anywhere flat to sleep out of the cold, and pack it up again in the morning. It won't keep a thief out.",
+  tent: "A home you can carry. Pitch it anywhere flat to sleep out of the cold, and pack it up again in the morning. You wake with 6 hearts back. It won't keep a thief out.",
   hut: 'Home. Sleep here and no thief or cold can reach you. You wake with 8 hearts back and 6 more energy for the day. It also holds 16 slots of your things.',
   hearth: 'A fire you can keep burning for good. Bake bread and cake here, cook, and rest beside it for more energy. If you fall, this is where you wake up.',
   bread: 'Restores 4 energy. If it is the first dish you eat in a day, you walk a third further all day.',

@@ -445,6 +445,7 @@ export class UI {
         if (this.spun) return;          // the end of a swipe, not a tap
         const at = Number(b.dataset.k);
         if (at) this.spin(at);
+        this.selectedId = offer.id;     // pressed from the side, it is the one in the middle next time
         this.contextPick?.(offer);
       });
       track.appendChild(b);

@@ -36,7 +36,7 @@ export const RAIDERS_TOO_NEAR = 9;
 export const chillAt = (map, at) => Math.min(T.coldMost, T.cold + T.coldPerHeight * Math.max(0, map.surfaceAt(at.q, at.r) - 2) + (farBank(map, at) ? T.coldFar : 0));
 
 /** What each roof gives back in a night. */
-const ROOFS = { house: 99, hut: 8, cave: 6, tent_set: 4 };
+const ROOFS = { house: 99, hut: 8, cave: 8, tent_set: 6 };
 
 const villageBeside = (map, at) => [at, ...neighbors(at.q, at.r)].map(c => map.get(c.q, c.r)).find(c => c?.feature?.type === 'village') || null;
 
@@ -153,7 +153,7 @@ function restUntilDawn(world, state, player, ctx, rng, goldSpent, passedOut = fa
     }
     state.eatenThisTurn = 0;
     state.energy = ctx.warm ? eMax : Math.max(state.energy, Math.round(eMax * 0.8));
-    const heal = ctx.roof ? ROOFS[ctx.roof] : ctx.inVillage ? 5 : ctx.nearFire ? 3 : 1;
+    const heal = ctx.roof ? ROOFS[ctx.roof] : ctx.inVillage ? 8 : ctx.nearFire ? 5 : 2;
     state.hp = Math.min(maxHp(state), state.hp + heal);
     out.dish = breakfast(state);
     state.hp = Math.min(maxHp(state), state.hp);

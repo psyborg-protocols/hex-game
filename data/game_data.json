@@ -582,7 +582,7 @@
       "kind": "gear",
       "stack": 1,
       "icon": "icons/tent.svg",
-      "desc": "A home you can carry. Pitch it anywhere flat to sleep out of the cold, and pack it up again in the morning. It won't keep a thief out.",
+      "desc": "A home you can carry. Pitch it anywhere flat to sleep out of the cold, and pack it up again in the morning. You wake with 6 hearts back. It won't keep a thief out.",
       "placeable": true,
       "iconId": "tent"
     },
@@ -636,7 +636,7 @@
       "kind": "structure",
       "stack": 30,
       "icon": "icons/hearth.svg",
-      "desc": "Cook on it, fire clay in it, and sleep beside it without freezing. Beasts stay away from it, but raiders can see it from 7 hexes off. It burns for about 14 hours.",
+      "desc": "Cook on it, fire clay in it, and sleep beside it without freezing. A night there gives you 5 hearts back. Beasts stay away from it, but raiders can see it from 7 hexes off. It burns for about 14 hours.",
       "hp": 3,
       "iconId": "hearth"
     },

@@ -13,9 +13,9 @@ import { TUNING } from '../src/game/tuning.js';
 import { DAY_TURNS } from '../src/game/state.js';
 
 const json = JSON.stringify(generateWorld({ seed: 'one' }).toJSON());
-const game = (items = {}) => {
+const game = (items = {}, seed = 'rest') => {
   const map = WorldMap.fromJSON(JSON.parse(json)); map.seed = 'one';
-  const sim = new Sim({ map, rng: new Rng('rest') });
+  const sim = new Sim({ map, rng: new Rng(seed) });
   sim.state.units = []; sim.state.animals = []; sim.state.inventory = sim.state.inventory.map(() => null);
   for (const [id, n] of Object.entries(items)) addItem(sim.state, id, n);
   return sim;
@@ -54,6 +54,20 @@ test('a salve goes on when you want it: five hearts, and never a wasted one', ()
   sim.state.hp = most - 6; eq(offer(sim, 'salve')?.gain, 5); ok(sim.useSalve().ok); eq(sim.state.hp, most - 1); eq(countItem(sim.state, 'salve'), 1);
   ok(!offer(sim, 'salve'), 'not for a scratch'); eq(sim.useSalve().healed, 1);
   sim.state.hp = 1; ok(!sim.useSalve().ok, 'none left'); eq(foodValue(sim.state), 0);
+});
+
+test('a night gives hearts back: a few on bare ground, half of them by a fire', () => {
+  const night = (fire, n = 0) => {
+    const sim = game({}, `night${n}`), at = sim.map.get(sim.player.q, sim.player.r);
+    if (fire) { at.feature = fireFeature(sim.state, 'campfire', 1000); sim.state.built.push({ item: 'campfire', q: at.q, r: at.r }); }
+    sim.state.cloak = true;      // so the cold does not come into it
+    Object.assign(sim.state, { turn: DAY_TURNS + 2, energy: 3, hp: 1 });
+    const r = sim.sleepThrough(); ok(r.ok && n < 20, r.message);
+    if (r.woken) return night(fire, n + 1);      // dogs: another night, then
+    return [sim.state.hp, sim.state.energy];
+  };
+  const [bare] = night(false), [warm, energy] = night(true);
+  ok(bare >= 2 && bare < warm, `${bare} on the ground, ${warm} by a fire`); ok(warm >= 6); ok(energy >= 19, 'and wide awake');
 });
 
 run('rest');
