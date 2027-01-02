@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!--
+  snare.html: the game itself, at the size of a phone, going through a snare from the
+  rabbit to the catch, slowly enough to watch. Opened as a play test, so no saved game
+  is touched.   tests/snare.html?away=1 for the one that gets away.
+-->
+<html lang="en"><head><meta charset="utf-8"><title>Snare</title>
+<style>
+  body { margin: 0; background: #14110c; color: #e8dcc4; font: 14px/1.5 system-ui, sans-serif; display: flex; flex-wrap: wrap; gap: 16px; }
+  iframe { inline-size: 390px; block-size: 780px; border: 0; background: #000; }
+  #log { padding: 12px; white-space: pre-wrap; } .bad { color: #ff9a8a; } .good { color: #a6e08a; }
+</style></head><body><div id="frame"></div><div id="log" role="log"></div>
+<script type="module">
+import { generateWorld } from '../src/world/worldgen.js';
+import { burrowOn } from '../src/game/nodes.js';
+import { PLAYTEST_KEY, emptyPieces, playtestData } from '../src/game/playtest.js';
+import { distance, neighbors } from '../src/world/hexgrid.js';
+const away = new URLSearchParams(location.search).get('away') === '1';
+const out = document.getElementById('log'), sleep = ms => new Promise(r => setTimeout(r, ms));
+const say = (t, cls = '') => { const d = document.createElement('div'); d.className = cls; d.textContent = t; out.append(d); };
+let fails = 0; const ok = (c, t) => { if (!c) fails++; say(`${c ? 'ok' : 'FAIL'}  ${t}`, c ? 'good' : 'bad'); };
+
+// A world with a burrow a few steps from where you wake, on open ground.
+let map, den;
+for (let i = 0; !den; i++) { map = generateWorld({ seed: `snare${i}` }); den = [...map].find(c => burrowOn(map, c) && ['grass', 'meadow'].includes(c.terrain) && !c.feature && distance(c.q, c.r, map.spawn.q, map.spawn.r) === 2); }
+localStorage.setItem(PLAYTEST_KEY, JSON.stringify(playtestData(map, emptyPieces(), {})));
+const f = document.createElement('iframe'); f.src = '../index.html?playtest=1'; document.getElementById('frame').append(f);
+await new Promise(r => { f.onload = r; });
+const w = f.contentWindow; w.addEventListener('error', e => ok(false, e.message));
+while (!w.game?.g) await sleep(100);
+await sleep(600);
+const g = w.game, { state, player } = g, k = `${den.q},${den.r}`;
+w.document.querySelector('[data-act="0"]')?.click();
+for (const c of g.map) if (distance(c.q, c.r, den.q, den.r) < 5) { state.mind.known[`${c.q},${c.r}`] = 1; state.mind.explored[`${c.q},${c.r}`] = 1; }
+state.inventory[state.inventory.indexOf(null)] = { id: 'cord', qty: 3 };
+state.units = []; state.animals = []; g.g.fx.version++; g.flush({ quiet: true });
+const buttons = () => [...w.document.querySelectorAll('#actions button')];
+const press = re => { const b = buttons().find(x => re.test(x.textContent)); b?.click(); return !!b; };
+const go = async c => { const p = g.tileCenter(c.q, c.r, g.map.surfaceAt(c.q, c.r)); g.tap({ x: p.cx, y: p.cy }); for (let i = 0; i < 80 && (player.q !== c.q || player.r !== c.r || player.moving); i++) await sleep(100); return player.q === c.q && player.r === c.r; };
+const near = neighbors(den.q, den.r).map(n => g.map.get(n.q, n.r)).find(c => c && !c.feature && c.h === den.h && distance(c.q, c.r, g.map.spawn.q, g.map.spawn.r) > 0);
+
+await sleep(1500); ok(await go(near), 'next to the burrow'); await sleep(2500);
+ok(await go(den), 'on its hex, and it runs for its front door'); await sleep(1800);
+ok(press(/Set a Snare/), 'a button to set a snare'); await sleep(2200);
+ok(state.snares?.[k], 'the loop is over the hole'); ok(!buttons().some(b => /Rabbit|Snare|Cord/.test(b.textContent)), 'and nothing to press yet');
+state.snares[k].lucky = !away;
+ok(await go(near), 'off again'); await sleep(6000);
+state.turn += 8; g.g.fx.version++; g.flush(); await sleep(3000); say(`thinks: ${[...w.document.querySelectorAll('.murmur')].map(x => x.textContent).join(' / ')}`);
+ok(await go(den), 'and back'); await sleep(900);
+ok(press(away ? /Take Back the Cord/ : /Take the Rabbit/), away ? 'the cord to take back' : 'a rabbit to take'); await sleep(1800);
+ok(!state.snares[k], 'the burrow is empty'); ok(state.inventory.some(x => x?.id === (away ? 'cord' : 'meat')), away ? 'the cord is in the pack' : 'meat in the pack');
+say(fails ? `${fails} FAILED` : 'ALL PASSED', fails ? 'bad' : 'good'); document.title = fails ? 'FAILED' : 'ALL PASSED'; localStorage.removeItem(PLAYTEST_KEY);
+</script></body></html>
